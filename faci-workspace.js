@@ -112,7 +112,7 @@ async function onFileRequested(doc){
  tracking={fileRevision:doc.revision,fileRequestedAt:new Date().toISOString()};sync();
  // Update only metadata on the same saved document/revision. A late download must never overwrite a new active document.
  const snapshot={...tracking};
- try{const db=await openLocalDatabase();await new Promise((resolve,reject)=>{const tx=db.transaction(LOCAL_STORE,'readwrite'),store=tx.objectStore(LOCAL_STORE),req=store.get('activeFaci');req.onsuccess=()=>{const record=req.result;if(!record?.text)return;const saved=JSON.parse(record.text);if(saved.id===doc.id&&saved.revision===doc.revision)store.put({...record,tracking:snapshot},'activeFaci');};tx.oncomplete=()=>{db.close();resolve();};tx.onerror=tx.onabort=()=>{db.close();reject(tx.error||new Error('상태 기록 실패'));};});}catch{toast('파일 저장은 요청했지만 브라우저 작업본 상태를 기록하지 못했습니다.');}
+ try{const db=await openLocalDatabase();await new Promise((resolve,reject)=>{const tx=db.transaction(LOCAL_STORE,'readwrite'),store=tx.objectStore(LOCAL_STORE),req=store.get('activeFaci');req.onsuccess=()=>{const record=req.result;if(!record?.text)return;const saved=JSON.parse(record.text);if(saved.id===doc.id&&saved.checksum===doc.checksum)store.put({...record,tracking:snapshot},'activeFaci');};tx.oncomplete=()=>{db.close();resolve();};tx.onerror=tx.onabort=()=>{db.close();reject(tx.error||new Error('상태 기록 실패'));};});}catch{toast('파일 저장은 요청했지만 브라우저 작업본 상태를 기록하지 못했습니다.');}
 }
 function afterFileOpen(){enterWorkspace();refreshRecent();if(pendingEdit){pendingEdit=false;setMode('write');}}
 function offerFirstSave(){

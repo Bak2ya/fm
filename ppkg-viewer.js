@@ -207,10 +207,34 @@ showRoomQuickPopover=function(room,e){
 };
 openSearch=function(){
   if(!active)return base.openSearch();
-  openModal('도면 공간 검색','<input id="ppkgSearch" class="searchInput" aria-label="공간명 검색" placeholder="공간명 검색"/><div id="ppkgSearchResults"></div>','<button class="btn" id="ppkgSearchClose">닫기</button>');
-  const draw=()=>{const q=$('#ppkgSearch').value.trim().toLowerCase();const rs=allRooms().filter(r=>[r.name,r._ppkg?.object.name,r.no,r.roomCode,r.department,r.assignee].some(v=>String(v||'').toLowerCase().includes(q))).slice(0,100);$('#ppkgSearchResults').innerHTML=rs.map((r,i)=>`<button class="btn fullBtn" data-ppkg-search="${i}">${esc(r.__building.name)} · ${esc(r.__floor.label)} · ${esc(r.name)}</button>`).join('')||'<p class="smallText muted">일치하는 공간이 없습니다.</p>';
-    $$('[data-ppkg-search]').forEach(b=>b.onclick=()=>{const r=rs[Number(b.dataset.ppkgSearch)];state.buildingId=r.__building.id;state.floorId=r.__floor.id;populateSelectors();fitView();closeModal();selectRoom(r.id);});};
-  $('#ppkgSearch').oninput=draw;$('#ppkgSearchClose').onclick=closeModal;draw();$('#ppkgSearch').focus();
+  if(state.roomEditDraft)return toast('입력한 변경을 적용하거나 취소한 뒤 검색하세요.');
+  const A=window.FacilityFaci,O=window.FacilityOps,rows=[];
+  const add=(kind,title,context,fields,action)=>rows.push({kind,title,context,action,search:[title,context,...fields].join(' ').normalize('NFC').toLowerCase()});
+  for(const b of session.model.buildings)for(const d of b.drawings){
+   const view=viewFor(d.id),where=b.name+' · '+view.label;
+   const show=()=>{closeModal();state.buildingId=b.id;changeFloor(d.id);populateSelectors();applySidePanelTab('query')};
+   for(const r of view.rooms){
+    add('공간',[r.no,r.name||r._ppkg.object.name||'이름 없음'].filter(Boolean).join(' · '),[where,r.roomCode,r.department].filter(Boolean).join(' · '),
+     [r.shortName,r._ppkg.object.name,r.teachingDepartment,r.assignee,r.usage],()=>{show();selectRoom(r.id);setPanelCollapsed(false)});
+   }
+   if(A?.active)for(const item of view.equipment)add('설비',item.label||item.subtype||'설비',where,[item.model,item.manufacturer,item.status],()=>{show();A.showEquipment(item,d.id)});
+  }
+  if(A?.active)for(const a of O.db().assets){
+   const r=state.pub.spaces.find(r=>r.spaceUuid===a.position.spaceUuid);
+   add('자산',a.name,[a.type,a.number,r?.name,a.status].filter(Boolean).join(' · '),[a.qr,a.owner,a.department,r?.no,r?.roomCode],()=>O.assetDetail(a.id));
+  }
+  const kinds=[...new Set(rows.map(r=>r.kind))];
+  O.dialog('공간과 시설 찾기','<div class="opSearchLine">'+field('검색어','ppkgSearch')+(kinds.length>1?O.select('searchKind','분류',['전체',...kinds]):'')+'</div><div id="searchCount" class="opHint" role="status"></div><div id="ppkgSearchResults"></div>');
+
+  const draw=()=>{
+   const q=$('#ppkgSearch').value.trim().normalize('NFC').toLowerCase(),kind=$('#searchKind')?.value||'전체';
+   const matches=rows.filter(r=>(kind==='전체'||kind===r.kind)&&r.search.includes(q));
+   $('#searchCount').textContent=matches.length+'건'+(matches.length>100?' · 앞 100건 표시. 검색어를 더 입력하세요.':'');
+   $('#ppkgSearchResults').innerHTML=matches.slice(0,100).map(({kind,title,context},i)=>'<button type="button" class="btn opItem" data-ppkg-search="'+i+'"><span>'+esc(kind+' · '+title)+'</span><small>'+esc(context)+'</small></button>').join('')||O.note('검색어 또는 분류를 바꿔 보세요.');
+   $$('[data-ppkg-search]').forEach(b=>b.onclick=matches[Number(b.dataset.ppkgSearch)].action);
+  };
+  $('#ppkgSearch').oninput=draw;if($('#searchKind'))$('#searchKind').onchange=draw;draw();$('#ppkgSearch').focus();
+
 };
 openPrint=function(){
   if(!active)return base.openPrint();
@@ -245,7 +269,7 @@ prepareOfflineUse=async function(){
 $('#ppkgInput').onchange=e=>importFiles([...e.currentTarget.files]);
 for(const id of ['openPpkgBtn','ppkgImportBtn'])$('#'+id).onclick=()=>$('#ppkgInput').click();
 $('#ppkgReturnBtn').onclick=()=>active?showLegacy():activate();
-$('#floatingSearchBtn').onclick=openSearch;$('#sideSearchBtn').onclick=openSearch;$('#floatingPrintBtn').onclick=openPrint;$('#settingsPrintBtn').onclick=openPrint;$('#floatingSecureBtn').onclick=handleSecureButton;$('#sideAdminBtn').onclick=handleAdminButton;$('#facmapImportBtn').onclick=openFacmapPicker;$('#offlinePrepareBtn').onclick=prepareOfflineUse;
+$('#searchBtn').onclick=$('#floatingSearchBtn').onclick=openSearch;$('#sideSearchBtn').onclick=openSearch;$('#floatingPrintBtn').onclick=openPrint;$('#settingsPrintBtn').onclick=openPrint;$('#floatingSecureBtn').onclick=handleSecureButton;$('#sideAdminBtn').onclick=handleAdminButton;$('#facmapImportBtn').onclick=openFacmapPicker;$('#offlinePrepareBtn').onclick=prepareOfflineUse;
 sync();
 localGet(CACHE_KEY).then(async cached=>{
   if(!cached?.sources?.length||session)return;

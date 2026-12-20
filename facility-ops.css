@@ -27,3 +27,88 @@ body:has(#sceneBar:not([hidden])) #toastHost{bottom:124px}
  #printRoot .opPrint{padding:7mm;margin:0;line-height:1.25}
  #printRoot .opPrint svg{display:block;height:67vh;width:100%;max-height:67vh}
 }
+
+/* Shared density and selection states for the panel and operation sheets. */
+html[data-theme="dark"]{
+ --bg:#17181a;--drawing-bg:#17181a;--drawing-room:#17181a;--drawing-room-hover:#2d2e31;
+ --panel:#26272a;--panel2:#323337;--line:#48494e;--line2:#66676d;--muted:#bbbfc7;--text:#fafafa;
+ --input-bg:#1d1e21;--hover-bg:#343539;--floating-bg:#26272af5;--floating-border:#48494e;--toast-bg:#323337
+}
+#rightPanel [hidden],.opDialog [hidden]{display:none!important}
+#rightPanel :is(button,select,input):focus-visible,.opDialog :focus-visible,#sceneBar :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#rightPanel input,.opDialog input,#sceneBar input{accent-color:var(--accent)}
+#rightPanel .compactField,.accentGroup{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#rightPanel .compactField>label{margin:0}
+#rightPanel .compactField>select,.accentGroup{width:min(63%,178px);min-width:0}
+#rightPanel .compactField select{height:34px;min-height:34px;padding-block:4px}
+#accentValue{width:36px;min-width:36px;height:34px;padding:2px}
+#opModes{margin:8px 0 0;padding:3px;border:1px solid var(--line);background:var(--panel2);border-radius:10px;gap:2px;flex-wrap:nowrap}
+#opModes .btn{border:1px solid transparent;background:transparent;min-width:0;height:30px;min-height:30px;color:var(--muted);border-radius:7px;padding:0 3px}
+#opModes .btn:hover{background:var(--panel)}
+#opModes .btn[aria-checked=true],#sceneBar [aria-pressed=true],.mapPin[aria-pressed=true]{background:var(--accentSoft);color:var(--text);border-color:var(--accent);font-weight:750}
+#opLinks,.opFiles,.opManage,#opSettings .opRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#opLinks{grid-template-columns:1fr .85fr 1.25fr 1.4fr;margin-bottom:6px}
+.opFiles{display:flex;flex-wrap:wrap;margin-top:9px}
+.opFiles .btn,.opRow>.btn,#rightPanel #sideSearchBtn{font-size:12px;height:auto;min-height:34px;padding:6px 4px;white-space:normal;word-break:keep-all;line-height:1.35}
+.opFiles .btn{width:auto;flex:1;min-width:76px;color:var(--muted)}
+.opManage #opTrips{grid-column:1/-1}
+#rightPanel .ppkg-status:empty{display:none}
+#rightPanel .ppkg-status{line-height:1.45}
+#rightPanel .layerRow{min-height:32px;padding-block:4px}
+#rightPanel .sideNavTabs:has([data-side-tab=manage][hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+.opDialog{display:flex;flex-direction:column;overflow:hidden;max-height:min(90dvh,880px)}
+.opDialog .modalHead,.opDialog .modalFoot{position:static;flex-shrink:0;padding:12px 16px}
+.opDialog .modalBody{overflow:auto;min-height:0;overscroll-behavior:contain}
+.opDialog .opField{margin-bottom:9px;min-width:0}
+.opGrid>.opField{margin:0}.opGrid>*{min-width:0}
+.opDialog h3{font-size:14px;margin:14px 0 6px}
+.opDialog .opItem{gap:5px}.opDialog .opItem>span{flex:1}
+.opDialog :is(select,input:not([type=checkbox],[type=radio])){max-width:100%;min-width:0}
+.opDialog input[type=file]{height:auto;width:100%;padding:7px}
+.opDialog:has(#tableFile,#backupFile,#vaultPin,#opSearch,#opResults,#opPlace){width:min(480px,96vw)!important}
+.opDialog:has(.opPrint){width:min(810px,96vw)!important}
+.opDialog .useState{grid-column:1/-1;display:flex;gap:18px;flex-wrap:wrap;border:none;padding:0;margin:0}
+.useState legend{font-size:12px;color:var(--muted)}
+.useState label{display:flex;align-items:center;gap:6px;min-height:34px;font-size:13px;cursor:pointer}
+.opDialog input:is([type=radio],[type=checkbox]){width:16px;height:16px;margin:0;flex-shrink:0}
+.diffRow{display:grid;align-items:center;grid-template-columns:18px minmax(60px,.85fr) 1fr 1.2fr;gap:7px;font-size:13px;border-bottom:1px solid var(--line);min-height:34px;cursor:pointer;padding:4px 0}
+.diffRow span:nth-child(3){color:var(--muted)}
+#campusMap{position:relative;aspect-ratio:1.55;background-color:var(--panel2);background-image:radial-gradient(var(--line2) 1px,transparent 1px);background-size:18px 18px;border:1px solid var(--line);border-radius:10px;margin-block:10px;cursor:crosshair}
+.mapPin{position:absolute;transform:translate(-50%,-50%);max-width:45%;text-overflow:ellipsis;overflow:hidden;display:block}
+#campusMap .mapPin[aria-pressed=true]{background:var(--primary-bg);color:var(--primary-text)}
+.pastMap{width:100%;background:var(--drawing-bg);border:1px solid var(--line);border-radius:8px}
+@media(pointer:coarse),(max-width:700px){
+ #rightPanel .btn,#opModes .btn,#rightPanel .sideNavTab,#rightPanel .layerRow,.opDialog .btn,.opCheck,.useState label,.diffRow,#sceneBar .btn{min-height:42px}
+ .opDialog .modalFoot,.opDialog .modalHead,.opDialog .modalBody{padding:10px}
+ .opDialog .modalFoot{max-height:32dvh;overflow:auto}
+ #sceneBar{bottom:12px;max-height:36dvh;overflow:auto}
+ #sceneBar .opRow{justify-content:center}
+ .opDialog .opGrid{grid-template-columns:repeat(auto-fit,minmax(min(144px,100%),1fr))}
+}
+@media(max-width:380px){#opLinks{grid-template-columns:1fr 1fr}.opDialog .useState{gap:10px}}
+.opField select,.opField input[type=file]{font-size:13px;color:var(--text);min-height:36px;border-radius:9px;border:1px solid var(--line);padding:6px 9px;background:var(--input-bg,var(--panel))}
+.opDialog :is(button,input,select):disabled,#rightPanel .btn:disabled{opacity:.53;cursor:default}
+.opDialog .modalFoot .btn:disabled{background:var(--panel2);border:1px solid var(--line);color:var(--muted);opacity:1}
+.opDialog:has(#opStatus):not(:has(#opName)),.opDialog:has(#useOld){width:min(460px,96vw)!important}
+.opDialog .modalBody>h3:first-child{margin-top:0}
+.opDialog summary{min-height:28px;line-height:1.6}
+.opDialog .diffHead{font-weight:650;color:var(--muted);cursor:default}
+.opDialog .modalBody>.opField{margin-bottom:12px}
+#toastHost:has(.toast){pointer-events:none}
+body:has(.opDialog) #toastHost{bottom:auto;top:8px}
+@media(pointer:coarse),(max-width:700px){.opDialog summary,.opField select,#rightPanel .compactField select{min-height:40px}}
+.opDialog .modalHead h2{overflow-wrap:anywhere}
+.opDialog:has(#opFiles){width:min(520px,96vw)!important}
+.opDialog .modalBody>details{margin:6px 0}
+.opDialog :is(#opResults,#reviewRows) .opItem{white-space:normal;overflow-wrap:anywhere}
+.opDialog #opError:not(:empty){padding:8px;background:var(--panel2);border-radius:6px}
+@media(max-width:700px){.opDialog .modalFoot>.btn:only-child{flex:0 0 auto}.opDialog .modalBody>details{margin:3px 0}}
+.guideLegend{display:flex;flex-wrap:wrap;gap:9px 20px;justify-content:center;align-items:center;font-size:14px}
+.guideLegend b{display:inline-grid;place-items:center;color:white;width:20px;height:20px;border-radius:50%;font-size:12px}
+.opPrint h2{margin:6px 0}.opPrint p{margin:6px 0}
+#gapValue{min-width:60px;font-variant-numeric:tabular-nums}
+#sceneBar .opField select{max-width:132px;min-height:33px}
+.opSearchLine{display:flex;gap:12px;align-items:start}
+.opSearchLine>.field{flex:1;min-width:0}.opSearchLine>.opField{flex:0 0 96px}
+#ppkgSearchResults .opItem{justify-content:flex-start;align-items:flex-start;flex-direction:column;gap:4px;padding:9px 12px}
+#toastHost{width:max-content;max-width:min(430px,calc(100vw - 36px));overflow-wrap:anywhere}

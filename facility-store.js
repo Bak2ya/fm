@@ -29,7 +29,7 @@ function submit(a,ctx,key,value,urgent=false,expected=null){
  if(expected)check(expected.revision===source.revision&&expected.records[key]?.[field]===r[field],'기준값이 변경됐습니다. 창을 다시 여세요.');
  check(field==='status'?['사용','점검 필요','수리 중','보관'].includes(value):field==='inUse'&&typeof value==='boolean','허용되지 않은 업무 값입니다.');
  check(r[field]!==value,'기준값과 다르게 입력하세요.');
- const req={id:id(),actor:ctx.actor,workspace:s.id,document:s.document,key,field,base:r[field],revision:source.revision,value,urgent:!!urgent,createdAt:now(),status:'대기'};
+ const req={id:id(),baseRevision:r.updatedRevision||0,actor:ctx.actor,workspace:s.id,document:s.document,key,field,base:r[field],revision:source.revision,value,urgent:!!urgent,createdAt:now(),status:'대기'};
  (a.offline?a.queue:s.requests).push(req);return req;
 }
 function send(a,ctx){
@@ -53,8 +53,8 @@ function decide(a,ctx,ids,action){
   const target=s.records[r.key];check(target&&fields[target.kind].includes(r.field),'대상 변경 또는 범위 오류');
   check(r.field==='status'?['사용','점검 필요','수리 중','보관'].includes(r.value):typeof r.value==='boolean','허용되지 않은 요청 값입니다.');
   const before=target[r.field];
-  r.status=action==='승인'&&before!==r.base?'충돌':action;
-  if(r.status==='승인'){target[r.field]=r.value;s.revision++}
+  r.status=action==='승인'&&(before!==r.base||(r.baseRevision??0)!==(target.updatedRevision??0))?'충돌':action;
+  if(r.status==='승인'){target[r.field]=r.value;target.updatedRevision=++s.revision}
   s.history.push({id:id(),request:r.id,actor:ctx.actor,status:r.status,at:now(),revision:s.revision,before,after:target[r.field]});
  }
 }
@@ -83,10 +83,10 @@ async function transaction(ctx,operation){
   req.onsuccess=()=>{
    try{
     const prior=req.result;
-    if(prior)bind(prior,ctx);else check(!ctx.workspace&&ctx.owner&&ctx.actor===ctx.live(),'작업 공간을 먼저 개설하세요.');
+    if(prior){bind(prior,ctx);check(ctx.generation==null||ctx.generation===(prior.generation||0),"다른 창에서 작업 공간이 변경됐습니다. 다시 열어 확인하세요.");}else check(!ctx.workspace&&ctx.owner&&ctx.actor===ctx.live(),'작업 공간을 먼저 개설하세요.');
     next=operation(prior);
     check(next&&next.store.document===ctx.doc,'저장소 문서 불일치');
-    store.put(next,key);
+    next.generation=(prior?.generation||0)+1;store.put(next,key);
    }catch(e){problem=e;tx.abort()}
   };
   tx.oncomplete=()=>{db.close();resolve(next)};

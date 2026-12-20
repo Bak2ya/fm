@@ -68,6 +68,19 @@ function validate(db,model){
   const pos=a.position,d=model.drawings.get(pos?.reference);
   assert(a.name&&Object.hasOwn(catalog,a.type)&&db.layers.some(l=>l.id===a.layer)&&point(pos)&&Number.isFinite(pos.angle)&&d&&belongs(a,d)&&d.source.objects.some(o=>o.type==='space'&&o.spaceUuid===pos.spaceUuid),'자산 또는 배치 참조 오류');
  }
+ if(db.campus!=null){
+  assert(Array.isArray(db.campus)&&new Set(db.campus.map(p=>p.id)).size===db.campus.length,'건물 배치 중복');
+  for(const p of db.campus)assert(model.buildings.some(b=>b.id===p.id)&&point(p)&&[p.x,p.y].every(v=>v>=0&&v<=100),'건물 배치 오류');
+ }
+ if(db.files!=null){
+  assert(Array.isArray(db.files)&&new Set(db.files.map(t=>t.id)).size===db.files.length,'첨부 목록 오류');
+  let total=0;
+  for(const t of db.files){
+   const kind=typeof t.name==='string'&&t.name.split('.').pop().toLowerCase();
+   const prefix=new Map([['png','image/png;base64,iVBORw0KGgo'],['jpg','image/jpeg;base64,/9j/'],['jpeg','image/jpeg;base64,/9j/'],['pdf','application/pdf;base64,JVBERi0']]).get(kind);
+   assert(prefix&&!/[\\/\x00-\x1f]/.test(t.name)&&db.assets.some(a=>a.id===t.asset)&&Number.isSafeInteger(t.size)&&t.size>0&&t.size<=3e6&&(total+=t.size)<=12e6&&typeof t.data==='string'&&t.data.startsWith('data:'+prefix)&&t.data.length<4000100&&atob(t.data.split(',')[1]).length===t.size,'첨부 파일의 이름, 형식 또는 크기를 확인하세요.');
+  }
+ }
  for(const g of db.guides)assert(g.name&&model.drawings.has(g.reference)&&Array.isArray(g.points)&&g.points.length>=2&&g.points.every(point)&&g.assets.every(id=>db.assets.some(a=>a.id===id)),'안내도 연결 오류');
  for(const e of db.events)assert(dateOK(e.effective)&&dateOK(e.occurred)&&Number.isFinite(Date.parse(e.recordedAt))&&['asset','allocation'].includes(e.kind)&&e.patch,'업무 이력 오류');
 }
@@ -87,7 +100,7 @@ function at(db,date){
  return {assets:[...asset.values()],allocation};
 }
 function allocate(db,room,patch,meta){
- const fields=['department','teachingDepartment','inUse','usage','assignee','name','no','areaM2'];
+ const fields=['roomCode','shortName','capacity','facilityClass','areaPyeong','areaSource','department','teachingDepartment','inUse','usage','assignee','name','no','areaM2'];
  const before=at(db,day()).allocation.get(room.spaceUuid);
  const next=Object.fromEntries(fields.map(k=>[k,Object.hasOwn(patch,k)?patch[k]:room[k]??null]));
  const changes=Object.fromEntries(Object.entries(next).filter(([k,v])=>before?.[k]!==v));

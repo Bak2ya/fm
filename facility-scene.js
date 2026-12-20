@@ -4,10 +4,10 @@
 'use strict';
 const P=FacilityPpkg,V=FacilityPpkgVersions,X=Facilities,esc=FacilityPpkgRender.esc;
 const rad=x=>x*Math.PI/180;
-function wallParts(w,objects,d,emit){
+function wallParts(w,openings,d,emit){
  const length=w.geometry==='arc'?Math.abs(rad(w.sweep)*w.radius):Math.hypot(w.b.x-w.a.x,w.b.y-w.a.y);
  if(!length)return;
- const holes=objects.filter(o=>o.wallId===w.id&&['door','window'].includes(o.type)).map(o=>({o,a:Math.max(0,o.t-o.width/length/2),b:Math.min(1,o.t+o.width/length/2)}));
+ const holes=(openings.get(w.id)||[]).map(o=>({o,a:Math.max(0,o.t-o.width/length/2),b:Math.min(1,o.t+o.width/length/2)}));
  const n=X.segments(w),cuts=[...new Set([...Array.from({length:n+1},(_,i)=>i/n),...holes.flatMap(h=>[h.a,h.b])])].sort((a,b)=>a-b);
  const attr=(o,k)=>V.dimension(d,o.type+k,o).value,bottom=attr(w,'Base'),top=bottom+attr(w,'Height');
  for(let i=1;i<cuts.length;i++){
@@ -43,12 +43,16 @@ function scene({db,model,drawing,drawings,camera,mode,visible,selected,selectedA
    upper.forEach((p,i)=>{const j=(i+1)%upper.length;face([lower[i],lower[j],upper[j],p],1+i%2)});
    face(upper,0);
   };
+  const openings=new Map(),rooms=new Map(view.rooms.filter(r=>r._ppkg.drawing===d).map(r=>[r._ppkg.object.id,r]));
+  for(const o of objects)if(['door','window'].includes(o.type)){
+   if(!openings.has(o.wallId))openings.set(o.wallId,[]);openings.get(o.wallId).push(o);
+  }
   for(const o of objects){
    if(o.type==='space'){
-    const room=view.rooms.find(r=>r._ppkg.object.id===o.id);
+    const room=rooms.get(o.id);
     if(room)group.rooms.push({points:o.polygon.map(p=>world(p)),room});
    }
-   if(o.type==='wall')wallParts(o,objects,d,solid);
+   if(o.type==='wall')wallParts(o,openings,d,solid);
    if(o.planNature==='column'){
     const lo=V.dimension(d,'columnBase',o).value;solid(X.feet(o),lo,lo+V.dimension(d,'columnHeight',o).value,'column',o);
    }
@@ -61,7 +65,7 @@ function scene({db,model,drawing,drawings,camera,mode,visible,selected,selectedA
     }
    }
   }
-  for(const a of db.assets.filter(a=>X.active(a)&&d.operational&&X.belongs(a,d)&&visible(a))){
+  for(const a of db.assets.filter(a=>d.operational&&FacilityOps.mapped(a,d)&&visible(a))){
    const p=world(X.inv(P.alignment(model,d),a.position),a.position.height??0);
    group.icons.push({p,a});
   }

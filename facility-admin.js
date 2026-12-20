@@ -111,7 +111,7 @@ function ctx(workspace){
 async function work(){
  guard();const identity=ctx(),a=await localGet(S.keyFor(identity.doc));
  assert(identity.live()===identity.actor,'기관 또는 계정이 바뀌었습니다.');
- const s=a?.store,c=ctx(s?.id);if(a)S.bind(a,c);
+ const s=a?.store,c=ctx(s?.id);if(a){S.bind(a,c);c.generation=a.generation||0}
  const run=async fn=>{guard();await S.transaction(c,fn);if(c.live()===c.actor)await work()};
  const status=s?`${s.label} · 로컬 시험 ${a.offline?'오프라인':'연결'} · r${s.revision} · 내 미전송 ${a.queue.filter(r=>r.actor===c.actor).length}건`:'독립 FACI';
  by('opConnection').textContent=status+' · Google 미연결';
@@ -122,16 +122,20 @@ async function work(){
  const source=a.offline?a.snapshot:s;
  const display=r=>r.kind==='room'?(state.pub.spaces.find(q=>q.id===r.id)?.name||FacilityPpkgViewer.model.spaces.get(r.spaceUuid)?.object.name||'공간'):O.db().assets.find(q=>q.id===r.id)?.name||r.type;
  const options=Object.entries(source.records).map(([k,r])=>[k,display(r)+' · '+(r.spaceUuid?.slice(0,8)||r.id.slice(0,8))+' · '+String(r.status??(r.inUse==null?'미정':r.inUse?'사용':'미사용'))]);
+ const statusLabel=v=>v==null?'미지정':typeof v==='boolean'?v?'사용':'미사용':v;
  const pending=(a.offline?a.queue.filter(r=>r.actor===c.actor):s.requests).filter(r=>!['승인','반려'].includes(r.status)).sort((a,b)=>Number(b.urgent)-Number(a.urgent));
- dialog('기관 작업 공간 · 시험',note(status)+note('Google 미연결 · 승인 결과는 시험 원본에만 반영됩니다. 독립 FACI는 유지됩니다.')+note('공간 ID '+s.id+' · 스냅샷 '+fmtDateTime(a.snapshot.at)+' · r'+a.snapshot.revision)+
+ dialog('기관 작업 공간 · 시험',note(status)+note('Google 미연결 · 승인 결과는 시험 원본에만 반영됩니다. 독립 FACI는 유지됩니다.')+'<details><summary>연결 정보 · r'+s.revision+'</summary>'+note('공간 ID '+s.id+' · 스냅샷 '+fmtDateTime(a.snapshot.at)+' · r'+a.snapshot.revision)+'</details>'+
  button('storeSwitch',a.offline?'시험 연결 복귀':'스냅샷 준비 · 오프라인')+(!a.offline?button('storeSend','미전송 제출'):'')+
- (options.length?grid(select('storeRecord','대상 · 기준값',options)+ '<div id="storeInput"></div>')+check('storeUrgent','긴급 표시',false)+button('storeSubmit','변경 요청',true):note('등록된 대상이 없습니다.'))+
- '<h3>요청 검토</h3>'+pending.map((r,i)=>check('req'+i,(r.urgent?'긴급 · ':'')+r.status+' · '+r.key.slice(0,15)+' · 기준 '+r.base+' / 현재 '+source.records[r.key]?.[r.field]+' / 요청 '+r.value,false)+note(r.actor+' · '+fmtDateTime(r.createdAt))).join('')+
- (c.review&&!a.offline?['승인','반려','보류'].map((x,i)=>button('decide'+i,x)).join(''):'')+
+ (options.length?grid(select('storeRecord','대상 · 기준값',options)+ '<div id="storeInput"></div>')+check('storeUrgent','긴급 표시 · 목록 우선 정렬만 적용',false)+button('storeSubmit','변경 요청',true):note('등록된 대상이 없습니다.'))+
+ '<h3>요청 검토</h3>'+(!pending.length?note('대기 중인 요청이 없습니다.'):'' )+pending.map((r,i)=>check('req'+i,(r.urgent?'긴급 · ':'')+r.status+' · '+display(source.records[r.key])+' · 기준 '+statusLabel(r.base)+' / 현재 '+statusLabel(source.records[r.key]?.[r.field])+' / 요청 '+statusLabel(r.value),false)+note((state.adm.accounts.find(x=>x.id===r.actor)?.displayName||r.actor)+' · '+fmtDateTime(r.createdAt))).join('')+
+ (pending.length&&c.review&&!a.offline?['승인','반려','보류'].map((x,i)=>button('decide'+i,x)).join(''):'')+
  (!a.offline?'<details><summary>검토 기록 '+s.history.length+'건</summary>'+s.history.slice().reverse().map(h=>note(h.status+' · '+fmtDateTime(h.at)+' · '+h.before+' → '+h.after)).join('')+'</details>':'')+
  (owner()&&!a.offline?field('이전할 새 저장소 이름','storeNext')+button('storeMove','검증 후 이전')+
  (a.archives.length?select('storeArchive','이전 시험 원본',a.archives.map(z=>[z.id,z.label+' · r'+z.revision+' · '+z.id.slice(0,8)]))+button('storeRestore','선택한 시점으로 복원'):''):''));
- function update(){by('storeInput').innerHTML=select('storeValue','요청값',source.records[val('storeRecord')].kind==='room'?['사용','미사용']:['사용','점검 필요','수리 중','보관'])}
+ function update(){
+  const record=source.records[val('storeRecord')],values=record.kind==='room'?['사용','미사용']:['사용','점검 필요','수리 중','보관'];
+  by('storeInput').innerHTML=select('storeValue','요청값',values.filter(v=>v!==statusLabel(record.status??record.inUse)));
+ }
  if(options.length){update();by('storeRecord').onchange=update;by('storeSubmit').disabled=!c.edit}
  if(by('storeSend'))by('storeSend').disabled=!c.edit||!a.queue.some(r=>r.actor===c.actor);
  bind('storeSwitch',()=>run(a=>{if(!a.offline)a.snapshot=S.snapshot(a.store);a.offline=!a.offline;return a}));

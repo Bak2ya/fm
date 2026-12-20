@@ -5,7 +5,7 @@ const F=window.FacilityFaciCore,P=window.FacilityPpkg,V=window.FacilityPpkgViewe
 const D=window.FacilityFaciDrawings;
 const ACTIVE='activeFaci',PREVIOUS='previousFaci';
 const old={detailHtml,detailTabHtml,roomEditHtml,readDraftField,accountManagerHtml,toggleAccount,toggleManagePermission,openResetPassword,handleAdminButton,handleSecureButton,prepareOfflineUse,cachedFacilityDataReady};
-let lastGood=null,saving=false,loading=false,generation=0,editSerial=0;
+let localBase=null,lastGood=null,saving=false,loading=false,generation=0,editSerial=0;
 const originalSetDirty=setDirty;
 setDirty=function(value=true){if(value)editSerial++;originalSetDirty(value);window.FacilityWorkspace?.onDirty(value);};
 const active=()=>state.container?.format==='FACI';
@@ -39,13 +39,27 @@ function placementView(items,from,to){
  const project=item=>{if(!item||typeof item!=='object')return item;if(cache.has(item))return cache.get(item);const proxy=new Proxy(item,{get(t,k){if(k==='x'||k==='y')return P.transform(forward,t)[k];return Reflect.get(t,k);},set(t,k,v){if(k==='x'||k==='y'){const q=P.transform(forward,t);q[k]=v;Object.assign(t,P.transform(backward,q));return true;}return Reflect.set(t,k,v);}});cache.set(item,proxy);return proxy;};
  return new Proxy(items,{get(t,k,r){return /^\d+$/.test(String(k))?project(t[k]):Reflect.get(t,k,r);},set(t,k,v){if(/^\d+$/.test(String(k))&&v&&typeof v==='object'){const q=P.transform(backward,v);v={...v,x:q.x,y:q.y};}return Reflect.set(t,k,v);}});
 }
+// Compare inside the same IndexedDB write transaction. A stale tab may save
+// a separate file, but must not replace a newer checkpoint or its predecessor.
+function writeRecord(store,tx,doc,previous,options,conflict){
+ const current=store.get(ACTIVE);
+ current.onsuccess=()=>{
+  const record=current.result;
+  if(localBase&&record?.text&&JSON.parse(record.text).checksum!==localBase){
+   conflict();tx.abort();return;
+  }
+  if(previous)store.put({name:'previous.faci',text:JSON.stringify(previous)},PREVIOUS);
+  store.put({name:options.name||state.currentDbName||'FacilityManager.faci',text:JSON.stringify(doc),tracking:options.tracking||window.FacilityWorkspace?.persistenceState(doc)||null},ACTIVE);
+  if(options.recent)store.put({name:options.name,text:JSON.stringify(doc)},'recentFaciFile');
+ };
+}
 const storage={async write(doc,previous,options={}){
  const db=await openLocalDatabase();
  return new Promise((resolve,reject)=>{
   const tx=db.transaction(LOCAL_STORE,'readwrite'),store=tx.objectStore(LOCAL_STORE);
-  if(previous)store.put({name:'previous.faci',text:JSON.stringify(previous)},PREVIOUS);
-  store.put({name:options.name||state.currentDbName||'FacilityManager.faci',text:JSON.stringify(doc),tracking:options.tracking||window.FacilityWorkspace?.persistenceState(doc)||null},ACTIVE);
-  tx.oncomplete=()=>{db.close();resolve();};tx.onabort=tx.onerror=()=>{db.close();reject(tx.error||new Error('로컬 저장을 완료하지 못했습니다.'));};
+  let conflict=null;
+  writeRecord(store,tx,doc,previous,options,()=>{conflict=Error('다른 창의 작업본이 변경됐습니다. FACI 파일 저장으로 별도 사본을 보관한 후 새로고침하세요.');conflict.code='STALE'});
+  tx.oncomplete=()=>{localBase=doc.checksum;db.close();resolve()};tx.onabort=tx.onerror=()=>{db.close();reject(conflict||tx.error||new Error('로컬 저장을 완료하지 못했습니다.'))};
  });
 }};
 async function activateDocument(doc,name,{keys=null,secure=null,admin=null,dirty=false,tracking=null,fromFile=false}={}){
@@ -78,7 +92,8 @@ async function loadText(text,name='시설관리.faci',{persist=true,tracking=nul
  loading=true;
  try{const incoming=JSON.parse(text);await F.validate(incoming);
   if(window.FacilityWorkspace&&!(await window.FacilityWorkspace.approveReplacement()))return false;
-  if(persist){const db=await openLocalDatabase();await new Promise((resolve,reject)=>{const tx=db.transaction(LOCAL_STORE,'readwrite'),store=tx.objectStore(LOCAL_STORE);if(lastGood)store.put({name:state.currentDbName,text:JSON.stringify(lastGood)},PREVIOUS);store.put({name,text:JSON.stringify(incoming),tracking:tracking||(fromFile?{fileRevision:incoming.revision}:null)},ACTIVE);if(fromFile)store.put({name,text:JSON.stringify(incoming)},'recentFaciFile');tx.oncomplete=()=>{db.close();resolve();};tx.onabort=tx.onerror=()=>{db.close();reject(tx.error||new Error('로컬 저장 실패'));};});} // Failure leaves the currently open document intact.
+  if(persist)await storage.write(incoming,lastGood,{name,tracking:tracking||(fromFile?{fileRevision:incoming.revision}:null),recent:fromFile});
+  else localBase=incoming.checksum;
   await activateDocument(incoming,name,{tracking,fromFile});window.FacilityWorkspace?.afterFileOpen();return true;
  }finally{loading=false;}
 }
@@ -90,7 +105,12 @@ async function save(options={}){
   const admin=F.clone(state.adm),keys=state.keys,document=F.clone(state.container),secure=await FacilityAdmin.forSave(document,F.clone(state.sec),pub);
   const next=await F.seal(document,pub,secure,admin,keys);await F.validate(next);
   if(token!==generation)throw new Error('저장 중 관리 문서가 바뀌었습니다.');
-  await storage.write(next,lastGood);
+  try{await storage.write(next,lastGood)}catch(error){
+   if(error.code!=='STALE'||!options.separate||serial!==editSerial)throw error;
+   if(!confirm('다른 창에서 작업본이 바뀌었습니다. 현재 입력을 별도 FACI 사본으로 내려받을까요? 브라우저 작업본은 변경하지 않습니다.'))return false;
+   downloadBlob(new Blob([JSON.stringify(next)],{type:'application/json'}),'FacilityManager-conflict-r'+next.revision+'.faci');
+   toast('사본 저장을 요청했습니다. 다운로드 확인 후 최신 작업본과 비교하세요.');return false;
+  }
   const stillDirty=serial!==editSerial,working=stillDirty?{crypto:state.container.crypto,drawings:state.container.drawings,history:state.container.history}:null;
   window.FacilityWorkspace?.onLocalSaved(next,stillDirty);state.container=next;if(working)Object.assign(state.container,working);lastGood=F.clone(next);state.pub.settings=F.clone(next.public.settings);setDirty(stillDirty);syncUi();
   if(!options.silent)toast('FACI를 이 기기에 저장했습니다. 파일 저장으로 다른 기기에 전달할 수 있습니다.');return true;
@@ -101,7 +121,7 @@ async function exportFaci(){
  if(saving||loading){toast('저장 또는 열기가 진행 중입니다. 완료 후 파일 저장을 눌러 주세요.');return false;}
  if(!active()){toast('먼저 FACI 문서를 만들거나 열어 주세요.');return false;}
  if(state.roomEditDraft){toast('입력 중인 내용을 먼저 적용하거나 취소한 뒤 FACI 파일을 저장해 주세요.');return false;}
- if(state.dirty&&!(await save({silent:true})))return;
+ if(state.dirty&&!(await save({silent:true,separate:true})))return false;
  if(state.dirty){toast('저장 중 새 변경사항이 생겼습니다. 한 번 더 저장해 주세요.');return;}
  try{await F.validate(state.container);downloadBlob(new Blob([JSON.stringify(state.container)],{type:'application/json'}),exportDbFileName());await window.FacilityWorkspace?.onFileRequested(state.container);toast('FACI 파일 저장을 요청했습니다. 브라우저 다운로드 목록을 확인해 주세요.');return true;}catch(e){toast(e.message);return false;}
 }
@@ -170,13 +190,13 @@ function exportPpkgUi(){
 function renderDetails(){
  if(state.panelMode==='accountManage'&&currentCanManageAdmins()){$('#desktopDetail').innerHTML=accountManagerHtml();$('#mobileDetail').innerHTML='';attachDetailEvents();bindOwnerActions();applySidePanelTab(sidePanelTab,{persist:false});return;}
  const room=selectedRoom();
- const html=room?(state.roomEditDraft?roomEditHtml(room):detailHtml(room)):'<div class="detailEmpty"><div><b>도면에서 공간을 선택해 주세요.</b><p class="smallText">조회 패널에서 PPKG 도면을 추가할 수 있습니다.</p></div></div>';
+ const html=room?(state.roomEditDraft?roomEditHtml(room):detailHtml(room)):'<div class="detailEmpty"><div><b>도면에서 공간을 선택해 주세요.</b><p class="smallText">호실·부서·설비 검색으로도 찾을 수 있습니다.</p></div></div>';
  $('#desktopDetail').innerHTML=html;$('#mobileDetail').innerHTML=html;$('#mobileSheetTitle').textContent=room?(room.name||room._ppkg?.object.name||'공간'):'FACI 공간 관리';$('#mobileSheetSub').textContent=room?area(room.areaM2):'';attachDetailEvents();applySidePanelTab(sidePanelTab,{persist:false});syncUi();
 }
 detailHtml=function(r){
  if(!active())return old.detailHtml(r);
  if(!recordFor(r._ppkg))return `<div class="detailHeader"><div class="detailTitle">${esc(r.name)}</div></div><div class="detailBody"><p>도면 면적 ${area(r.areaM2)}</p><p class="smallText muted">연결된 운영 공간 기록이 없습니다.</p></div>`;
- const tabs=[['basic','기본'],['access','출입'],['fire','소방·방재'],['equipment','설비'],['construction','공사 이력'],['assets','재산']];
+ const tabs=[['basic','기본'],['access','출입'],['fire','소방·방재'],['equipment','설비'],['construction','공사 이력'],['assets','자산']];
  return `<div class="detailHeader"><div class="detailHeaderTop"><div><div class="detailTitle">${esc(r.no||r.name||r._ppkg?.object.name||'공간')}</div><div class="detailSub">등록 ${area(r.areaM2)} · 도면 ${area(r._ppkg?.object.areaM2)}</div></div><div class="spacer"></div>${state.role==='admin'&&r.spaceUuid&&!r.ppkgReadOnly&&currentFloor()?.operational?'<button class="btn small editRoomBtn">편집</button>':''}</div><div class="tabs">${tabs.map(([k,t])=>`<button class="tab ${state.detailTab===k?'active':''}" data-tab="${k}">${t}</button>`).join('')}</div></div><div class="detailBody">${r.ppkgReadOnly?'<p class="smallText muted">이전·미승인 도면입니다. 업무 속성은 현재 기록을 표시합니다.</p>':''}${readOnlyDetail(r,detailTabHtml(r))}</div>`;
 };
 function readOnlyDetail(room,content){
@@ -188,7 +208,7 @@ function readOnlyDetail(room,content){
 }
 detailTabHtml=function(r){
  if(!active())return old.detailTabHtml(r);
- if(state.detailTab==='assets'&&window.Facilities)return (state.pub.operations?.assets||[]).filter(a=>a.position.spaceUuid===r.spaceUuid).map(a=>'<p>'+esc(a.name+' · '+a.status)+'</p>').join('')||'<p>연결된 자산이 없습니다.</p>';
+ if(state.detailTab==='assets'&&window.Facilities)return (state.pub.operations?.assets||[]).filter(a=>a.position.spaceUuid===r.spaceUuid).map(a=>'<button class="btn opItem" data-room-asset="'+esc(a.id)+'">'+esc(a.name+' · '+a.status)+'</button>').join('')||'<p>연결된 자산이 없습니다.</p>';
  if(state.detailTab==='equipment'&&currentFloor()?.operational) {
   const retained=Object.entries(state.pub.equipmentByDrawing).flatMap(([id,items])=>id===state.floorId?[]:
     items.filter(item=>item.roomId===r.id).map(item=>({item,drawing:V.model.drawings.get(id)})));

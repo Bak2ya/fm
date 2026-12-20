@@ -14,13 +14,14 @@ function commit(title,fn){
  guard();const next=F.clone(db()),result=fn(next);X.validate(next,V.model);
  state.pub.operations=next;state.undo=[];state.redo=[];logChange('시설 운영',title);setDirty();return result;
 }
-function fail(e){const el=by('opError');if(el)el.textContent=e.message;else toast(e.message)}
-function bind(id,fn){const el=by(id);if(!el)return;el.onclick=async e=>{try{el.disabled=true;await fn(e)}catch(err){fail(err)}finally{el.disabled=false}}}
+function fail(e){const el=by('opError');if(el){el.textContent=e.message;el.scrollIntoView({block:'nearest'})}else toast(e.message)}
+function bind(id,fn){const el=by(id);if(!el)return;el.onclick=async e=>{try{el.disabled=true;if(by('opError'))by('opError').textContent='';await fn(e)}catch(err){fail(err)}finally{el.disabled=false}}}
 function dialog(title,body,foot=''){
- const origin=document.activeElement;
+ const origin=$('#modalHost .modal')?.returnTo||document.activeElement;by('toastHost').replaceChildren();
  openModal(title,body+'<div id="opError" role="alert"></div>',foot+button('opClose','닫기'));
  const box=$('#modalHost .modal');box.classList.add('opDialog');box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label',title);
- const leave=()=>{closeModal();origin?.focus()};bind('opClose',leave);box.querySelector('.modalClose').onclick=leave;
+ box.returnTo=origin;
+ const leave=()=>{if(box.canLeave&&!box.canLeave())return;closeModal();origin?.focus()};box.parentNode.addEventListener('pointerdown',e=>{if(e.target===box.parentNode){e.stopImmediatePropagation();leave()}},{capture:true});bind('opClose',leave);box.querySelector('.modalClose').onclick=leave;
  box.addEventListener('keydown',e=>{
   if(e.key==='Escape'){e.stopPropagation();leave()}
   if(e.key==='Tab'){
@@ -36,19 +37,32 @@ const home=()=>({yaw:-24,pitch:43,zoom:1,x:0,y:0,perspective:false,walls:'real',
 let onPlane=null,camera=home(),mode='flat',focusId='',pick=null,drag=null,pair='',documentRef=null;
 const hidden=new Map(),layer=a=>db().layers.find(l=>l.id===a.layer);
 const visible=a=>hidden.get(a.layer)??layer(a)?.visible;
+document.addEventListener('click',e=>{
+ const button=e.target.closest('[data-room-asset]');
+ if(button&&A.active&&!state.roomEditDraft)assetDetail(button.dataset.roomAsset);
+});
 function marker(a,[x,y],chosen=false,print=false){
  const l=layer(a);return `<g class="opMarker" transform="translate(${x} ${y}) rotate(${-a.position.angle})" ${print||!l.selectable?'pointer-events="none"':`data-asset="${esc(a.id)}" role="button" tabindex="0" aria-label="${esc(a.name)}"`}><title>${esc(a.name)} · ${esc(a.status)}</title><circle r="${chosen?11:9}" fill="${l.color}" stroke="${chosen?'var(--accent)':'white'}" stroke-width="${chosen?3:1}"/><path d="M-3 -8 L0 -13 L3 -8" fill="${l.color}"/><text text-anchor="middle" y="3.6" font-size="10" font-weight="700" fill="white">${X.catalog[a.type]}</text></g>`;
 }
 const sceneBar=document.createElement('div');sceneBar.id='sceneBar';$('.mapArea').append(sceneBar);
 const others=()=>currentBuilding().drawings.filter(d=>d.id!==state.floorId&&(d.operational||!A.active&&d.version?.current));
+// A retained position on a revised floor is not evidence of a valid placement.
+function mapped(a,d){
+ return X.active(a)&&X.belongs(a,d)&&(a.position.reference===d.id||!X.collision(d,a.position,V.model));
+}
 function printable(f){
  const d=V.model?.drawings.get(f.id);
  if(!d?.operational)return '';
- return db().assets.filter(a=>X.active(a)&&X.belongs(a,d)&&visible(a)).map(a=>{const q=P.transform(f.matrix,a.position);return marker(a,[q.x,q.y],false,true)}).join('');
+ return db().assets.filter(a=>mapped(a,d)&&visible(a)).map(a=>{const q=P.transform(f.matrix,a.position);return marker(a,[q.x,q.y],false,true)}).join('');
 }
 function controls(){
- window.FacilityAdmin?.status();const d=draw();by('opModes').hidden=!d;by('opLinks').hidden=!A.active;by('opSettings').hidden=!A.active;by('opStore').disabled=by('opAdmin').disabled=!admin();by('opAlign').disabled=by('opAdd').disabled=!can();
- for(const el of document.querySelectorAll('[data-viewmode]'))el.setAttribute('aria-pressed',el.dataset.viewmode===mode);
+ window.FacilityAdmin?.status();const d=draw();
+ by('opCampus').disabled=!d;by('opBackup').disabled=!admin();
+ by('opReview').disabled=by('opLedger').disabled=!d||!admin();
+ by('opModes').hidden=!d;by('opLinks').hidden=!A.active;by('opSettings').hidden=!A.active;by('opStore').disabled=by('opAdmin').disabled=!admin();by('opAlign').disabled=by('opAdd').disabled=!can();
+ for(const el of document.querySelectorAll('[data-viewmode]')){
+  const active=el.dataset.viewmode===mode;el.setAttribute('aria-checked',active);el.tabIndex=active?0:-1;el.disabled=!!d&&['overlay','explode','stack'].includes(el.dataset.viewmode)&&!others().length;
+ }
  sceneBar.hidden=!d||mode==='flat'&&!pick;if(sceneBar.hidden)return;
  if(pick){if(pick.bar===sceneBar.firstChild&&pick.bar)return;sceneBar.innerHTML=`<span>${esc(pick.hint)}</span>${button('opStop','취소')}`;pick.bar=sceneBar.firstChild;bind('opStop',()=>cancelPick());return}
  const drawings=[d,...(mode==='one'?[]:others())],l=X.layout(db(),d);
@@ -56,26 +70,28 @@ function controls(){
  if(sceneBar.dataset.key===key&&by('opFit'))return;
  sceneBar.dataset.key=key;
  const origin=drawings.some(x=>X.layout(db(),x).z==null)&&mode!=='one'&&mode!=='overlay'?'표시용 적층 순서 · 기준고 미지정':`기준고 ${l.z??'—'} mm · ${l.zSource}`;
- sceneBar.innerHTML=`<div class="opRow">${button('opFlat','2D') }${button('opFit','맞춤')}${button('opProjection',camera.perspective?'원근':'직교')}${select('opWalls','벽체',[['real','높이 적용'],['low','낮게'],['transparent','투명']],camera.walls)}${mode==='explode'?'<label>간격 <input aria-label="층간 추가 간격" id="opGap" type="range" min="0" max="25000" step="500" value="'+camera.gap+'"></label>':''}${mode==='overlay'?select('opPair','비교',others().map(o=>[o.id,X.layout(db(),o).label||o.source.name]),pair):''}</div><div class="opHint">${esc([l.label,origin].filter(Boolean).join(" · "))} · 층고 ${l.height} mm (${l.heightSource}) · 끌어 회전 / Shift 이동 · 높이 누락 시 기본값</div>${mode==='overlay'?'<output id="opCompare" aria-live="polite">두 도면에서 같은 위치를 비교하려면 지점을 선택하세요.</output>':''}`;
+ sceneBar.innerHTML=`<div class="opRow">${button('opFlat','2D') }${button('opFit','맞춤')}${button('opProjection','원근')}${select('opWalls','벽체',[['real','높이 적용'],['low','낮게'],['transparent','투명']],camera.walls)}${mode==='explode'?'<label>간격 <input aria-label="층간 추가 간격" id="opGap" type="range" min="0" max="25000" step="500" value="'+camera.gap+'"><output id="gapValue" for="opGap">'+camera.gap+' mm</output></label>':''}${mode==='overlay'?select('opPair','비교',others().map(o=>[o.id,X.layout(db(),o).label||o.source.name]),pair):''}</div><div class="opHint">${esc([l.label,origin].filter(Boolean).join(" · "))} · 층고 ${l.height} mm (${l.heightSource}) · 끌어 회전 / Shift 또는 두 손가락 이동</div>${mode==='overlay'?'<output id="opCompare" aria-live="polite">두 도면에서 같은 위치를 비교하려면 지점을 선택하세요.</output>':''}`;
+ by('opProjection').setAttribute('aria-pressed',camera.perspective);
  bind('opFlat',()=>setMode('flat'));bind('opFit',()=>{camera=home();sceneBar.dataset.key='';renderMap()});bind('opProjection',()=>{camera.perspective=!camera.perspective;renderMap()});
  by('opWalls').onchange=e=>{camera.walls=e.target.value;renderMap()};
- if(by('opGap'))by('opGap').oninput=e=>{camera.gap=+e.target.value;renderMap()};
+ if(by('opGap'))by('opGap').oninput=e=>{camera.gap=+e.target.value;by('gapValue').textContent=camera.gap+' mm';schedule()};
  if(by('opPair'))by('opPair').onchange=e=>{pair=e.target.value;renderMap()};
 }
-function setMode(next){pick=null;mode=next;sceneBar.dataset.key='';renderMap()}
+function setMode(next){if(pick&&!confirm('진행 중인 위치 지정을 취소할까요?'))return;touches.clear();pinch=drag=pick=null;mode=next;sceneBar.dataset.key='';renderMap()}
 function cancelPick(){pick=null;renderMap()}
 function choose(hint,fn,overlay=''){
  guard();X.assert(can(),'운영 도면에서 선택하세요.');closeModal();mode='flat';pick={hint,fn,overlay,doc:A.documentId,drawing:state.floorId};renderMap();
 }
-function reset(){pick=drag=null;focusId=pair='';hidden.clear();camera=home();mode='flat';sceneBar.hidden=true;sceneBar.dataset.key=''}
+function reset(){touches.clear();pinch=null;pick=drag=null;focusId=pair='';hidden.clear();camera=home();mode='flat';sceneBar.hidden=true;sceneBar.dataset.key=''}
 function paint(){
  if(documentRef!==state.pub){reset();documentRef=state.pub}
  const d=draw();if(!d){controls();return}
  if(pick&&(pick.doc!==A.documentId||!can()||state.floorId!==pick.drawing))pick=null;
+ if(!['one','flat'].includes(mode)&&!others().length){mode='flat';render()}
  controls();svg.setAttribute('tabindex','0');
  if(mode==='flat'){
   const f=currentFloor();
-  const placed=db().assets.filter(a=>d.operational&&visible(a)&&X.active(a)&&X.belongs(a,d));
+  const placed=db().assets.filter(a=>d.operational&&visible(a)&&mapped(a,d));
   const marks=placed.map(a=>{const q=P.transform(f.matrix,a.position);return marker(a,[q.x,q.y],focusId===a.id)}).join('');
   svg.querySelector('#viewport')?.insertAdjacentHTML('beforeend',marks+(pick?.overlay||''));return;
  }
@@ -91,20 +107,38 @@ function interact(el,e){
  const room=el.closest('[data-scene-room]');
  if(room){const floor=room.closest('[data-scene-floor]').dataset.sceneFloor;if(floor!==state.floorId)changeFloor(floor);selectRoom(room.dataset.sceneRoom,e)}
 }
+const touches=new Map();let pinch=null,frame=0;
+function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(mode!=='flat')renderMap()})}
+function gesture(){
+ const [a,b]=touches.values();return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,len:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+}
 svg.addEventListener('pointerdown',e=>{
  if(mode==='flat'&&!pick&&!e.target.closest('[data-asset]'))return;
  e.stopImmediatePropagation();e.preventDefault();svg.focus();svg.setPointerCapture(e.pointerId);
+ if(mode!=='flat'&&e.pointerType==='touch'){
+  touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(touches.size>=2){drag=null;pinch={...gesture(),c:{...camera}};return}
+ }
  drag={x:e.clientX,y:e.clientY,el:e.target,c:{...camera},move:e.shiftKey||e.button!==0,id:e.pointerId};
 },true);
 svg.addEventListener('pointermove',e=>{
+ if(touches.has(e.pointerId)){
+  touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&touches.size===2){
+   e.stopImmediatePropagation();const g=gesture(),k=1/svg.getScreenCTM().a;
+   camera.zoom=Math.max(.15,Math.min(15,pinch.c.zoom*g.len/pinch.len));
+   camera.x=pinch.c.x+(g.x-pinch.x)*k;camera.y=pinch.c.y+(g.y-pinch.y)*k;schedule();return;
+  }
+ }
  if(!drag||drag.id!==e.pointerId)return;e.stopImmediatePropagation();
  const x=e.clientX-drag.x,y=e.clientY-drag.y;
  if(mode==='flat'||Math.hypot(x,y)<4)return;
  if(drag.move){const k=1/svg.getScreenCTM().a;camera.x=drag.c.x+x*k;camera.y=drag.c.y+y*k}
  else{camera.yaw=drag.c.yaw+x*.35;camera.pitch=Math.min(90,Math.max(5,drag.c.pitch+y*.3))}
- renderMap();
+ schedule();
 },true);
 svg.addEventListener('pointerup',e=>{
+ if(touches.delete(e.pointerId)&&pinch){e.stopImmediatePropagation();if(touches.size<2)pinch=null;return}
  if(!drag||drag.id!==e.pointerId)return;e.stopImmediatePropagation();const start=drag;drag=null;
  if(Math.hypot(e.clientX-start.x,e.clientY-start.y)>5)return;
  try{
@@ -127,13 +161,15 @@ svg.addEventListener('pointerup',e=>{
   interact(start.el,e);
  }catch(err){toast(err.message)}
 },true);
-svg.addEventListener('pointercancel',()=>drag=null,true);
+svg.addEventListener('pointercancel',()=>{touches.clear();pinch=drag=null},true);
 svg.addEventListener('wheel',e=>{if(mode==='flat')return;e.preventDefault();e.stopImmediatePropagation();camera.zoom=Math.max(.15,Math.min(15,camera.zoom*(e.deltaY>0?.88:1.13)));renderMap()},{capture:true,passive:false});
 svg.addEventListener('keydown',e=>{
  if(pick&&e.key==='Escape')cancelPick();
  if(e.target!==svg&&['Enter',' '].includes(e.key)){e.preventDefault();interact(e.target,e);return}
  if(mode==='flat')return;
  const delta={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];
+ if(['+','=','-','0'].includes(e.key)){e.preventDefault();if(e.key==='0'){camera=home();sceneBar.dataset.key=''}else camera.zoom=Math.max(.15,Math.min(15,camera.zoom*(e.key==='-'?.88:1.13)));renderMap();return}
+ if(delta&&e.shiftKey){e.preventDefault();camera.x+=delta[0]*20;camera.y-=delta[1]*20;renderMap();return}
  if(delta){e.preventDefault();camera.yaw+=delta[0]*10;camera.pitch=Math.min(90,Math.max(5,camera.pitch+delta[1]*5));renderMap()}
 });
 function align(proposal){
@@ -149,7 +185,7 @@ function align(proposal){
 function layers(id=db().layers[0].id){
  const l=db().layers.find(l=>l.id===id);
  const list=db().layers.map(o=>`<div class="opItem">${check('show-'+o.id,o.name,visible({layer:o.id}))}<button class="btn" data-layer="${esc(o.id)}" style="border-left:5px solid ${o.color}">${o.editable?'설정':'잠김'}</button></div>`).join('');
- dialog('시설 레이어',list+(admin()?grid(field('이름','opLayerName',l?.name||'')+field('심벌 색상','opColor',l?.color||'#4779aa','color')+check('opSelect','선택 허용',l?.selectable??true)+check('opEdit','편집 허용',l?.editable??true)+check('opShow','기본 표시',l?.visible??true)):note('표시는 현재 화면에만 적용됩니다.')),admin()?button('opNew','추가')+button('opLayerSave',l?'설정 저장':'새 레이어 저장',true):'');
+ dialog('시설 레이어',note('체크한 레이어를 현재 화면에 표시합니다.')+list+(admin()?'<h3>'+esc(l?l.name+' · 기본 설정':'새 레이어')+'</h3>'+grid(field('이름','opLayerName',l?.name||'')+field('심벌 색상','opColor',l?.color||'#4779aa','color')+check('opSelect','선택 허용',l?.selectable??true)+check('opEdit','편집 허용',l?.editable??true)+check('opShow','기본 표시',l?.visible??true)):note('표시는 현재 화면에만 적용됩니다.')),admin()?button('opNew','추가')+button('opLayerSave',l?'설정 저장':'새 레이어 저장',true):'');
  for(const o of db().layers)by('show-'+o.id).onchange=e=>{hidden.set(o.id,e.target.checked);renderMap()};
  for(const el of $$('#modalHost [data-layer]')){el.disabled=!admin();el.onclick=()=>layers(el.dataset.layer)}
  bind('opNew',()=>layers(null));bind('opLayerSave',()=>{
@@ -163,9 +199,20 @@ const meta=()=>({occurred:val('opOccurred'),effective:val('opEffective'),note:va
 function assetForm(old,action='설치'){
  guard();
  const fresh=['설치','교체'].includes(action),placing=fresh||action==='이동';
+ if(['점검','수리','폐기'].includes(action)){
+  dialog(old.name+' · '+action,note([old.type,old.number,old.status].filter(Boolean).join(' · '))+
+   (action==='폐기'?note('폐기 후 운영 도면에서 숨기고 기존 이력은 보존합니다.'):select('opStatus','처리 후 상태',['사용','점검 필요','수리 중','보관'],old.status))+dates(),
+   button('opSubmit',action+' 기록',action!=='폐기'));
+  if(action==='폐기')by('opSubmit').classList.add('danger');
+  bind('opSubmit',()=>{
+   if(action==='폐기'&&!confirm(old.name+' 자산을 폐기할까요?'))return;
+   const m=meta(),patch=action==='폐기'?{}:{status:val('opStatus')};
+   commit(action,n=>X.asset(n,V.model,old.id,action,patch,m));renderAll();assetDetail(old.id);
+  });return;
+ }
  if(placing)X.assert(can(),'먼저 배치할 운영 도면을 선택하세요.');
  const a=old||{},t=fresh?'사용':a.status;
- dialog('시설 자산 · '+action,grid(field('자산명','opName',a.name||'')+select('opType','유형',Object.keys(X.catalog),a.type)+select('opLayer','레이어',db().layers.filter(l=>l.editable).map(l=>[l.id,l.name]),a.layer)+select('opStatus','상태',['사용','점검 필요','수리 중','보관'],t)+field('관리번호','opNumber',fresh?'':a.number)+field('기존 QR ID','opQr',fresh?'':a.qr)+field('관리 부서','opDept',a.department)+field('담당자','opOwner',a.owner)+field('회전 (°)','opAngle',a.position?.angle??0,'number')+field('설치 높이 mm · 선택','opAltitude',a.position?.height??'','number'))+field('사진 · 문서 위치 (경로 또는 URL)','opFile',fresh?'':a.file)+dates()+note(placing?'다음 단계에서 운영 도면의 공간 내부를 선택하세요. 이동은 ID를 유지하고 설치와 교체는 새 ID를 사용합니다.':'위치와 자산 ID를 유지합니다.'),button('opSubmit',placing?'도면에서 위치 선택':action+' 적용',true));
+ dialog('시설 자산 · '+action,'<h3>자산 정보</h3>'+grid(field('자산명','opName',a.name||'')+select('opType','유형',Object.keys(X.catalog),a.type)+select('opLayer','레이어',db().layers.filter(l=>l.editable).map(l=>[l.id,l.name]),a.layer)+select('opStatus','상태',['사용','점검 필요','수리 중','보관'],t)+field('관리번호','opNumber',fresh?'':a.number)+field('기존 QR ID','opQr',fresh?'':a.qr)+field('관리 부서','opDept',a.department)+field('담당자','opOwner',a.owner))+ '<details '+(placing?'open':'hidden')+'><summary>도면 배치</summary>'+grid(field('회전 (°)','opAngle',a.position?.angle??0,'number')+field('설치 높이 mm · 선택','opAltitude',a.position?.height??'','number'))+'</details><details '+(a.file&&!fresh?'open':'')+'><summary>참고 경로 · 선택</summary>'+field('사진 · 문서 위치 (경로 또는 URL)','opFile',fresh?'':a.file)+'</details>'+dates()+note(placing?'다음 단계에서 운영 도면의 공간 내부를 선택하세요. 이동은 ID를 유지하고 설치와 교체는 새 ID를 사용합니다.':'위치와 자산 ID를 유지합니다.'),button('opSubmit',placing?'도면에서 위치 선택':action+' 적용',true));
  by('opAngle').disabled=by('opAltitude').disabled=!placing;
  bind('opSubmit',()=>{
   const m=meta(),input={name:val('opName'),type:val('opType'),layer:val('opLayer'),status:val('opStatus'),number:val('opNumber'),qr:val('opQr'),department:val('opDept'),owner:val('opOwner'),file:val('opFile')};
@@ -181,7 +228,7 @@ function assetForm(old,action='설치'){
   if(!placing)return apply();
   choose(input.name+' · 공간 내부를 선택하세요.',p=>{
    const d=draw(),local=X.inv(P.alignment(V.model,d),p);
-   const rooms=d.source.objects.filter(o=>o.type==='space'&&!o.invalid&&o.spaceUuid&&X.inside(local,o.polygon));
+   const rooms=d.source.objects.filter(o=>o.type==='space'&&!d.hiddenObjectIds.has(o.id)&&!o.invalid&&o.spaceUuid&&X.inside(local,o.polygon));
    X.assert(rooms.length===1,'공간 한 곳의 내부를 지정하세요.');
    input.position={...p,height,angle,reference:d.id,buildingId:d.buildingId,plane:X.planeKey(d),spaceUuid:rooms[0].spaceUuid};apply();
   });
@@ -190,53 +237,69 @@ function assetForm(old,action='설치'){
 function assetDetail(id){
  const a=db().assets.find(a=>a.id===id);if(!a)return;
  const d=[...V.model.drawings.values()].find(v=>v.operational&&X.belongs(a,v));
- const events=db().events.filter(e=>e.target===id);
+ const events=db().events.filter(e=>e.kind==='asset'&&e.target===id);
  const values=[a.type,a.number,a.qr,roomName(a.position.spaceUuid),a.department,a.owner,a.status,a.file].filter(Boolean);
- dialog(a.name,note(values.join(' · '))+note('자산 ID '+a.id)+note(d?X.collision(d,a.position,V.model)||'운영 위치 연결':'이전 위치 보존 · 재배치 검토')+
+ dialog(a.name,note(values.join(' · '))+'<details><summary>자산 식별 정보</summary>'+note('자산 ID '+a.id)+'</details>'+note(d?X.collision(d,a.position,V.model)||'운영 위치 연결':'이전 위치 보존 · 재배치 검토')+
  (a.qr?note('QR 공개 항목 미리보기 · '+Object.values(X.qrView(a)).join(' · ')):'')+
- (d&&X.active(a)?button('opLocate','위치 보기'):'')+
+ button('opFiles','첨부 자료 '+(db().files||[]).filter(f=>f.asset===id).length)+(d&&X.active(a)&&!X.collision(d,a.position,V.model)?button('opLocate','위치 보기'):'')+
  (a.successor||a.predecessor?button('opRelated','교체 관계 보기'):'')+
  '<h3>자산 이력</h3>'+events.slice().reverse().map(e=>`<details><summary>${esc(e.effective+' · '+e.action+' '+e.note)}</summary>${note('발생 '+e.occurred+' · 기록 '+fmtDateTime(e.recordedAt))}${note([e.patch.status,e.patch.department,e.patch.position&&roomName(e.patch.position.spaceUuid),e.patch.file].filter(Boolean).join(' · '))}</details>`).join(''),
  admin()&&X.active(a)&&layer(a).editable?['정보 수정','이동','복제','점검','수리','교체','폐기'].map((s,i)=>button('opAct'+i,s)).join(''):'');
+ if(by('opAct6'))by('opAct6').classList.add('danger');
+ bind('opFiles',()=>FacilityWorkflows.attachment(a));
  bind('opLocate',()=>{closeModal();state.buildingId=d.buildingId;changeFloor(d.id);populateSelectors();hidden.set(a.layer,true);focusId=id;renderMap()});
  bind('opRelated',()=>assetDetail(a.successor||a.predecessor));
  ['정보 수정','이동','설치','점검','수리','교체','폐기'].forEach((s,i)=>bind('opAct'+i,()=>assetForm(a,s)));
 }
 function listAssets(){
- dialog('시설 자산 · '+db().assets.length,field('자산명 · 관리번호 · QR · 유형 · 상태 · 공간 · 부서','opSearch')+'<div id="opResults"></div>',admin()?button('opChecks','QR 점검 가져오기')+button('opInstall','자산 등록',true):'');
+ const options=field=>[['','전체'],...[...new Set(db().assets.map(a=>a[field]))].sort()];
+ dialog('시설 자산 · '+db().assets.length,field('자산명 · 관리번호 · QR · 유형 · 상태 · 공간 · 부서','opSearch')+grid(select('assetTypeFilter','유형',options('type'))+select('assetStateFilter','상태',options('status')))+check('assetHere','현재 도면만',false)+'<div id="opResults"></div>',admin()?button('opChecks','QR 점검 가져오기')+button('opInstall','자산 등록',true):'');
  const search=()=>{
-  const rows=db().assets.filter(a=>[a.name,a.type,a.number,a.qr,a.status,a.department,a.owner,roomName(a.position.spaceUuid)].join(' ').toLowerCase().includes(val('opSearch').toLowerCase()));
+  const type=val('assetTypeFilter'),status=val('assetStateFilter'),d=draw(),here=by('assetHere').checked;
+  const rows=db().assets.filter(a=>(!type||a.type===type)&&(!status||a.status===status)&&(!here||d&&X.belongs(a,d))&&[a.name,a.type,a.number,a.qr,a.status,a.department,a.owner,roomName(a.position.spaceUuid)].join(' ').toLowerCase().includes(val('opSearch').toLowerCase()));
   by('opResults').innerHTML=rows.map(a=>`<button class="btn opItem" data-opid="${esc(a.id)}">${esc(a.name)}<small>${esc([roomName(a.position.spaceUuid),a.type,a.status].join(' · '))}</small></button>`).join('')||note('조건에 맞는 등록 자산이 없습니다.');
   for(const b of $$('#opResults button'))b.onclick=()=>assetDetail(b.dataset.opid);
  };
- search();by('opSearch').oninput=search;bind('opInstall',()=>assetForm());
- bind('opChecks',()=>{
-  dialog('QR 점검 · 로컬 가져오기',note('연결된 소화기만 반영합니다. JSON 배열에 eventId, qr, date, status를 입력하세요. 상태는 사용, 점검 필요, 수리 중을 지원합니다.')+textareaField('점검 기록','opJson'),button('opImport','검증 후 반영',true));
-  bind('opImport',()=>{const rows=JSON.parse(val('opJson'));commit('QR 점검',n=>X.importChecks(n,V.model,rows));renderMap();listAssets()});
- });
+ search();by('opSearch').oninput=search;by('assetTypeFilter').onchange=by('assetStateFilter').onchange=by('assetHere').onchange=search;bind('opInstall',()=>assetForm());
+ bind('opChecks',()=>FacilityWorkflows.tableInput(true));
+
 }
 function allocations(){
  const r=selectedRoom(),rooms=state.pub.spaces.filter(o=>V.model.spaces.get(o.spaceUuid)?.drawing.operational);
- dialog('공간 활용 · 시점 조회',field('기준일 · 비우면 현재 업무정보','opWhen','','date')+'<div id="opSummary"></div>'+
- (r?'<h3>'+esc(r.name||r._ppkg.object.name)+'</h3>'+db().events.filter(e=>e.target===r.spaceUuid).reverse().map(e=>note([e.effective,e.action,e.patch.department,e.patch.teachingDepartment,e.note].filter(Boolean).join(' · '))).join(''):'')+
- (r&&can()?grid(field('관리부서','opDept',r.department)+field('사용부서','opTeaching',r.teachingDepartment)+select('opUse','사용 상태',['사용','사용 종료'],r.inUse===false?'사용 종료':'사용'))+dates():note('배정 변경은 운영 도면에서 공간을 선택하고 수정 모드로 전환하세요.')),r&&can()?button('opAssign','배정 기록',true):'');
+ dialog('공간 활용 · 시점 조회',field('기준일 · 비우면 현재 업무정보','opWhen','','date')+'<div id="historyMap"></div><div id="opSummary"></div>'+
+ (r?'<div id="chosenHistory"></div>':'')+
+ '<div id="currentAssign">'+(r&&can()?grid(field('관리부서','opDept',r.department)+field('수업사용부서','opTeaching',r.teachingDepartment)+'<fieldset class="useState"><legend>사용 상태</legend>'+['미지정','사용','사용 종료'].map((s,i)=>'<label><input type="radio" name="opUse" value="'+i+'" '+(i===(r.inUse==null?0:r.inUse?1:2)?'checked':'')+'>'+s+'</label>').join('')+'</fieldset>')+dates():note('배정 변경은 운영 도면에서 공간을 선택하고 수정 모드로 전환하세요.'))+'</div>',r&&can()?button('opAssign','배정 기록',true):'');
  function refresh(){
   const date=val('opWhen'),history=date?X.at(db(),date):null,groups=new Map();
-  const rows=history?[...history.allocation.values()]:rooms;
+  by('currentAssign').hidden=!!date;if(by('opAssign'))by('opAssign').hidden=!!date;
+  if(r){
+   const events=db().events.filter(e=>e.kind==='allocation'&&e.target===r.spaceUuid&&(!date||e.effective<=date)).reverse();
+   const name=date?history.allocation.get(r.spaceUuid)?.name||'선택 공간':r.name||r._ppkg.object.name;
+   by('chosenHistory').innerHTML='<h3>'+esc(name)+'</h3>'+(events.length?'<details><summary>배정 이력 '+events.length+'건</summary>'+events.map(e=>note([e.effective,e.action,e.patch.department,e.patch.teachingDepartment,e.note].filter(Boolean).join(' · '))).join('')+'</details>':'');
+  }
+  by('historyMap').replaceChildren();
+  if(date)FacilityWorkflows.historical(date,by('historyMap'));
+  const approved=new Set();
+  if(date)for(const b of V.model.buildings){
+   for(const {drawing} of FacilityFaciDrawings.buildingAt(state.container,V.model,b.id,date)){
+    if(drawing)for(const o of drawing.source.objects)if(o.type==='space'&&o.spaceUuid)approved.add(o.spaceUuid);
+   }
+  }
+  const rows=history?[...history.allocation.values()].filter(r=>approved.has(r.id)):rooms;
   for(const room of rows){
    const k=room.teachingDepartment||room.department||'부서 미입력',g=groups.get(k)||{count:0,used:0,area:0,missing:0};
    g.count++;g.used+=Number(room.inUse===true);if(room.areaM2==null)g.missing++;else g.area+=room.areaM2;groups.set(k,g);
   }
   const floors=date?FacilityFaciDrawings.buildingAt(state.container,V.model,state.buildingId,date):[];
-  by('opSummary').innerHTML=note('전체 기관 · 사용부서 우선 집계 · 등록 면적')+[...groups].map(([k,g])=>note(`${k} · ${g.count}실 / 사용 ${g.used}실 · ${g.area.toFixed(2)} ㎡ (미입력 ${g.missing}실)`)).join('')+
-   (date?note('이력이 있는 항목만 표시합니다. 미기록 시점은 알 수 없습니다.')+note('선택 건물 운영 도면 · '+(floors.map(f=>f.drawing?.source.name||'미기록').join(', ')||'승인 이력 없음'))+
+  by('opSummary').innerHTML=note('전체 기관 · 수업사용부서 우선 집계 · 등록 면적')+[...groups].map(([k,g])=>note(`${k} · ${g.count}실 / 사용 ${g.used}실 · ${g.area.toFixed(2)} ㎡ (미입력 ${g.missing}실)`)).join('')+
+   (date?note('공간 집계에는 해당 날짜에 승인된 도면과 배정 기록이 모두 있는 공간만 포함합니다. 자산 이력은 별도로 표시합니다.')+note('선택 건물 운영 도면 · '+(floors.map(f=>f.drawing?.source.name||'미기록').join(', ')||'승인 이력 없음'))+
    rows.map(o=>note([o.no,o.name,o.department,o.teachingDepartment,o.inUse==null?'미확인':o.inUse?'사용':'종료'].join(' · '))).join('')+
    history.assets.map(a=>note([a.name,a.status,V.model.drawings.get(a.position.reference)?.source.name,a.position.spaceUuid,Math.round(a.position.x)+', '+Math.round(a.position.y)+' mm'].join(' · '))).join(''):'');
  }
- by('opWhen').onchange=refresh;refresh();
+ by('opWhen').max=X.day();by('opWhen').onchange=()=>{if(val('opWhen')>X.day()){by('opWhen').value='';fail(Error('기준일은 오늘까지 선택하세요.'))}else by('opError').textContent='';refresh()};refresh();
  bind('opAssign',()=>{
-  X.assert(can()&&selectedRoom()===r,'공간을 다시 선택하세요.');
-  const patch=commit('공간 배정',n=>X.allocate(n,r,{department:val('opDept'),teachingDepartment:val('opTeaching'),inUse:val('opUse')==='사용'},meta()));
+  X.assert(!val('opWhen')&&can()&&selectedRoom()===r,'공간을 다시 선택하세요.');
+  const patch=commit('공간 배정',n=>X.allocate(n,r,{department:val('opDept'),teachingDepartment:val('opTeaching'),inUse:[null,true,false][Number(document.querySelector('[name=opUse]:checked').value)]},meta()));
   Object.assign(r,patch);closeModal();renderAll();
  });
 }
@@ -249,10 +312,13 @@ function routeSvg(g,f){
 function guidePreview(g){
  const f=V.getView(g.reference),d=V.model.drawings.get(g.reference);
  const assets=db().assets.filter(a=>g.assets.includes(a.id)&&X.active(a)&&X.belongs(a,d));
- const dirty=!d.operational||g.assets.length!==assets.length||assets.some(a=>!g.positions||!FacilityPpkgVersions.same(g.positions[a.id],a.position));
- const body=`<section class="opPrint"><h2>${esc(g.name)} · 피난안내도</h2><p>${esc([d.source.name,g.zone].filter(Boolean).join(' · '))}</p><svg viewBox="0 0 1000 700" xmlns="http://www.w3.org/2000/svg">${FacilityPpkgRender.markup(P.view(V.model,d))}${assets.map(a=>{const q=P.transform(f.matrix,a.position);return marker(a,[q.x,q.y],false,true)}).join('')}${routeSvg(g,f)}</svg><p>${esc(g.text)}</p><p>${esc([...new Set(assets.map(a=>X.catalog[a.type]+' '+a.type))].join('　'))}</p></section>`;
- dialog('게시 전 미리보기',body+note(dirty?'도면 또는 자산이 변경됐습니다. 운영 위치에서 다시 작성하세요.':'경로와 심벌을 현장과 대조한 후 게시하세요.'),(!dirty?button('opPrint','인쇄 · PDF',true):'')+(can()&&d===draw()?button('opEditGuide','수정'):''));
- bind('opPrint',()=>{by('dynamicPrintStyle').textContent='@page{size:A4 landscape;margin:0}';by('printRoot').innerHTML=body;window.print()});bind('opEditGuide',()=>guideForm(g));
+ const dirty=!d.operational||g.revision!==d.packageRevision||g.assets.length!==assets.length||assets.some(a=>X.collision(d,a.position,V.model)||!g.positions||!FacilityPpkgVersions.same(g.positions[a.id],a.position)||g.symbols&&g.symbols[a.id]!==a.type);
+ const legend=[...new Map(assets.map(a=>[a.layer+'|'+a.type,a])).values()].map(a=>'<span><b style="background:'+layer(a).color+'">'+X.catalog[a.type]+'</b> '+esc(a.type)+'</span>').join('');
+ const bounds=f.bounds,scale=f.scale,w=(bounds.maxX-bounds.minX)*scale,h=(bounds.maxY-bounds.minY)*scale;
+ const viewBox=[500-w/2-40,350-h/2-40,w+80,h+80].join(' ');
+ const body=`<section class="opPrint"><h2>${esc(g.name)} · 피난안내도</h2><p>${esc([V.model.buildings.find(b=>b.id===d.buildingId)?.name,d.source.name,g.zone,g.revision?'도면 '+String(g.revision).slice(0,8):''].filter(Boolean).join(' · '))}</p><svg viewBox="${viewBox}" xmlns="http://www.w3.org/2000/svg">${FacilityPpkgRender.markup(P.view(V.model,d),{labels:{roomName:true,size:"large"}})}${assets.map(a=>{const q=P.transform(f.matrix,a.position);return marker(a,[q.x,q.y],false,true)}).join('')}${routeSvg(g,f)}</svg><p>${esc(g.text)}</p><div class="guideLegend"><span><b style="background:#dc2626">●</b> 현재 위치</span><span>⟶ 피난 방향</span>${legend}</div></section>`;
+ dialog('게시 전 미리보기 · '+(g.paper==='A3'?'A3':'A4'),body+note(dirty?'도면 또는 자산이 변경됐습니다. 운영 위치에서 다시 작성하세요.':'경로와 심벌을 현장과 대조한 후 게시하세요.'),(!dirty?button('opPrint','인쇄 · PDF',true):'')+(can()&&d===draw()?button('opEditGuide','수정'):''));
+ bind('opPrint',()=>{by('dynamicPrintStyle').textContent='@page{size:'+(g.paper==='A3'?'A3':'A4')+' landscape;margin:0}';by('printRoot').innerHTML=body;window.print()});bind('opEditGuide',()=>guideForm(g));
 }
 function guides(){
  const rows=db().guides;
@@ -260,29 +326,39 @@ function guides(){
  rows.forEach((g,i)=>bind('guide'+i,()=>guidePreview(g)));bind('opGuideNew',()=>guideForm());
 }
 function guideForm(g){
- const d=draw(),f=currentFloor(),assets=db().assets.filter(a=>X.belongs(a,d)&&X.active(a));
- dialog('안내도 · '+d.source.name,field('설치 장소','opPlace',g?.name)+field('대상 구역','opZone',g?.zone)+textareaField('안내문','opText',g?.text||'')+
+ const d=draw(),f=currentFloor(),assets=db().assets.filter(a=>mapped(a,d));
+ dialog('안내도 · '+d.source.name,select('guidePaper','인쇄 용지 · 가로',['A4','A3'],g?.paper||'A4')+field('설치 장소','opPlace',g?.name)+field('대상 구역','opZone',g?.zone)+textareaField('안내문','opText',g?.text||'')+
  db().layers.map(l=>{const items=assets.filter(a=>a.layer===l.id);return !items.length?'':`<details open><summary>${esc(l.name)}</summary>${items.map(a=>check('guide-'+a.id,a.name,g?g.assets.includes(a.id):l.id==='fm-0')).join('')}</details>`}).join('')+note('첫 점은 현재 위치입니다. 이후 점은 진행 방향 순서대로 지정하세요.'),button('opPlot','경로 그리기',true));
  bind('opPlot',()=>{
   const items=assets.filter(a=>by('guide-'+a.id).checked);
-  const draft={id:g?.id||crypto.randomUUID(),name:val('opPlace'),zone:val('opZone'),text:val('opText'),reference:d.id,revision:d.packageRevision,points:g?F.clone(g.points):[],assets:items.map(a=>a.id),positions:Object.fromEntries(items.map(a=>[a.id,a.position]))};
+  const draft={id:g?.id||crypto.randomUUID(),name:val('opPlace'),paper:val('guidePaper'),zone:val('opZone'),text:val('opText'),reference:d.id,revision:d.packageRevision,points:g?F.clone(g.points):[],assets:items.map(a=>a.id),symbols:Object.fromEntries(items.map(a=>[a.id,a.type])),positions:Object.fromEntries(items.map(a=>[a.id,a.position]))};
   X.assert(draft.name,'설치 장소를 입력하세요.');
   const redraw=()=>{
-   choose('경로 '+draft.points.length+'점',p=>{draft.points.push(p);redraw()},routeSvg(draft,f));
+   choose(draft.points.length?'경로 '+draft.points.length+'점 · 다음 지점 선택':'현재 위치를 선택하세요.',p=>{
+    const b=f.bounds,last=draft.points.at(-1);
+    X.assert(p.x>=b.minX&&p.x<=b.maxX&&p.y>=b.minY&&p.y<=b.maxY,'도면 범위 안에서 선택하세요.');
+    X.assert(!last||Math.hypot(last.x-p.x,last.y-p.y)>1,'다른 지점을 선택하세요.');
+    draft.points.push(p);redraw();
+   },routeSvg(draft,f));
    sceneBar.insertAdjacentHTML('beforeend',button('opBack','한 점 취소')+button('opFinish','저장',true));
+   by('opBack').disabled=!draft.points.length;by('opFinish').disabled=draft.points.length<2;
    bind('opBack',()=>{draft.points.pop();redraw()});bind('opFinish',()=>{
     commit('피난안내도',n=>{n.guides=n.guides.filter(o=>o.id!==draft.id);n.guides.push(draft)});cancelPick();guidePreview(draft);
    });
   };redraw();
  });
 }
-window.FacilityOps={printable,paint,marker,controls,guard,commit,db,reset,dialog,bind,grid,button,note,select,check,admin,val,fail,allocations};
-by('opModes').innerHTML=modes.map(([v,title])=>`<button class="btn" data-viewmode="${v}">${title}</button>`).join('');
+window.FacilityOps={mapped,assetDetail,listAssets,printable,paint,marker,controls,guard,commit,db,reset,dialog,bind,grid,button,note,select,check,admin,val,fail,allocations};
+by('opModes').innerHTML=modes.map(([v,title])=>`<button role="radio" class="btn" data-viewmode="${v}">${title}</button>`).join('');
 for(const el of $$('[data-viewmode]'))el.onclick=()=>setMode(el.dataset.viewmode);
 bind('opAlign',()=>align());bind('opLayers',()=>layers());bind('opAssets',listAssets);bind('opSpaces',allocations);bind('opGuides',guides);
 bind('opAdd',()=>assetForm());bind('opTrips',guides);
 const render=renderMap;
-renderMap=function(){render();paint()};
+renderMap=function(){
+ if(mode==='flat'||!draw()||documentRef!==state.pub)render();
+ else svg.setAttribute('viewBox','0 0 1000 700');
+ paint();
+};
 const oldCommit=commitRoomEdit;
 commitRoomEdit=function(){
  const r=selectedRoom(),draft=state.roomEditDraft;
