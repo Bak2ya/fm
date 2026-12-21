@@ -23,8 +23,8 @@ function inv(m,p){
 }
 function planeKey(d){return d.levelKey||d.id}
 function layout(db,d){
- const a=db.layouts[planeKey(d)]||{},floor=V.dimension(d,'floorHeight'),base=V.dimension(d,'elevation');
- return {x:0,y:0,rotation:0,...a,height:a.height??floor.value,z:a.z??base.value,heightSource:a.height!=null?'사용자':floor.source,zSource:a.z!=null?'사용자':base.source};
+ const a=root.FacilitySpatial?.resolve(db,d).active||db.layouts[planeKey(d)]||{},floor=V.dimension(d,'floorHeight'),base=V.dimension(d,'elevation');
+ return {x:0,y:0,rotation:0,...a,rank:a.rank??d.source.spatial?.rank,height:a.height??floor.value,z:a.z??base.value,heightSource:a.height!=null?'사용자':floor.source,zSource:a.z!=null?'사용자':base.source};
 }
 function frame(model,d,db){
  const l=layout(db,d),angle=l.rotation*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle);
@@ -36,6 +36,9 @@ function feet(o){
 }
 const segments=w=>w.geometry==='arc'?Math.max(4,Math.ceil(Math.abs(w.sweep)/5)):1;
 function collision(d,pos,model){
+ const prior=model.drawings.get(pos.reference);
+ if(prior&&prior.id!==d.id&&(prior.source.spatial?.frameId!==d.source.spatial?.frameId||
+   !V.same(P.alignment(model,prior),P.alignment(model,d))))return '좌표계 변경 · 위치 재확인';
  const p=inv(P.alignment(model,d),pos),room=d.source.objects.find(o=>o.type==='space'&&o.spaceUuid===pos.spaceUuid);
  if(!room)return '공간 없음';
  if(!inside(p,room.polygon))return '공간 경계 밖';
@@ -61,6 +64,7 @@ function validate(db,model){
  }
  for(const l of db.layers)assert(l.name&&/^#[a-fA-F0-9]{6}$/.test(l.color)&&[l.visible,l.selectable,l.editable].every(x=>typeof x==='boolean'),'레이어 설정 오류');
  for(const [key,a] of Object.entries(db.layouts))assert((model.drawings.has(key)||model.levels.has(key))&&point(a)&&Number.isFinite(a.rotation)&&(a.z==null||Number.isFinite(a.z))&&(a.height==null||a.height>0&&Number.isFinite(a.height)),'층 정렬값 오류');
+ root.FacilitySpatial?.validate(db,model);
  for(const k of ['qr','number']){
   const values=db.assets.map(a=>a[k]).filter(Boolean);assert(new Set(values).size===values.length,'QR 또는 관리번호가 이미 사용 중입니다.');
  }

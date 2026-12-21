@@ -1,6 +1,7 @@
-/* PieniPlan Build105–135 versioned exchange. All projections are read-only. */
+/* PieniPlan Build139 versioned exchange. All projections are read-only. */
 (function (root) {
 'use strict';
+if(typeof module!=='undefined'&&module.exports)require('./ppkg-139.js');
 const P = root.FacilityPpkg;
 const VERSION_CAP = 'plan.versions.v1';
 const HISTORY_CAP = 'plan.history.application.v1';
@@ -8,92 +9,20 @@ const STAIR_CAP = 'plan.stair.direction.v1';
 const SHUTTER_CAP = 'plan.door.shutter.v1';
 const NATURE_CAP = 'plan.nature-style.v1';
 const ANNOTATION_CAP = 'cad.annotation.v2';
-const SUB='plan.versions.subset.v1',ARCH='plan.architecture.v1';
-const defaults={wallHeight:2700,wallBase:0,floorHeight:3300,doorHeight:2100,doorBase:0,windowHeight:1200,windowBase:900,columnBase:0};
-function dimension(d,key,o) {
- for(const [name,data] of [['객체',o?.architecture],['도면',d.source.architecture],['건물',d.source.architectureBase??d.buildingArchitecture]])if(data?.[key]!=null)return {value:data[key],source:name};
- if(key==='columnHeight')return dimension(d,'wallHeight');
- return {value:defaults[key]??null,source:defaults[key]==null?'미지정':'표시 기본값'};
-}
-function checkArchitecture(pkg,caps){
- const all=[...Object.keys(defaults),'columnHeight'];
- function check(data,keys){
-  if(data===undefined)return;
-  if(!caps.has(ARCH)||!isObject(data))fail('건축 정보 선언 오류');
-  for(const [k,v] of Object.entries(data)){
-   if(k==='material'&&keys.includes('material')&&['solid','glass'].includes(v))continue;
-   if(!keys.includes(k)||k==='material'||!Number.isFinite(v)||Math.abs(v)>1e7||k!=='elevation'&&(k.endsWith('Base')?v<0:v<=0))fail('건축 속성 오류 '+k);
-  }
- }
- for(const b of pkg.buildings){
-  check(b.architecture,all);
-  for(const f of b.drawings){
-   check(f.architecture,[...all,'elevation']);check(f.architectureBase,all);
-   const d={source:f,buildingArchitecture:b.architecture},items=new Map(f.objects.map(o=>[o.id,o]));
-   for(const o of f.objects){
-    const t=o.planNature==='column'?'column':o.type;
-    check(o.architecture,['column','wall','door','window'].includes(t)?[t+'Height',t+'Base',...(t==='wall'?['material']:[])]:[]);
-    if(o.axisProvenance!==undefined){
-     const p=o.axisProvenance;fields(p,'origin supportLength referenceIds gridIds','중심선 근거');
-     if(!caps.has(ARCH)||t!=='wall'||!['paired-faces','source-supported','partial-support'].includes(p.origin)||!Number.isFinite(p.supportLength)||p.supportLength<0||![p.referenceIds,p.gridIds].every(a=>Array.isArray(a)&&a.every(x=>typeof x==='string'&&x.length>0&&x.length<=512)))fail('중심선 근거 오류');
-    }
-    if(['door','window'].includes(t)){
-     const w=items.get(o.wallId),low=dimension(d,t+'Base',o).value,base=dimension(d,'wallBase',w).value;
-     if(low<base-1e-6||low+dimension(d,t+'Height',o).value>base+dimension(d,'wallHeight',w).value+1e-6)fail('개구부 높이가 벽체 범위를 벗어납니다.');
-    }
-   }
-  }
- }
-}
-function closure(pkg,requested){
- const refs=new Map(pkg.buildings.flatMap(b=>b.drawings.map(f=>[f.id,f.viewAlignment?.referenceFloorId])));
- const parents=new Map(pkg.drawingModel.versions.map(v=>[v.drawingId,v.sourceDrawingId]));
- const ids=new Set(requested);
- for(const k of ids){
-  if(!parents.has(k)||!refs.has(k))fail('부분 도면 참조 오류');
-  for(const ref of [parents.get(k),refs.get(k)])if(ref)ids.add(ref);
- }
- return ids;
-}
-function checkScope(pkg,caps){
- const s=pkg.scope,m=pkg.drawingModel,partial=s?.kind==='partial';
- fields(s,partial?'kind completePackage authoritativeDeletion selection requestedDrawingIds buildingId':'kind completePackage authoritativeDeletion','패키지 범위');
- if(caps.has(SUB)!==partial||s.completePackage!==!partial||s.authoritativeDeletion!==false||(partial?m.exchangeSubset!==true:s.kind!=='full'||Object.hasOwn(m,'exchangeSubset')))fail('전체 이력 또는 부분 패키지 범위 선언 오류');
- if(!partial)return;
- const a=s.requestedDrawingIds;
- if(!['building','drawing','selected'].includes(s.selection)||!Array.isArray(a)||!a.length||new Set(a).size!==a.length||s.selection==='drawing'&&a.length!==1||closure(pkg,a).size!==m.versions.length)fail('부분 도면 의존 관계 오류');
- if(s.selection==='building'?pkg.buildings.length!==1||s.buildingId!==pkg.buildings[0].id||a.length!==pkg.buildings[0].drawings.length:Object.hasOwn(s,'buildingId'))fail('부분 건물 범위 오류');
-}
-const revisionData=p=>({packageId:p.packageId,buildings:p.buildings,drawingModel:p.drawingModel,planObjectStyles:p.planObjectStyles||{},...(p.requiredCapabilities.includes(SUB)?{scope:p.scope}:{})});
-async function subsetV2(pkg,requested){
- await verify(pkg);
- const p=P.clone(pkg),m=p.drawingModel,ids=closure(p,requested);
- p.buildings=p.buildings.filter(b=>(b.drawings=b.drawings.filter(d=>ids.has(d.id))).length);
- const keep=r=>ids.has(r.drawingId);
- m.versions=m.versions.filter(keep);m.levels=m.levels.filter(l=>m.versions.some(v=>v.levelId===l.id));
- m.lineage=m.lineage.filter(keep);
- if(m.applicationHistory102)m.applicationHistory102=m.applicationHistory102.filter(keep);
- for(const k of Object.keys(m.records))if(!ids.has(k))delete m.records[k];
- for(const [uuid,e] of Object.entries(m.spaceRegistry)){
-  for(const [k,i] of Object.entries(e.instances))if(!keep(i))delete e.instances[k];
-  if(!Object.keys(e.instances).length)delete m.spaceRegistry[uuid];
- }
- m.exchangeSubset=true;p.activeDrawingId=requested[0];
- p.scope={kind:'partial',selection:requested.length===1?'drawing':'selected',completePackage:false,authoritativeDeletion:false,requestedDrawingIds:requested};
- if(!p.requiredCapabilities.includes(SUB))p.requiredCapabilities.push(SUB);
- p.packageRevision=await sha(revisionData(p));await verify(p);return p;
-}
-function elementLedger(o){
- const x={...o};delete x.firstLeafRatio;if(!x.recognitionReference110)delete x.recognitionExactBaseline;return x;
-}
-const CAPABILITIES = [SUB,ARCH,'plan.stair.label-size.v1','plan.recognition.review.v1','plan.recognition.reference.v1',VERSION_CAP, HISTORY_CAP, STAIR_CAP, SHUTTER_CAP, NATURE_CAP, ANNOTATION_CAP];
+const ARCH_CAP = 'plan.architecture.v1';
+const SUBSET_CAP = 'plan.versions.subset.v1';
+const REVIEW_CAP = 'plan.recognition.review.v1';
+const RASTER_CAP = 'plan.recognition.reference.v1';
+const STAIR_LABEL_CAP = 'plan.stair.label-size.v1';
+const CAPABILITIES = ['plan.spatial.v1',VERSION_CAP, HISTORY_CAP, STAIR_CAP, 'plan.door.face.v1', SHUTTER_CAP, NATURE_CAP, ANNOTATION_CAP, ARCH_CAP, SUBSET_CAP, REVIEW_CAP, RASTER_CAP, STAIR_LABEL_CAP];
+const V2_ONLY = ['plan.spatial.v1',VERSION_CAP, HISTORY_CAP, ANNOTATION_CAP, ARCH_CAP, SUBSET_CAP];
 const HASH = /^[a-f0-9]{64}$/;
 const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
 const id = value => typeof value === 'string' && value.length > 0 && value.length <= 255 && !/[\x00-\x1f]/.test(value) && !['__proto__','constructor','prototype'].includes(value);
 const forbidden = /^(?:passwords?|credentials?|auth(?:entication|orization)?|accessTokens?|secretKeys?|encryptionKeys?|facilityData|facilityAssets|assetMaintenance|departmentAssignments|repairHistory|constructionCosts|inspectionHistory|userAccounts|faci)$/i;
 const topFields = 'format fileType schemaVersion requiredCapabilities packageId packageRevision createdAt app buildings drawingModel scope omissions planObjectStyles activeDrawingId';
 const modelFields = 'version packageId levels versions records lineage spaceRegistry applicationHistory102 exchangeSubset';
-const objectFields = 'id type floorId layerId cadLayer planRole planGeometry planNature architecture axisProvenance recognitionExactBaseline recognitionReference110 firstLeafRatio label106 a b center radius startAngle sweep point p1 p2 polygon points seed width height thickness depth rotation scaleX scaleY wallType geometry constraints attachments wallId wallIds t t1 t2 offset axis axisBounds mirrorX mirrorY hinge swing swingSide swingDirection doorType elementKind fireProtection fireRating slideDirection doubleLeafSplit openingDirection name text mtext alignment verticalAlignment lineSpacing textStyle textOverrides spaceUuid spaceType areaM2 areaMode invalid managedAreaM2 managedAreaSource manualAreaM2 sourceRegionId sourceObjectIds recognitionSourceIds recognitionBaselineSignature recognitionConfidence recognizedFromCad recognitionReviewState stairType treadCount upDirection direction102 assetId assetVersion componentDefinition doorModel93 color strokeColor fillColor lineStyle lineWidth lineWeight lineweight linetype opacity planLineAppearance vertices closed curveFit';
+const objectFields = 'id type floorId layerId cadLayer planRole planGeometry planNature architecture axisProvenance a b center radius startAngle sweep point p1 p2 polygon points seed width height thickness depth rotation scaleX scaleY wallType geometry constraints attachments wallId wallIds t t1 t2 offset axis axisBounds mirrorX mirrorY hinge swing swingSide swingDirection doorType elementKind fireProtection fireRating stairLink slideDirection slideFace firstLeafRatio doubleLeafSplit openingDirection name text mtext alignment verticalAlignment lineSpacing textStyle textOverrides spaceUuid spaceType areaM2 areaMode invalid managedAreaM2 managedAreaSource manualAreaM2 sourceRegionId sourceObjectIds recognitionSourceIds recognitionBaselineSignature recognitionConfidence recognizedFromCad recognitionReviewState recognitionReference110 stairType treadCount upDirection direction102 label106 assetId assetVersion componentDefinition doorModel93 color strokeColor fillColor lineStyle lineWidth lineWeight lineweight linetype opacity planLineAppearance vertices closed curveFit recognitionExactBaseline';
 const rowFields = 'drawingId levelId name description modifiedDate appliedDate planned current sourceDrawingId sourceFingerprint createdAt updatedAt layers assignments origins excluded activeLayerId activeLayerExplicit sealedFingerprint';
 const timestamp = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value) && Number.isFinite(Date.parse(value));
 const same = (a,b) => P.canonical(a) === P.canonical(b);
@@ -147,20 +76,19 @@ function stair(o) {
     count:Math.max(2,Math.min(256,Math.trunc(o.treadCount||12))),label:o.direction102?.showLabel?(o.direction102.arrowSense==='down'?'DN':'UP'):null};
 }
 function validateObject(o,caps,version) {
-  if(version===1&&(o.architecture!==undefined||o.axisProvenance!==undefined))fail('PPKG1 건축 높이 선언은 지원하지 않습니다.');
-  if(o.label106!==undefined){
-    const l=o.label106;fields(l,'version mode height','계단 문자');
-    if(!caps.has('plan.stair.label-size.v1')||o.type!=='stair'||!stair(o)||l.version!==1||!['auto','manual'].includes(l.mode)||(l.mode==='auto'?Object.hasOwn(l,'height'):!Number.isFinite(l.height)||l.height<=0||l.height>100000))fail('계단 문자 크기 오류');
-  }
-  if(o.recognitionExactBaseline!==undefined&&(!caps.has('plan.recognition.review.v1')&&!o.recognitionReference110||typeof o.recognitionExactBaseline!=='string'))fail('인식 검토 선언 오류');
-  if(o.recognitionReference110!==undefined){
-    const r=o.recognitionReference110,pt=q=>Number.isFinite(q?.x)&&Number.isFinite(q?.y);
-    if(!caps.has('plan.recognition.reference.v1')||r?.version!==1||r.method!=='orthogonal-raster-v1'||!id(r.referenceId)||!['image','pdf'].includes(r.inputKind)||!Number.isInteger(r.page)||r.page<1||!HASH.test(r.sourceHash)||!pt(r.origin)||![r.scale,r.sourceSize?.width,r.sourceSize?.height,r.knownLengthMm].every(x=>Number.isFinite(x)&&x>0)||!Array.isArray(r.localCalibration)||r.localCalibration.length!==2||!r.localCalibration.every(pt)||![r.rasterSize?.width,r.rasterSize?.height].every(x=>Number.isInteger(x)&&x>=1&&x<=4096)||r.rasterSize.width*r.rasterSize.height>4000000)fail('인식 참조 오류');
-    const [a,b]=r.localCalibration,c=r.clip;
-    if(Math.abs(Math.hypot(a.x-b.x,a.y-b.y)*r.scale-r.knownLengthMm)>Math.max(.001,r.knownLengthMm*1e-8)||c&&(![c.minx,c.miny,c.maxx,c.maxy].every(Number.isFinite)||c.minx>=c.maxx||c.miny>=c.maxy))fail('인식 참조 축척 오류');
-  }
   if (version===2) fields(o,objectFields,'도면 객체');
+  if (Object.hasOwn(o,'firstLeafRatio') && (o.type!=='door'||!Number.isFinite(o.firstLeafRatio)||o.firstLeafRatio<=0||o.firstLeafRatio>=1)) fail('문짝 비율');
+  if (Object.hasOwn(o,'recognitionExactBaseline') && ((!caps.has(REVIEW_CAP)&&!o.recognitionReference110)||typeof o.recognitionExactBaseline!=='string')) fail('인식 기준 지원 선언');
+  if (Object.hasOwn(o,'recognitionReference110')) {
+    if (!caps.has(RASTER_CAP)) fail('참조 인식 지원 선언');
+    root.PieniPlanModules.rasterRecognition.validateOwner(o);
+  }
+  if (Object.hasOwn(o,'label106')) {
+    if (!caps.has(STAIR_LABEL_CAP)) fail('계단 글자 지원 선언');
+    root.PieniPlanModules.planStair.validate(o);
+  }
   if (o.type==='door'&&o.fireProtection!=null&&!['fireDoor','fireShutter'].includes(o.fireProtection)) fail('지원하지 않는 방화 성능: '+o.fireProtection);
+  if (Object.hasOwn(o,'slideFace')&&(!caps.has('plan.door.face.v1')||o.type!=='door'||!['slidingSingle','slidingDouble','bypass'].includes(o.doorType)||![1,-1].includes(o.slideFace)))fail('invalid-door-face');
   if (o.doorType==='shutter' && (o.type!=='door'||!caps.has(SHUTTER_CAP)||o.fireProtection!=null&&o.fireProtection!=='fireShutter')) fail('셔터 선언 또는 방화 성능이 올바르지 않습니다.');
   if (Object.hasOwn(o,'direction102')) {
     const d=o.direction102, f=stair(o), p=o.polygon;
@@ -208,16 +136,46 @@ function validateVersionPackage(pkg,drawings,buildings,caps) {
   if (!id(pkg.packageId)||!caps.has(VERSION_CAP)||caps.has('plan.drawings.v1')) fail('plan.versions.v1 선언을 확인하세요.');
   const m=pkg.drawingModel;
   fields(m,modelFields,'도면 모델');
-  checkScope(pkg,caps);checkArchitecture(pkg,caps);
+  const partial=pkg.scope?.kind==='partial';
+  fields(pkg.scope,partial?'kind completePackage authoritativeDeletion selection requestedDrawingIds buildingId':'kind completePackage authoritativeDeletion','패키지 범위');
+  if (partial!==caps.has(SUBSET_CAP)||partial!==(m.exchangeSubset===true)||Object.hasOwn(m,'exchangeSubset')&&m.exchangeSubset!==true) fail('부분 범위 지원 선언');
+  if (partial ? pkg.scope.completePackage!==false : pkg.scope.kind!=='full'||pkg.scope.completePackage!==true) fail('전체 이력 또는 부분 범위');
   finiteData(pkg);
   if (m.version!==2||m.packageId!==pkg.packageId||
       pkg.scope.authoritativeDeletion!==false||!timestamp(pkg.createdAt)||!HASH.test(pkg.packageRevision||'')) fail('PPKG2 전체 이력 범위 또는 리비전을 확인하세요.');
   if (pkg.activeDrawingId!=null&&!drawings.has(pkg.activeDrawingId)) fail('활성 도면을 찾을 수 없습니다.');
   for (const b of buildings.values()) fields(b,'id name order drawings architecture','건물');
-  for (const b of buildings.values()) for (const f of b.drawings) fields(f,'id name order viewAlignment objects architecture architectureBase','도면');
+  for (const b of buildings.values()) for (const f of b.drawings) fields(f,'id name order spatial viewAlignment objects architecture architectureBase','도면');
   const levels=unique(m.levels,'id','물리 층'), rows=unique(m.versions,'drawingId','도면 버전');
   if (rows.size!==drawings.size||[...drawings.keys()].some(k=>!rows.has(k))||!isObject(m.records)||Object.keys(m.records).length!==rows.size) fail('도면·버전·리비전 목록이 다릅니다.');
+  for (const d of drawings.values()) {
+    const reference=d.viewAlignment?.referenceFloorId;
+    if (reference && (reference===d.id || drawings.get(reference)?.buildingId!==d.buildingId)) fail('정렬 기준 도면이 누락되었거나 소속 건물이 다릅니다.');
+  }
   for (const l of levels.values()) if (!buildings.has(l.buildingId)||typeof l.name!=='string'||!l.name.trim()) fail('물리 층의 건물이 올바르지 않습니다.');
+  if (partial) {
+    const {selection,requestedDrawingIds,buildingId}=pkg.scope;
+    if (!['building','drawing','selected'].includes(selection)||!Array.isArray(requestedDrawingIds)||!requestedDrawingIds.length||
+        new Set(requestedDrawingIds).size!==requestedDrawingIds.length||selection==='drawing'&&requestedDrawingIds.length!==1) fail('부분 범위 선택');
+    if (selection==='building' ? buildings.size!==1||!buildings.has(buildingId)||requestedDrawingIds.length!==rows.size : Object.hasOwn(pkg.scope,'buildingId')) fail('부분 범위 건물');
+    const needed=new Set(requestedDrawingIds);
+    for (const drawingId of needed) {
+      const version=rows.get(drawingId);
+      if (!version) fail('누락된 의존 도면');
+      if (version.sourceDrawingId) needed.add(version.sourceDrawingId);
+      const reference=drawings.get(drawingId).viewAlignment?.referenceFloorId;
+      if (reference) needed.add(reference);
+    }
+    if (needed.size!==rows.size) fail('부분 범위를 벗어난 도면');
+  }
+  if(pkg.requiredCapabilities.includes('plan.spatial.v1')||[...drawings.values()].some(d=>Object.hasOwn(d,'spatial')||d.objects.some(o=>Object.hasOwn(o,'stairLink')))){
+    const floors=pkg.buildings.flatMap(b=>b.drawings.map(d=>({...d,buildingId:b.id})));
+    root.PieniPlanModules.planSpatial.validate({drawingModel:m,floors,objects:floors.flatMap(d=>d.objects.map(o=>({...o,floorId:d.id})))},pkg.requiredCapabilities);
+  }
+  const architecture=root.PieniPlanModules.planArchitecture;
+  const owners={buildings:[...buildings.values()],floors:[...drawings.values()],objects:[...drawings.values()].flatMap(d=>d.objects)};
+  if (architecture.required(owners)&&!caps.has(ARCH_CAP)) fail('건축 정보 지원 선언');
+  if (caps.has(ARCH_CAP)) architecture.validate(owners);
   const own=new Map([...drawings].map(([k,d])=>[k,new Map(d.objects.map(o=>[o.id,o]))]));
   const objects=new Map([...own.values()].flatMap(items=>[...items]));
   const current=new Set();
@@ -347,6 +305,52 @@ async function sha(value) {
 }
 const v1Metadata='id buildingId name discipline levelId sourceRegionId baseDrawingId baseRevision baseFingerprint baseView viewAlignment sourceReferenceFingerprint referenceSourcesOmitted externalSourceRegionId'.split(' ');
 const pick=(object,keys)=>Object.fromEntries(keys.filter(k=>Object.hasOwn(object,k)).map(k=>[k,object[k]]));
+const defaults={wallHeight:2700,wallBase:0,floorHeight:3300,doorHeight:2100,doorBase:0,windowHeight:1200,windowBase:900,columnBase:0};
+function dimension(d,key,o) {
+ for(const [name,data] of [['객체',o?.architecture],['도면',d.source.architecture],['건물',d.source.architectureBase??d.buildingArchitecture]])if(data?.[key]!=null)return {value:data[key],source:name};
+ if(key==='columnHeight')return dimension(d,'wallHeight');
+ return {value:defaults[key]??null,source:defaults[key]==null?'미지정':'표시 기본값'};
+}
+function closure(pkg,requested){
+ const refs=new Map(pkg.buildings.flatMap(b=>b.drawings.map(f=>[f.id,f.viewAlignment?.referenceFloorId])));
+ const parents=new Map(pkg.drawingModel.versions.map(v=>[v.drawingId,v.sourceDrawingId]));
+ const ids=new Set(requested);
+ for(const k of ids){
+  if(!parents.has(k)||!refs.has(k))fail('부분 도면 참조 오류');
+  for(const ref of [parents.get(k),refs.get(k)])if(ref)ids.add(ref);
+ }
+ return ids;
+}
+const revisionData=p=>({packageId:p.packageId,buildings:p.buildings,drawingModel:p.drawingModel,planObjectStyles:p.planObjectStyles||{},...(p.requiredCapabilities.includes(SUBSET_CAP)?{scope:p.scope}:{})});
+async function subsetV2(pkg,requested){
+ await verify(pkg);
+ const p=P.clone(pkg),m=p.drawingModel,ids=closure(p,requested);
+ p.buildings=p.buildings.filter(b=>(b.drawings=b.drawings.filter(d=>ids.has(d.id))).length);
+ const keep=r=>ids.has(r.drawingId);
+ m.versions=m.versions.filter(keep);const levels=new Set(m.versions.map(v=>v.levelId));
+ for(const b of p.buildings)for(const d of b.drawings){
+  for(const h of d.spatial?.openings||[])levels.add(h.toLevelId);
+  for(const o of d.objects)if(o.stairLink){levels.add(o.stairLink.fromLevelId);levels.add(o.stairLink.toLevelId)}
+ }
+ m.levels=m.levels.filter(l=>levels.has(l.id));
+ m.lineage=m.lineage.filter(keep);
+ if(m.applicationHistory102)m.applicationHistory102=m.applicationHistory102.filter(keep);
+ for(const k of Object.keys(m.records))if(!ids.has(k))delete m.records[k];
+ for(const [uuid,e] of Object.entries(m.spaceRegistry)){
+  for(const [k,i] of Object.entries(e.instances))if(!keep(i))delete e.instances[k];
+  if(!Object.keys(e.instances).length)delete m.spaceRegistry[uuid];
+ }
+ m.exchangeSubset=true;p.activeDrawingId=requested[0];
+ p.scope={kind:'partial',selection:requested.length===1?'drawing':'selected',completePackage:false,authoritativeDeletion:false,requestedDrawingIds:requested};
+ if(!p.requiredCapabilities.includes(SUBSET_CAP))p.requiredCapabilities.push(SUBSET_CAP);
+ p.packageRevision=await sha(revisionData(p));await verify(p);return p;
+}
+function elementHashData(o) {
+  const value={...o};
+  delete value.firstLeafRatio;
+  if(!value.recognitionReference110)delete value.recognitionExactBaseline;
+  return value;
+}
 async function subsetV1(pkg,drawingId) {
   P.validate(pkg);
   if(pkg.schemaVersion!==1||!pkg.drawingModel)throw new Error('부분 내보내기는 범위를 기록하는 PPKG1 도면에서 사용할 수 있습니다.');
@@ -372,7 +376,7 @@ async function subsetV1(pkg,drawingId) {
   // Legacy fixtures sometimes predate the final producer hashes. Only emit a new
   // subset when the retained bytes match the current PieniPlan fingerprint contract.
   for(const b of next.buildings)for(const d of b.drawings) {
-    const record=m.records[d.id],elements=Object.fromEntries(await Promise.all(d.objects.map(async o=>[o.id,await sha(elementLedger(o))])));
+    const record=m.records[d.id],elements=Object.fromEntries(await Promise.all(d.objects.map(async o=>[o.id,await sha(elementHashData(o))])));
     if(!same(record.elements,elements)||await sha({metadata:pick({...d,buildingId:b.id},v1Metadata),elements})!==record.fingerprint) {
       throw new Error('이 PPKG1 원본의 fingerprint는 현재 교환 계약과 다릅니다. 보관 원본 전체를 내보낼 수 있습니다.');
     }
@@ -387,7 +391,7 @@ async function verify(pkg) {
   P.validate(pkg);
   if (pkg.schemaVersion!==2) return;
   const m=pkg.drawingModel;
-  if (await sha(revisionData(pkg))!==pkg.packageRevision) fail('패키지 fingerprint가 내용과 다릅니다.');
+  if (await sha({packageId:pkg.packageId,buildings:pkg.buildings,drawingModel:m,planObjectStyles:pkg.planObjectStyles||{},...(pkg.scope.kind==='partial'?{scope:pkg.scope}:{})})!==pkg.packageRevision) fail('패키지 fingerprint가 내용과 다릅니다.');
   const rows=new Map(m.versions.map(v=>[v.drawingId,v])), retired=new Map();
   for (const [uuid,entry] of Object.entries(m.spaceRegistry)) for (const item of Object.values(entry.instances)) if (item.excluded) {
     const list=retired.get(item.drawingId)||[];
@@ -396,12 +400,14 @@ async function verify(pkg) {
   for (const b of pkg.buildings) for (const d of b.drawings) {
     const v=rows.get(d.id),r=m.records[d.id];
     const retiredSpaces=(retired.get(d.id)||[]).sort((a,b)=>a.snapshot.id<b.snapshot.id?-1:a.snapshot.id>b.snapshot.id?1:0);
-    const expected=await sha({...(d.architecture?{floorArchitecture:d.architecture}:{}),...((d.architectureBase?Object.keys(d.architectureBase).length:b.architecture)?{buildingArchitecture:d.architectureBase||b.architecture}:{}),objects:d.objects,assignments:v.assignments,origins:v.origins,
+    const buildingArchitecture=d.architectureBase ? (Object.keys(d.architectureBase).length?d.architectureBase:null) : b.architecture;
+    const expected=await sha({...(d.spatial?{spatial:d.spatial,alignment:d.viewAlignment||null}:{}),...(d.architecture?{floorArchitecture:d.architecture}:{}),
+      ...(buildingArchitecture?{buildingArchitecture}:{}),objects:d.objects,assignments:v.assignments,origins:v.origins,
       layers:v.layers.map(({id,group,name})=>({id,group,name})),retiredSpaces,lineage:m.lineage.filter(e=>e.drawingId===d.id)});
     if (expected!==r.fingerprint) fail('도면 fingerprint가 내용과 다릅니다: '+d.name);
     for(let i=0;i<d.objects.length;i+=128) {
       const batch=d.objects.slice(i,i+128);
-      const matches=await Promise.all(batch.map(async o=>await sha(elementLedger(o))===r.elements[o.id]));
+      const matches=await Promise.all(batch.map(async o=>await sha(elementHashData(o))===r.elements[o.id]));
       if (matches.some(ok=>!ok)) fail('객체 fingerprint가 내용과 다릅니다: '+d.name);
     }
   }
@@ -409,5 +415,5 @@ async function verify(pkg) {
 function sourceStatus(v) {
   return v.planned?'planned':v.current?'current':v.sealedFingerprint?'past':'draft';
 }
-root.FacilityPpkgVersions={CAPABILITIES,VERSION_CAP,HISTORY_CAP,ANNOTATION_CAP,validateVersionPackage,validateObject,validateStyles,finiteData,verify,subsetV1,subsetV2,dimension,door,stair,polylineEdges,sourceStatus,same};
+root.FacilityPpkgVersions={CAPABILITIES,V2_ONLY,VERSION_CAP,HISTORY_CAP,ANNOTATION_CAP,validateVersionPackage,validateObject,validateStyles,finiteData,verify,dimension,subsetV2,subsetV1,door,stair,polylineEdges,sourceStatus,same};
 })(typeof window!=='undefined'?window:globalThis);

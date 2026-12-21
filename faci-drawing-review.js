@@ -55,7 +55,15 @@ function inspect(drawingId) {
   const foot=`<button class="btn" id="ppkgReviewBack">이력 목록</button>${canHold?'<button class="btn" id="ppkgReviewHold">보류</button>':''}
     ${canRestore?'<button class="btn" id="ppkgReviewRestore" disabled>이전 운영본 복원</button>':''}
     ${canApprove?'<button class="btn primary" id="ppkgReviewApprove" disabled>이 도면을 층 운영본으로 승인</button>':''}${closeButton}`;
+  const spatial=window.FacilitySpatial,ops=doc?.public.operations;
+  const layoutInfo=spatial&&d.version?Object.entries(spatial.original(d)).map(([k,v])=>{
+    const before=current?spatial.original(current)[k]:null;
+    return v==null&&before==null?'':esc(spatial.titles[k]+' '+(current&&v!==before?(before??'미지정')+' → ':'')+(v??'미지정'));
+  }).filter(Boolean).join(' · '):'';
+  const correction=ops&&spatial?spatial.resolve(ops,d):null;
   reviewDialog(d.source.name,metadata+
+    (layoutInfo?'<p>배치 · mm / ° · '+layoutInfo+'</p>':'')+
+    (correction&&correction.status!=='원본'?'<p>승인 시 '+esc(correction.status)+'</p>':'')+
     (version?.description?`<p>${esc(version.description)}</p>`:'')+
     `<details><summary>PieniPlan 적용 기록</summary>${historyRows(d)}</details>
     <div class="ppkg-review-plans">${preview(current||baseline,current?'FacilityManager 운영본':'PieniPlan 기준본')}${preview(d,'선택한 수신본')}</div>

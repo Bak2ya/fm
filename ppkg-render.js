@@ -14,6 +14,23 @@ function arc(w,t0=0,t1=1){
   return path;
 }
 function wall(w,openings){
+  if (w.architecture?.material==='glass' && w.thickness>0) {
+    const half=w.thickness/2, original={...w,architecture:{...w.architecture,material:'solid'}};
+    if(w.geometry==='arc'&&w.radius>half){
+      return '<g data-material="glass">'+[-half,half].map(delta=>{
+        const radius=w.radius+delta;
+        const holes=openings.map(o=>({...o,width:o.width*radius/w.radius}));
+        return wall({...original,radius},holes);
+      }).join('')+'</g>';
+    }
+    const dx=w.b.x-w.a.x,dy=w.b.y-w.a.y,len=Math.hypot(dx,dy);
+    if(w.geometry!=='arc'&&len>0){
+      return '<g data-material="glass">'+[-half,half].map(delta=>{
+        const offset=p=>({x:p.x-dy/len*delta,y:p.y+dx/len*delta});
+        return wall({...original,a:offset(w.a),b:offset(w.b)},openings);
+      }).join('')+'</g>';
+    }
+  }
   const length=w.geometry==='arc'?Math.abs(w.radius*w.sweep*Math.PI/180):Math.hypot(w.b.x-w.a.x,w.b.y-w.a.y);
   const holes=openings.map(o=>[Math.max(0,o.t-o.width/(2*length)),Math.min(1,o.t+o.width/(2*length))]).sort((a,b)=>a[0]-b[0]);
   const spans=[];let from=0;
@@ -31,6 +48,11 @@ function opening(o,own){
   };
   if(o.type==='window') body=line({x:-h,y:-35},{x:h,y:-35},'ppkg-window')+line({x:-h,y:35},{x:h,y:35},'ppkg-window')+line({x:-h,y:-host.thickness/2||-75},{x:-h,y:host.thickness/2||75},'ppkg-window')+line({x:h,y:-host.thickness/2||-75},{x:h,y:host.thickness/2||75},'ppkg-window');
   else if(/shutter/i.test(kind)) body=`<rect class="ppkg-shutter" x="${n(-h)}" y="-45" width="${n(w)}" height="90"/>`+line({x:-h,y:0},{x:h,y:0},'ppkg-door');
+  else if(root.PieniPlanModules?.doorMechanisms&&(o.doorModel93||['slidingSingle','slidingDouble'].includes(kind))){
+    const m=root.PieniPlanModules,g={wall:host,p1:{x:-h,y:0},p2:{x:h,y:0}};
+    const segs=(o.doorModel93?m.doorMechanisms:m.slidingDoor).segments(o,g);
+    body=segs.map(seg=>line(seg.a,seg.b,seg.role==='arrow'?'ppkg-swing':'ppkg-door')).join('');
+  }
   else if(/sliding|pocket|overlap|bypass/i.test(kind)) {
     const sign=o.slideDirection===-1?-1:1;
     body=line({x:-h,y:-45},{x:0,y:-45},'ppkg-door')+line({x:0,y:45},{x:h,y:45},'ppkg-door')+`<path class="ppkg-swing" d="M ${n(-h)} 120 H ${n(h)} m ${n(-sign*w*.13)} -60 l ${n(sign*w*.13)} 60 l ${n(-sign*w*.13)} 60"/>`;
@@ -64,7 +86,7 @@ function object(o,own){
       for (const side of [-1,1]) vectors.push(line(tip,{x:tip.x-v.x*head*direction+u.x*head*.6*side,y:tip.y-v.y*head*direction+u.y*head*.6*side}));
       if(frame.label) {
         const slot=Math.min(count-1,Math.floor(count*(forward?.82:.18))), anchor=point(width*.78,(slot+.5)*step);
-        label=`<text class="ppkg-annotation" data-stair-label="${frame.label}" transform="translate(${n(anchor.x)} ${n(anchor.y)}) rotate(${n(rotation)}) scale(1 -1)" font-size="${n(o.label106?.height??Math.min(180,width*.12,length*.04,step*.65))}">${frame.label}</text>`;
+        label=`<text class="ppkg-annotation" data-stair-label="${frame.label}" transform="translate(${n(anchor.x)} ${n(anchor.y)}) rotate(${n(rotation)}) scale(1 -1)" font-size="${n(o.label106?.mode==='manual'?o.label106.height:Math.min(180,width*.12,length*.04,step*.65))}">${frame.label}</text>`;
       }
     }
     return `<g data-object-type="stair" data-arrow-direction="${frame?.direction??''}"><polygon class="ppkg-component" points="${pts(p)}"/>${vectors.join('')}${label}</g>`;

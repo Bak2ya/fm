@@ -112,3 +112,9 @@ body:has(.opDialog) #toastHost{bottom:auto;top:8px}
 .opSearchLine>.field{flex:1;min-width:0}.opSearchLine>.opField{flex:0 0 96px}
 #ppkgSearchResults .opItem{justify-content:flex-start;align-items:flex-start;flex-direction:column;gap:4px;padding:9px 12px}
 #toastHost{width:max-content;max-width:min(430px,calc(100vw - 36px));overflow-wrap:anywhere}
+#requestPanel{border-block:1px solid var(--line);padding:12px 0}
+#requestPanel summary,.opDialog:has(#opPatch) summary{font-weight:650;line-height:1.6}
+#requestPanel[open] summary{margin-bottom:12px}
+#requestReason{width:100%;min-height:68px;padding:9px;border:1px solid var(--line);background:var(--panel);border-radius:8px;font:inherit;color:var(--text);resize:vertical}
+#spatialHint{margin-bottom:10px}#sceneBar .opHint[hidden]{display:none}
+#sceneBar .opRow{justify-content:center}

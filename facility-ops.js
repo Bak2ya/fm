@@ -1,7 +1,7 @@
 /* Workbench integration. All new public mutations go through a validated draft. */
 (function(){
 'use strict';
-const X=Facilities,P=FacilityPpkg,V=FacilityPpkgViewer,F=FacilityFaciCore,A=FacilityFaci,esc=FacilityPpkgRender.esc;
+const S=FacilitySpatial,X=Facilities,P=FacilityPpkg,V=FacilityPpkgViewer,F=FacilityFaciCore,A=FacilityFaci,esc=FacilityPpkgRender.esc;
 const by=id=>document.getElementById(id),val=id=>by(id).value.trim(),num=id=>val(id)===''?null:Number(val(id));
 const button=(id,label,primary=false)=>`<button type="button" class="btn ${primary?'primary':''}" id="${esc(id)}">${esc(label)}</button>`;
 const select=(id,label,list,current)=>`<label class="opField">${esc(label)}<select id="${esc(id)}">${list.map(v=>{const [key,name]=Array.isArray(v)?v:[v,v];return `<option value="${esc(key)}" ${key===current?'selected':''}>${esc(name)}</option>`}).join('')}</select></label>`;
@@ -33,7 +33,7 @@ function dialog(title,body,foot=''){
  box.querySelector('.modalClose').focus();
 }
 const svg=by('floorSvg'),modes=[['flat','2D'],['one','입체'],['stack','적층'],['explode','분리'],['overlay','겹침']];
-const home=()=>({yaw:-24,pitch:43,zoom:1,x:0,y:0,perspective:false,walls:'real',gap:6000});
+const home=()=>({yaw:-24,pitch:43,zoom:1,x:0,y:0,perspective:false,walls:'real',gap:6000,opacity:40,ceiling:false});
 let onPlane=null,camera=home(),mode='flat',focusId='',pick=null,drag=null,pair='',documentRef=null;
 const hidden=new Map(),layer=a=>db().layers.find(l=>l.id===a.layer);
 const visible=a=>hidden.get(a.layer)??layer(a)?.visible;
@@ -45,7 +45,7 @@ function marker(a,[x,y],chosen=false,print=false){
  const l=layer(a);return `<g class="opMarker" transform="translate(${x} ${y}) rotate(${-a.position.angle})" ${print||!l.selectable?'pointer-events="none"':`data-asset="${esc(a.id)}" role="button" tabindex="0" aria-label="${esc(a.name)}"`}><title>${esc(a.name)} · ${esc(a.status)}</title><circle r="${chosen?11:9}" fill="${l.color}" stroke="${chosen?'var(--accent)':'white'}" stroke-width="${chosen?3:1}"/><path d="M-3 -8 L0 -13 L3 -8" fill="${l.color}"/><text text-anchor="middle" y="3.6" font-size="10" font-weight="700" fill="white">${X.catalog[a.type]}</text></g>`;
 }
 const sceneBar=document.createElement('div');sceneBar.id='sceneBar';$('.mapArea').append(sceneBar);
-const others=()=>currentBuilding().drawings.filter(d=>d.id!==state.floorId&&(d.operational||!A.active&&d.version?.current));
+const others=()=>S.peers(db(),draw(),currentBuilding().drawings,A.active);
 // A retained position on a revised floor is not evidence of a valid placement.
 function mapped(a,d){
  return X.active(a)&&X.belongs(a,d)&&(a.position.reference===d.id||!X.collision(d,a.position,V.model));
@@ -59,18 +59,26 @@ function controls(){
  window.FacilityAdmin?.status();const d=draw();
  by('opCampus').disabled=!d;by('opBackup').disabled=!admin();
  by('opReview').disabled=by('opLedger').disabled=!d||!admin();
+ const hints=by('spatialHint');
+ hints.textContent=!d?'':S.resolve(db(),d).conflict?'보정 충돌 · 관리 → 층 배치에서 검토하세요.':!S.group(db(),d)?'공통 기준점 미지정 · '+(admin()?'관리 → 층 배치에서 지정하세요.':'다른 층과 비교하려면 기준점이 필요합니다.'):!others().length&&currentBuilding().drawings.length>1?'같은 좌표계에서 비교할 다른 운영 층이 없습니다.':'';
+ hints.hidden=!hints.textContent;
  by('opModes').hidden=!d;by('opLinks').hidden=!A.active;by('opSettings').hidden=!A.active;by('opStore').disabled=by('opAdmin').disabled=!admin();by('opAlign').disabled=by('opAdd').disabled=!can();
  for(const el of document.querySelectorAll('[data-viewmode]')){
   const active=el.dataset.viewmode===mode;el.setAttribute('aria-checked',active);el.tabIndex=active?0:-1;el.disabled=!!d&&['overlay','explode','stack'].includes(el.dataset.viewmode)&&!others().length;
  }
  sceneBar.hidden=!d||mode==='flat'&&!pick;if(sceneBar.hidden)return;
  if(pick){if(pick.bar===sceneBar.firstChild&&pick.bar)return;sceneBar.innerHTML=`<span>${esc(pick.hint)}</span>${button('opStop','취소')}`;pick.bar=sceneBar.firstChild;bind('opStop',()=>cancelPick());return}
+ if(mode==='overlay'&&!others().some(x=>x.id===pair))pair=others()[0]?.id||'';
  const drawings=[d,...(mode==='one'?[]:others())],l=X.layout(db(),d);
- const key=JSON.stringify([mode,d.id,pair,drawings.map(x=>x.id),l,camera.perspective]);
+ const key=JSON.stringify([mode,d.id,pair,drawings.map(x=>x.id),l,camera.perspective,camera.ceiling]);
  if(sceneBar.dataset.key===key&&by('opFit'))return;
  sceneBar.dataset.key=key;
  const origin=drawings.some(x=>X.layout(db(),x).z==null)&&mode!=='one'&&mode!=='overlay'?'표시용 적층 순서 · 기준고 미지정':`기준고 ${l.z??'—'} mm · ${l.zSource}`;
- sceneBar.innerHTML=`<div class="opRow">${button('opFlat','2D') }${button('opFit','맞춤')}${button('opProjection','원근')}${select('opWalls','벽체',[['real','높이 적용'],['low','낮게'],['transparent','투명']],camera.walls)}${mode==='explode'?'<label>간격 <input aria-label="층간 추가 간격" id="opGap" type="range" min="0" max="25000" step="500" value="'+camera.gap+'"><output id="gapValue" for="opGap">'+camera.gap+' mm</output></label>':''}${mode==='overlay'?select('opPair','비교',others().map(o=>[o.id,X.layout(db(),o).label||o.source.name]),pair):''}</div><div class="opHint">${esc([l.label,origin].filter(Boolean).join(" · "))} · 층고 ${l.height} mm (${l.heightSource}) · 끌어 회전 / Shift 또는 두 손가락 이동</div>${mode==='overlay'?'<output id="opCompare" aria-live="polite">두 도면에서 같은 위치를 비교하려면 지점을 선택하세요.</output>':''}`;
+ sceneBar.innerHTML=`<div class="opRow">${button('opFlat','2D') }${button('opFit','맞춤')}${button('opProjection','원근')}${button('opTop','위에서')}${drawings.some(x=>x.source.spatial?.ceiling)?button('opCeiling','천장'):''}${select('opWalls','벽체',[['real','높이 적용'],['low','낮게'],['transparent','투명']],camera.walls)}${mode==='explode'?'<label>간격 <input aria-label="층간 추가 간격" id="opGap" type="range" min="0" max="25000" step="500" value="'+camera.gap+'"><output id="gapValue" for="opGap">'+camera.gap+' mm</output></label>':''}${mode==='overlay'?select('opPair','비교',others().map(o=>[o.id,X.layout(db(),o).label||o.source.name]),pair)+'<label>비교 농도<input id="pairOpacity" type="range" min="10" max="90" step="5" value="'+camera.opacity+'"></label>':''}</div><div class="opHint">${esc([l.label,origin].filter(Boolean).join(" · "))} · 층고 ${l.height} mm (${l.heightSource}) · 끌어 회전 / Shift 또는 두 손가락 이동</div>${mode==='overlay'?'<output id="opCompare" aria-live="polite">두 도면에서 같은 위치를 비교하려면 지점을 선택하세요.</output>':''}`;
+ if(by('opCeiling'))by('opCeiling').setAttribute('aria-pressed',camera.ceiling);
+ bind('opCeiling',()=>{camera.ceiling=!camera.ceiling;renderMap()});
+ bind('opTop',()=>{Object.assign(camera,{yaw:0,pitch:90,perspective:false,x:0,y:0,zoom:1});renderMap()});
+ if(by('pairOpacity'))by('pairOpacity').oninput=e=>{camera.opacity=+e.target.value;schedule()};
  by('opProjection').setAttribute('aria-pressed',camera.perspective);
  bind('opFlat',()=>setMode('flat'));bind('opFit',()=>{camera=home();sceneBar.dataset.key='';renderMap()});bind('opProjection',()=>{camera.perspective=!camera.perspective;renderMap()});
  by('opWalls').onchange=e=>{camera.walls=e.target.value;renderMap()};
@@ -99,7 +107,23 @@ function paint(){
  if(mode==='overlay')drawings.push(others().find(o=>o.id===pair)||others()[0]);
  else if(mode!=='one')drawings.push(...others());
  drawings=drawings.filter(Boolean).sort((a,b)=>currentBuilding().drawings.indexOf(a)-currentBuilding().drawings.indexOf(b));
- onPlane=null;svg.innerHTML=FacilityScene({onPlane:fn=>onPlane=fn,db:db(),model:V.model,drawing:d,drawings,camera,mode,visible,selected:state.selectedRoomIds,selectedAsset:focusId});
+ const flights=S.flights(drawings,V.model,db());
+ const ranks=new Set(),ranked=[];
+ for(const item of drawings){
+  const v=X.layout(db(),item);
+  if(item.source.spatial&&(v.rank==null||ranks.has(v.rank)))flights.warnings.add('층 순서 확인');
+  ranks.add(v.rank);
+  if(v.rank!=null&&v.z!=null)ranked.push(v);
+ }
+ ranked.sort((a,b)=>a.rank-b.rank);
+ for(let i=1;i<ranked.length;i++){
+  const prev=ranked[i-1],diff=ranked[i].z-prev.z;
+  if(diff<=0||ranked[i].rank===prev.rank+1&&prev.heightSource!=='표시 기본값'&&Math.abs(diff-prev.height)>1)flights.warnings.add('층 순서·기준고·층고 확인');
+ }
+ let warning=by('spatialWarning');
+ if(!warning){warning=document.createElement('div');warning.id='spatialWarning';warning.className='opHint';sceneBar.append(warning)}
+ warning.textContent=[...flights.warnings].join(' · ');warning.hidden=!warning.textContent;
+ onPlane=null;svg.innerHTML=FacilityScene({flights,onPlane:fn=>onPlane=fn,db:db(),model:V.model,drawing:d,drawings,camera,mode,visible,selected:state.selectedRoomIds,selectedAsset:focusId});
 }
 function interact(el,e){
  const id=el.closest('[data-asset]')?.dataset.asset;
@@ -173,14 +197,94 @@ svg.addEventListener('keydown',e=>{
  if(delta){e.preventDefault();camera.yaw+=delta[0]*10;camera.pitch=Math.min(90,Math.max(5,camera.pitch+delta[1]*5));renderMap()}
 });
 function align(proposal){
- const d=draw(),l=X.layout(db(),d),a=proposal||db().layouts[X.planeKey(d)]||{};
- dialog('층 배치 · 기준점',note('같은 기준점을 각 도면에서 지정하면 건물 원점에 맞춰집니다. 도면 원본은 그대로 유지됩니다. 입력 단위는 mm입니다.')+
- grid(field('X 이동','opX',a.x??0,'number')+field('Y 이동','opY',a.y??0,'number')+field('회전 (°)','opRot',a.rotation??0,'number')+field('층 이름 (관리용)','opLevel',a.label||'')+field('기준고 · '+l.zSource,'opZ',a.z??'','number')+field('층고 · '+l.heightSource,'opHeight',a.height??'','number'))+note('비워 두면 PPKG 값 또는 표시 기본값을 사용합니다. 미지정 층의 배열 순서는 실제 순서로 저장되지 않습니다.'),button('opAnchor','도면에서 지정')+button('opApply','적용',true));
- const read=()=>({x:num('opX'),y:num('opY'),rotation:num('opRot'),z:num('opZ'),height:num('opHeight'),label:val('opLevel')});
- bind('opAnchor',()=>{const a=read();choose('건물 원점으로 사용할 지점을 선택하세요.',p=>{
-  const r=a.rotation*Math.PI/180;pick=null;renderMap();align({...a,x:-p.x*Math.cos(r)+p.y*Math.sin(r),y:-p.x*Math.sin(r)-p.y*Math.cos(r)});
+ const d=draw(),k=X.planeKey(d),a=db().layouts[k],r=S.resolve(db(),d),src=S.original(d);
+ const orig=proposal||r.active,v=S.values(d,{x:0,y:0,rotation:0,...orig});
+ const guardTarget=()=>{guard();X.assert(can()&&d===draw(),'현재 운영 도면을 다시 선택하세요.')};
+ const item=(name,id,value)=>field(S.titles[name]+' · '+(src[name]??'미지정'),id,value,'number','step="any"');
+ const issues=d.source.objects.filter(o=>o.type==='stair').map((o,i)=>['stair',o.id,'계단 '+(i+1)+' · '+(o.stairLink?.physicalId||o.id)]);
+ for(const h of d.source.spatial?.openings||[])issues.push(['opening',h.id,'개구부 · '+h.id]);
+ const requests=(db().requests||[]).filter(q=>q.plane===k).reverse();
+ const hist=requests.map((q,i)=>{
+  const p=q.packet,t=S.status(q,d);
+  return '<details><summary>'+esc(t+' · '+p.createdAt.slice(0,10)+' · '+p.requestId.slice(0,8))+'</summary>'+
+   note(p.reason)+note(p.changes.map(c=>S.titles[c.field]+' '+(c.before??'미지정')+' → '+c.after).join(', ')||p.issue?.id||'검토')+
+   (!q.withdrawnAt&&t!=='원본 반영 확인'?button('withdraw'+i,'이 문서에서 철회'):'')+'</details>';
+ }).join('');
+ const conflict=r.conflict&&!proposal;
+ dialog('층 배치 · '+d.source.name,
+  note(r.status+' · 원본값은 항목 옆에 표시됩니다. 거리와 높이는 mm, 회전은 반시계 방향 °입니다.')+
+  (conflict?'<div class="opItem">'+note('원본이 변경되어 기존 보정을 중지했습니다. 저장된 값을 불러와 검토하거나 원본으로 복원하세요.')+button('opRebase','이전 값 보기')+'</div>':'')+
+  grid(item('x','opX',v.x)+item('y','opY',v.y)+item('rotation','opRot',v.rotation)+field('층 이름 · FACI 전용','opLevel',orig.label||'')+
+   item('elevation','opZ',orig.z??'')+item('floorHeight','opHeight',orig.height??''))+
+  '<details><summary>층 순서와 바닥·천장</summary>'+grid(['rank','slab','finish','ceiling'].map(n=>item(n,'corr'+n,orig[n]??'')).join(''))+'</details>'+
+  note('빈칸은 원본을 따릅니다. 도면에서 공통 원점을 지정할 수 있습니다.')+
+  '<div class="opRow">'+button('opAnchor','도면에서 지정')+(a?button('opReset','원본으로 복원'):'')+'</div>'+
+  '<details id="requestPanel"><summary>PieniPlan 보정 요청</summary>'+
+  select('requestType','전달할 내용',[['layout','입력한 배치·높이 변경'],['drawing','도면 형상 또는 층 연결 검토'],...issues.map((x,i)=>[String(i),x[2]])],'layout')+
+  '<div id="stairRequest"></div>'+
+  '<label class="opField">변경 사유 · 외부 전달용<textarea rows="2" maxlength="500" id="requestReason" placeholder="실측 근거 또는 수정 위치"></textarea></label>'+
+  note('사유는 FACI 일반 영역과 요청 파일에 기록됩니다. 개인정보와 비밀번호를 제외하세요.')+
+  button('opPatch','요청 내용 확인')+'</details>'+
+  (hist?'<h3>요청 이력</h3>'+hist:''),
+  button('opApply','FACI에 적용',true));
+ const stairInputs=()=>{
+  const item=issues[Number(val('requestType'))],o=item?.[0]==='stair'?d.source.objects.find(o=>o.id===item[1]):null,l=o?.stairLink;
+  const levels=[...V.model.levels.values()].filter(q=>q.buildingId===d.buildingId).map(q=>[q.id,q.name]);
+  by('stairRequest').innerHTML=l?note('계단 수정 요청 · 건물 기준 절대 높이(mm) / '+(l.travel==='up'?'상행':'하행')+' · FACI 형상은 유지됩니다.')+
+   grid(S.stairKeys.map(k=>['fromLevelId','toLevelId'].includes(k)?
+    select('link'+k,S.titles[k],[['','변경 없음'],...levels],l[k]||''):
+    field(S.titles[k],'link'+k,l[k]??'',k==='nextId'?'text':'number',k==='nextId'?'maxlength="256"':'step="any"')).join('')):o?note('연결 정보가 없는 계단입니다. 사유에 실측값과 출발·도착층을 적어 주세요.'):'';
+ };
+ by('requestType').onchange=stairInputs;
+ const read=()=>{
+  for(const el of document.querySelectorAll('.opDialog input[type=number]'))X.assert(el.validity.valid,'숫자 입력을 확인하세요.');
+  const m={x:num('opX'),y:num('opY'),rotation:num('opRot'),elevation:num('opZ'),floorHeight:num('opHeight')};
+  for(const n of ['rank','slab','finish','ceiling'])m[n]=num('corr'+n);
+  X.assert([m.x,m.y,m.rotation].every(Number.isFinite),'X, Y, 회전은 필수입니다.');
+  return S.stamp(d,S.adjustment(d,m,val('opLevel')));
+ };
+ if(conflict){
+  by('opApply').disabled=by('opPatch').disabled=by('opAnchor').disabled=true;
+  bind('opRebase',()=>{
+   const ids=state.container.drawings.operationalByLevel?.[k]?.previous||[];
+   const old=V.model.drawings.get(a.source||ids.at(-1));
+   const prior=a.target||S.values(old||{source:{}},a);
+   align(S.adjustment(d,prior,a.label));
+  });
+ }
+ bind('opReset',()=>{
+  guardTarget();if(!confirm('이 층의 FACI 보정을 해제할까요? 요청 이력은 유지됩니다.'))return;
+  commit('원본 배치 복원',n=>{delete n.layouts[k]});closeModal();populateFloors();renderMap();
+ });
+ bind('opAnchor',()=>{const draft=read();choose('건물 원점으로 사용할 지점을 선택하세요.',p=>{
+  const rad=draft.rotation*Math.PI/180;pick=null;renderMap();
+  align({...draft,x:-p.x*Math.cos(rad)+p.y*Math.sin(rad),y:-p.x*Math.sin(rad)-p.y*Math.cos(rad)});
  })});
- bind('opApply',()=>{X.assert(can()&&d===draw(),'운영 도면을 선택하세요.');commit('층 기준 변경',n=>n.layouts[X.planeKey(d)]=read());closeModal();populateFloors();renderMap()});
+ bind('opApply',()=>{guardTarget();const draft=read();commit('층 기준 변경',n=>n.layouts[k]=draft);closeModal();populateFloors();renderMap()});
+ requests.forEach((q,i)=>bind('withdraw'+i,()=>{
+  guardTarget();if(!confirm('FACI에서 철회로 표시합니다. 이미 전달한 파일은 회수되지 않습니다. 계속할까요?'))return;
+  commit('보정 요청 철회',n=>n.requests.find(x=>x.packet.requestId===q.packet.requestId).withdrawnAt=new Date().toISOString());align();
+ }));
+ bind('opPatch',()=>{
+  guardTarget();const type=val('requestType'),entry=issues[Number(type)];
+  const issue=type==='layout'?null:entry?{kind:entry[0],id:entry[1]}:{kind:'drawing',id:d.sourceId};
+  const input=Object.fromEntries(S.stairKeys.filter(k=>by('link'+k)).map(k=>[k,by('link'+k).type==='number'?num('link'+k):val('link'+k)]));
+  const draft=read(),packet=S.patch(d,draft,val('requestReason'),issue,input);
+  const preview=packet.changes.map(c=>'<div class="opItem"><span>'+esc(S.titles[c.field])+'</span><b>'+esc(c.before??'미지정')+' → '+esc(c.after)+'</b></div>').join('');
+  dialog('보정 요청 확인 · '+d.source.name,note('원본 리비전 '+(packet.target.revision??'미지정')+' · '+(entry?.[2]||issue?.id||'건물 절대값 · mm / °'))+
+   preview+note(packet.reason)+note((issue?'선택한 대상의 검토 요청만 전달합니다. 층 배치 입력값은 별도로 적용하세요.':'입력한 보정은 FACI에도 적용합니다.')+' 파일은 직접 전달하세요. 이력 유지를 위해 FACI를 저장하세요.'),
+   button('patchBack','이전')+button('patchSend','.ppatch 내보내기',true));
+  bind('patchBack',()=>{align(draft);by('requestPanel').open=true;by('requestReason').value=packet.reason;by('requestType').value=type;by('requestType').onchange();for(const [k,v] of Object.entries(input))by('link'+k).value=v??''});
+  bind('patchSend',()=>{
+   guardTarget();
+   commit('보정 요청 파일 생성',n=>{
+    if(!issue)n.layouts[k]=draft;
+    (n.requests||=[]).push({plane:k,source:d.id,packet});
+   });
+   downloadBlob(new Blob([JSON.stringify(packet,null,2)],{type:'application/json'}),'PieniPlan-'+packet.requestId+'.ppatch');
+   closeModal();populateFloors();renderMap();toast('다운로드 목록을 확인한 뒤 파일을 전달하세요.');
+  });
+ });
 }
 function layers(id=db().layers[0].id){
  const l=db().layers.find(l=>l.id===id);

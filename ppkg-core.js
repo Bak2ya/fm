@@ -30,11 +30,13 @@ function validate(pkg) {
   if (!pkg || pkg.format !== FORMAT) fail('PieniPlan PPKG 형식이 아닙니다.');
   const version=pkg.schemaVersion, V=root.FacilityPpkgVersions;
   if (version !== 1 && (version!==2||!V)) fail('지원하지 않는 PPKG schemaVersion입니다. 지원 버전: 1, 2');
+  if(version===2&&pkg.fileType!=='pieniplan-plan-package')fail('PPKG2 파일 유형 오류');
   if (!str(pkg.packageId)) fail('PPKG packageId가 없습니다.');
   if (pkg.requiredCapabilities != null && !Array.isArray(pkg.requiredCapabilities)) fail('requiredCapabilities 배열이 올바르지 않습니다.');
   const caps=new Set(pkg.requiredCapabilities||[]);
+  if(version===1&&pkg.buildings?.some?.(b=>b.drawings?.some?.(d=>d.spatial||d.objects?.some?.(o=>o.stairLink))))fail('공간 정렬은 PPKG2로 내보내세요.');
   for (const c of caps) {
-    const added=V?.CAPABILITIES.includes(c) && (version===2||!['plan.versions.subset.v1','plan.architecture.v1','plan.recognition.review.v1',V.VERSION_CAP,V.HISTORY_CAP,V.ANNOTATION_CAP].includes(c));
+    const added=V?.CAPABILITIES.includes(c) && (version===2||!V.V2_ONLY.includes(c));
     if (!(added||CAPABILITIES.has(c))) fail('미지원 필수 기능: ' + String(c));
   }
   const extended = version===2 || caps.has('plan.drawings.v1');
