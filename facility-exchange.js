@@ -1,0 +1,129 @@
+/* Explicit, restricted interchange between independent FACI and shared operations. */
+(function(){
+'use strict';
+const O=FacilityOps,A=FacilityFaci,V=FacilityPpkgViewer,X=Facilities,F=FacilityFaciCore;
+const {dialog,note,button,check,bind,guard,commit,admin,db}=O,esc=FacilityPpkgRender.esc;
+const by=id=>document.getElementById(id);
+function roomsForShare(){
+ if(!A.active||!V.model)return [];
+ return state.pub.spaces.flatMap(room=>{
+  const space=V.model.spaces.get(room.spaceUuid),d=space?.drawing;
+  if(!d?.operational)return [];
+  const label=[V.model.buildings.find(b=>b.id===d.buildingId)?.name,d.source.name,room.no,room.name||space.object.name,room.spaceUuid.slice(-8)].filter(Boolean).join(' · ');
+  return [{room,label}];
+ });
+}
+function rooms(id){
+ const floor=currentFloor(),rows=floor?.rooms?.filter(r=>r.spaceUuid&&!r.ppkgReadOnly&&state.pub.spaces.some(s=>s.id===r.id))||[];
+ return '<fieldset id="constructionRooms" data-floor="'+esc(floor?.id)+'"><legend>관련 공간 · 현재 운영 도면</legend>'+
+ rows.map((r,i)=>'<label class="opCheck"><input type="checkbox" value="'+esc(r.id)+'" '+(r.id===id?'checked':'')+'>'+esc([r.no,r.name||r._ppkg?.object.name,r.spaceUuid.slice(-8)].filter(Boolean).join(' · '))+'</label>').join('')+'</fieldset>'+
+ check('constructionAll','특정 공간에 연결하지 않는 공사',false)+'<p id="constructionError" role="alert"></p>';
+}
+function checked(){
+ try{
+  guard();const floor=currentFloor();
+  X.assert(floor?.operational&&floor.id===by('constructionRooms').dataset.floor,'운영 도면을 선택한 후 다시 열어 주세요.');
+  const ids=[...by('constructionRooms').querySelectorAll('input:checked')].map(el=>el.value);
+  X.assert((ids.length>0)!==by('constructionAll').checked&&ids.every(id=>floor.rooms.some(r=>r.id===id&&r.spaceUuid&&!r.ppkgReadOnly)),'관련 공간을 선택하거나 공간 미연결 공사를 선택하세요.');
+  X.assert(by('cTitle').value.trim(),'공사명을 입력하세요.');
+  const a=by('cStart').value,b=by('cEnd').value;
+  X.assert(!a||!b||a<=b,'공사 기간을 확인하세요.');
+  X.assert(['cTotal','cGov','cSchool','cOther'].every(k=>by(k).validity.valid&&Number.isSafeInteger(Number(by(k).value))&&Number(by(k).value)>=0),'금액은 0원 이상 정수로 입력하세요.');
+  return ids;
+ }catch(e){by('constructionError').textContent=e.message;by('constructionError').scrollIntoView({block:'nearest'});return null}
+}
+function list(){
+ const rooms=roomsForShare(),keys=new Map(rooms.map(({room})=>[room.spaceUuid,room.id]));
+ const rows=rooms.map(({room:r,label})=>({id:r.id,label,kind:'room',used:r.inUse??null,department:r.department||''}));
+ for(const a of db().assets.filter(X.active)){
+  const d=[...V.model.drawings.values()].find(d=>d.operational&&X.belongs(a,d));
+  if(!keys.has(a.position.spaceUuid)||!d||X.collision(d,a.position,V.model))continue;
+  rows.push({id:a.id,kind:'asset',label:a.name,category:a.type,qr:a.qr||'',status:a.status,location:keys.get(a.position.spaceUuid)});
+ }
+ return rows;
+}
+async function exportUI(){
+ guard();X.assert(V.model?.drawings?.size,'공유할 운영 도면을 먼저 준비하세요.');const doc=state.container,actor=state.identity,rows=list(),all=rows.length;
+ for(const d of V.model.drawings.values())if(d.operational)rows.push({id:'drawing-'+(await F.hash(d.id)),kind:'drawing',label:[V.model.buildings.find(b=>b.id===d.buildingId)?.name,d.source.name].join(' · '),plan:'r'+(d.record?.revision||1)+' · '+(d.record?.fingerprint||d.packageRevision||'구형').slice(0,12)});
+ guard();if(doc!==state.container||actor!==state.identity||!by('publishList'))return;
+ dialog('공동 업무 목록 내보내기',note('공유할 항목을 선택하세요. 명칭·ID·사용 여부·부서·자산 상태·연결 공간·도면 버전명만 담습니다. 보안정보·메모·도면 형상은 제외합니다.')+
+ note('현재 운영 도면 기준입니다. 공간 연결이나 배치 확인이 필요한 자산은 제외됩니다.')+
+ '<div class="actions">'+button('allRows','모두 선택')+button('noneRows','선택 해제')+'</div>'+check('withQR','자산 QR ID도 포함',false)+
+ '<div id="teamRows">'+rows.map((r,i)=>check('teamRow'+i,[r.kind==='asset'?'자산':r.kind==='drawing'?'도면':'공간',r.label,r.department||r.status||r.plan].filter(Boolean).join(' · '),false)).join('')+'</div>',
+ button('getRows','선택 목록 저장',true));
+ for(const [k,v] of [['allRows',true],['noneRows',false]])bind(k,()=>rows.forEach((_,i)=>by('teamRow'+i).checked=v));
+ bind('getRows',()=>{
+  guard();X.assert(doc===state.container&&actor===state.identity&&F.canonical(list())===F.canonical(rows.slice(0,all)),'업무가 바뀌었습니다. 목록을 다시 여세요.');
+  const chosen=rows.filter((_,i)=>by('teamRow'+i).checked).map(r=>r.kind==='asset'&&!by('withQR').checked?{...r,qr:''}:r);
+  X.assert(chosen.length&&chosen.every(r=>!r.location||chosen.some(x=>x.id===r.location)),'항목을 선택하세요. 자산은 해당 공간도 함께 선택하세요.');
+  const b=new Blob([JSON.stringify({format:'FM-Operations-1',doc:doc.id,rows:chosen})],{type:'application/json'});
+  X.assert(b.size<3500000,'3.5 MB 미만으로 나누어 선택하세요.');
+  downloadBlob(b,'FM-operations-'+X.day()+'.json');
+ });
+}
+function results(packet){
+ X.assert(V.model?.drawings?.size,'운영 도면을 먼저 준비하세요.');
+ const {rows,doc}=packet;
+ X.assert(packet.format==='FM-Results-1'&&doc===A.documentId&&Array.isArray(rows)&&rows.length<=20000,'같은 FACI에서 시작한 결과 목록을 선택하세요.');
+ const map=new Map(list().map(r=>[r.id,r])),seen=new Set(),allowed=['사용','점검 필요','수리 중','보관'];
+ const display=v=>v==null?'미지정':typeof v==='boolean'?v?'사용':'미사용':v;
+ const diffs=[];
+ for(const row of rows){
+  X.assert(typeof row.id==='string'&&!seen.has(row.id)&&row.initial?.id===row.id,'대상 ID 오류');seen.add(row.id);
+  const local=map.get(row.id);
+  if(!local||local.kind!==row.kind){diffs.push({warning:'수동 확인 · '+String(row.label)+' · 도면 또는 미연결 대상'});continue}
+  if(row.kind==='asset'&&(local.location!==row.location||!allowed.includes(row.status)||row.category!==local.category)){
+   diffs.push({warning:'위치·교체·종료 확인 · '+local.label+' · '+row.status});continue;
+  }
+  for(const key of row.kind==='room'?['department','used']:['status']){
+   const before=row.initial[key],after=row[key],current=local[key];
+   if(current===after||before===after)continue;
+   X.assert(key==='department'?typeof after==='string'&&after.length<=100:key==='used'?typeof after==='boolean':allowed.includes(after),'업무 값 형식 오류');
+   const title=[local.label,{department:'관리부서',used:'사용 여부',status:'상태'}[key],display(before)+' → '+display(after),'현재 '+display(current)].join(' · ');
+   diffs.push(current!==before?{warning:'충돌 · '+title}:{key,id:row.id,after,title});
+  }
+ }
+ return diffs;
+}
+function review(){
+ guard();const input=by('resultFile'),actor=state.identity,doc=state.container;
+ return (async()=>{
+  const file=input.files[0];X.assert(file&&file.size<=8000000,'8 MB 이하 공동 결과를 선택하세요.');
+  const body=JSON.parse(await file.text());guard();
+  if(input!==by('resultFile')||doc!==state.container||actor!==state.identity)return;
+  const items=results(body);
+  dialog('공동 결과 비교',note('최초 공유값 → 공동 원본 · 현재 FACI 값입니다. 파일 작성자와 최신 여부를 직접 확인하세요. 선택한 값은 오늘 기록으로 추가합니다. 충돌·도면·자산 위치 변경은 수동으로 검토하세요.')+
+   (items.map((item,i)=>item.warning?note(item.warning):check('useResult'+i,item.title,false)).join('')||note('다른 값이 없습니다.')),
+   items.some(x=>x.title)?button('useResults','선택 적용',true):'');
+  bind('useResults',()=>{
+   guard();X.assert(actor===state.identity&&doc===state.container&&F.canonical(items)===F.canonical(results(body)),'업무 변경 후에는 다시 검토하세요.');
+   const chosen=items.filter((_,i)=>by('useResult'+i)?.checked);X.assert(chosen.length,'반영할 항목을 선택하세요.');
+   if(!confirm(chosen.length+'건을 이 FACI에 적용할까요?'))return;
+   const changes=new Map();
+   commit('공동 결과 검토 반영',n=>{
+    for(const x of chosen){
+     const meta={note:'공동 결과 · 사용자 확인'};
+     if(x.key==='status')X.asset(n,V.model,x.id,'정보 수정',{status:x.after},meta);
+     else{
+      const r=state.pub.spaces.find(r=>r.id===x.id);
+      changes.set(r,X.allocate(n,r,{...changes.get(r),[x.key==='used'?'inUse':x.key]:x.after},meta));
+     }
+    }
+   });
+   for(const [r,values] of changes)Object.assign(r,values);
+   closeModal();renderAll();toast('선택한 값을 적용했습니다. FACI를 저장하세요.');
+  });
+ })();
+}
+function open(){
+ const here=location.hostname==='127.0.0.1'&&location.port==='8768';
+ const owner=admin()&&state.identity?.id===state.container.crypto.ownerId;
+ dialog('공동 운영',note(here?'이 컴퓨터에서 실행 중인 공동 서버로 연결합니다.':'이 주소에서는 예시로 체험할 수 있습니다. 실제 업무는 기관에서 제공한 주소를 사용하세요.')+
+ button('launchTeam',here?'공동 서버 화면 열기':'공동 운영 체험',true)+
+ (owner?'<h3>독립 FACI와 교환</h3>'+note('기관의 공유 대상과 파일 수령자를 먼저 확인하세요. 업무 목록은 일반 정보이며 자동 전송되지 않습니다.')+button('publishList','공동 업무 목록 만들기')+
+ '<h3>공동 업무 결과</h3><label class="opField">공동 결과 파일<input id="resultFile" type="file" accept=".json"></label>'+button('resultLoad','결과 비교'):''));
+ bind('launchTeam',()=>window.open(here?'team.html':'team.html?demo','_blank','noopener'));bind('publishList',exportUI);bind('resultLoad',review);
+}
+bind('teamOpen',open);bind('teamStart',open);
+window.FacilityExchange={rooms,checked,roomsForShare,list,results};
+})();

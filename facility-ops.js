@@ -62,7 +62,7 @@ function controls(){
  const hints=by('spatialHint');
  hints.textContent=!d?'':S.resolve(db(),d).conflict?'보정 충돌 · 관리 → 층 배치에서 검토하세요.':!S.group(db(),d)?'공통 기준점 미지정 · '+(admin()?'관리 → 층 배치에서 지정하세요.':'다른 층과 비교하려면 기준점이 필요합니다.'):!others().length&&currentBuilding().drawings.length>1?'같은 좌표계에서 비교할 다른 운영 층이 없습니다.':'';
  hints.hidden=!hints.textContent;
- by('opModes').hidden=!d;by('opLinks').hidden=!A.active;by('opSettings').hidden=!A.active;by('opStore').disabled=by('opAdmin').disabled=!admin();by('opAlign').disabled=by('opAdd').disabled=!can();
+ by('opModes').hidden=!d;by('opLinks').hidden=!A.active;by('opSettings').hidden=!A.active;by('opIssue').disabled=!admin()||state.identity?.id!==state.container?.crypto?.ownerId;by('opStore').disabled=by('opAdmin').disabled=!admin();by('opAlign').disabled=by('opAdd').disabled=!can();
  for(const el of document.querySelectorAll('[data-viewmode]')){
   const active=el.dataset.viewmode===mode;el.setAttribute('aria-checked',active);el.tabIndex=active?0:-1;el.disabled=!!d&&['overlay','explode','stack'].includes(el.dataset.viewmode)&&!others().length;
  }
@@ -316,10 +316,10 @@ function assetForm(old,action='설치'){
  }
  if(placing)X.assert(can(),'먼저 배치할 운영 도면을 선택하세요.');
  const a=old||{},t=fresh?'사용':a.status;
- dialog('시설 자산 · '+action,'<h3>자산 정보</h3>'+grid(field('자산명','opName',a.name||'')+select('opType','유형',Object.keys(X.catalog),a.type)+select('opLayer','레이어',db().layers.filter(l=>l.editable).map(l=>[l.id,l.name]),a.layer)+select('opStatus','상태',['사용','점검 필요','수리 중','보관'],t)+field('관리번호','opNumber',fresh?'':a.number)+field('기존 QR ID','opQr',fresh?'':a.qr)+field('관리 부서','opDept',a.department)+field('담당자','opOwner',a.owner))+ '<details '+(placing?'open':'hidden')+'><summary>도면 배치</summary>'+grid(field('회전 (°)','opAngle',a.position?.angle??0,'number')+field('설치 높이 mm · 선택','opAltitude',a.position?.height??'','number'))+'</details><details '+(a.file&&!fresh?'open':'')+'><summary>참고 경로 · 선택</summary>'+field('사진 · 문서 위치 (경로 또는 URL)','opFile',fresh?'':a.file)+'</details>'+dates()+note(placing?'다음 단계에서 운영 도면의 공간 내부를 선택하세요. 이동은 ID를 유지하고 설치와 교체는 새 ID를 사용합니다.':'위치와 자산 ID를 유지합니다.'),button('opSubmit',placing?'도면에서 위치 선택':action+' 적용',true));
+ dialog('시설 자산 · '+action,(old&&action==='설치'?note('별도 실물을 새 ID로 등록합니다. 원래 자산의 QR·관리번호·첨부·이력은 복제하지 않습니다.'):'' )+'<h3>자산 정보</h3>'+grid(field('자산명','opName',a.name||'')+select('opType','유형',Object.keys(X.catalog),a.type)+select('opLayer','레이어',db().layers.filter(l=>l.editable).map(l=>[l.id,l.name]),a.layer)+select('opStatus','상태',['사용','점검 필요','수리 중','보관'],t)+field('관리번호','opNumber',fresh?'':a.number)+field('기존 QR ID','opQr',fresh?'':a.qr)+field('관리 부서','opDept',a.department)+field('담당자','opOwner',a.owner))+ '<details '+(placing?'open':'hidden')+'><summary>도면 배치</summary>'+grid(field('회전 (°)','opAngle',a.position?.angle??0,'number')+field('설치 높이 mm · 선택','opAltitude',a.position?.height??'','number'))+'</details><details '+((a.file||a.purchaseRef)&&!fresh?'open':'')+'><summary>관련 문서 · 선택</summary>'+field('예산·구매 문서번호','opPurchase',fresh?'':a.purchaseRef||'')+field('사진 · 문서 위치 (경로 또는 URL)','opFile',fresh?'':a.file)+'</details>'+dates()+note(placing?'다음 단계에서 운영 도면의 공간 내부를 선택하세요. 이동은 ID를 유지하고 설치와 교체는 새 ID를 사용합니다.':'위치와 자산 ID를 유지합니다.'),button('opSubmit',placing?'도면에서 위치 선택':action+' 적용',true));
  by('opAngle').disabled=by('opAltitude').disabled=!placing;
  bind('opSubmit',()=>{
-  const m=meta(),input={name:val('opName'),type:val('opType'),layer:val('opLayer'),status:val('opStatus'),number:val('opNumber'),qr:val('opQr'),department:val('opDept'),owner:val('opOwner'),file:val('opFile')};
+  const m=meta(),input={name:val('opName'),type:val('opType'),layer:val('opLayer'),status:val('opStatus'),number:val('opNumber'),qr:val('opQr'),department:val('opDept'),owner:val('opOwner'),purchaseRef:val('opPurchase'),file:val('opFile')};
   const angle=num('opAngle'),height=num('opAltitude');
   X.assert(input.name&&input.layer&&angle!=null&&(height==null||height>=0),'자산명, 레이어와 배치 값을 확인하세요.');
   X.assert(X.day()>=m.effective&&X.day()>=m.occurred&&m.effective&&m.occurred,'오늘까지의 발생일과 적용일을 입력하세요.');
@@ -342,13 +342,13 @@ function assetDetail(id){
  const a=db().assets.find(a=>a.id===id);if(!a)return;
  const d=[...V.model.drawings.values()].find(v=>v.operational&&X.belongs(a,v));
  const events=db().events.filter(e=>e.kind==='asset'&&e.target===id);
- const values=[a.type,a.number,a.qr,roomName(a.position.spaceUuid),a.department,a.owner,a.status,a.file].filter(Boolean);
+ const values=[a.type,a.number,a.qr,roomName(a.position.spaceUuid),a.department,a.owner,a.status,a.purchaseRef&&'예산·구매 '+a.purchaseRef,a.file].filter(Boolean);
  dialog(a.name,note(values.join(' · '))+'<details><summary>자산 식별 정보</summary>'+note('자산 ID '+a.id)+'</details>'+note(d?X.collision(d,a.position,V.model)||'운영 위치 연결':'이전 위치 보존 · 재배치 검토')+
  (a.qr?note('QR 공개 항목 미리보기 · '+Object.values(X.qrView(a)).join(' · ')):'')+
  button('opFiles','첨부 자료 '+(db().files||[]).filter(f=>f.asset===id).length)+(d&&X.active(a)&&!X.collision(d,a.position,V.model)?button('opLocate','위치 보기'):'')+
  (a.successor||a.predecessor?button('opRelated','교체 관계 보기'):'')+
- '<h3>자산 이력</h3>'+events.slice().reverse().map(e=>`<details><summary>${esc(e.effective+' · '+e.action+' '+e.note)}</summary>${note('발생 '+e.occurred+' · 기록 '+fmtDateTime(e.recordedAt))}${note([e.patch.status,e.patch.department,e.patch.position&&roomName(e.patch.position.spaceUuid),e.patch.file].filter(Boolean).join(' · '))}</details>`).join(''),
- admin()&&X.active(a)&&layer(a).editable?['정보 수정','이동','복제','점검','수리','교체','폐기'].map((s,i)=>button('opAct'+i,s)).join(''):'');
+ '<h3>자산 이력</h3>'+events.slice().reverse().map(e=>`<details><summary>${esc(e.effective+' · '+e.action+' '+e.note)}</summary>${note('발생 '+e.occurred+' · 기록 '+fmtDateTime(e.recordedAt))}${note([e.patch.status,e.patch.department,e.patch.position&&roomName(e.patch.position.spaceUuid),e.patch.purchaseRef,e.patch.file].filter(Boolean).join(' · '))}</details>`).join(''),
+ admin()&&X.active(a)&&layer(a).editable?['정보 수정','이동','복제 · 새 자산','점검','수리','교체','폐기'].map((s,i)=>button('opAct'+i,s)).join(''):'');
  if(by('opAct6'))by('opAct6').classList.add('danger');
  bind('opFiles',()=>FacilityWorkflows.attachment(a));
  bind('opLocate',()=>{closeModal();state.buildingId=d.buildingId;changeFloor(d.id);populateSelectors();hidden.set(a.layer,true);focusId=id;renderMap()});

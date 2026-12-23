@@ -20,3 +20,6 @@ output/
 60_INTEROPERABILITY/
 70_BUILDS/
 90_ARCHIVE/
+
+FM-*.json
+team.json
