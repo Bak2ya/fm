@@ -9,6 +9,7 @@ const button=(id,title,kind='')=>'<button type="button" id="'+id+'" class="'+kin
 const value=id=>by(id).value.trim(),now=()=>new Date().toISOString(),date=t=>new Date(t).toLocaleString('ko-KR');
 const check=(v,m)=>{if(!v)throw Error(m)};
 const googleHost=!!window.google?.script?.run;
+const entry=new URLSearchParams(location.search);
 const local=!googleHost&&location.hostname==='127.0.0.1'&&location.port!=='8765'&&!new URLSearchParams(location.search).has('demo');
 const provider=googleHost?'Google Workspace':local?'이 컴퓨터의 공동 서버':'예시 · 저장 안 됨';
 let data,account,secret,trial,when,offline=false,auto=true,queue=[],tab='업무',busy=false,cacheKey,cacheName,selected,toastTimer;
@@ -35,7 +36,7 @@ async function run(fn,quiet=false){
 }
 function bind(id,fn){if(by(id))by(id).onclick=()=>run(fn)}
 function example(){
- trial=E.create(crypto.randomUUID(),'체험 기관','owner','최상위 관리자');
+ trial=E.create(crypto.randomUUID(),'체험 기관','owner','시스템 관리자');
  for(const [rank,id] of ['field','manager','lead'].entries())trial.users.push({id,rank,name:E.roles[rank],epoch:1,enabled:true});
  trial=E.command(trial,'owner',{op:'add',seq:0,key:trial.key,epoch:1,packet:{format:'FM-Operations-1',doc:crypto.randomUUID(),rows:[
   {kind:'room',id:'room-101',label:'예시동 · 101호',used:true,department:'시설팀'},
@@ -64,6 +65,8 @@ async function rpc(message){
  data=res.data;when=now();return res;
 }
 function clearSession(){
+ stopDrive();
+ FMRegister.stop();
  data=null;queue=[];secret=cacheKey=account=null;by('body').replaceChildren();by('user').textContent='';by('nav').replaceChildren();by('token').value='';by('work').hidden=by('logout').hidden=true;by('login').hidden=false;
  by('trial').replaceChildren();
 }
@@ -110,7 +113,8 @@ async function connect(){
   else if(saved.queue.length&&!confirm('이전 기관·권한의 미전송 자료는 보낼 수 없습니다. 이 기기에서 해당 사본을 지우고 새로 연결할까요?')){clearSession();return}
  }
  by('token').value='';by('login').hidden=true;by('logout').hidden=by('work').hidden=false;
- by('provider').textContent=provider;tab='업무';selected=null;
+ by('provider').textContent=provider;tab=data.me.rank<0||location.hash.startsWith('#/i')||entry.get('task')==='inventory'?'재물조사':'업무';selected=entry.get('target');
+ if(data.me.rank>=0&&selected&&!data.records.some(r=>r.id===selected&&(r.kind!=='asset'||E.states.includes(r.status)))){selected=null;tell('이 계정의 목록에서 QR 대상을 찾을 수 없습니다.',true);tab='요청함'}
  if(trial){
   by('trial').innerHTML=select('demoUser','체험 역할',trial.users.map(u=>[u.id,u.name]));
   by('demoUser').value=account;
@@ -125,7 +129,7 @@ const show=v=>typeof v==='boolean'?(v?'사용':'미사용'):String(v);
 const describe=(r,v=E.display(r))=>r.kind==='asset'?v.replace(/ · (.+)$/,(_,id)=>' · '+title(record(id))):v;
 const pending=q=>['대기','보류','접수'].includes(q.status);
 function indicator(){
- by('user').textContent=[...new Set([data.me.name,E.roles[data.me.rank]])].join(' · ');
+ by('user').textContent=[...new Set([data.me.name,E.roles[data.me.rank]||"조사 신청자"])].join(' · ');
  by('stamp').textContent='r'+data.seq+' · '+date(when);
  const urgent=data.requests.filter(q=>q.status==='접수'&&q.type==='긴급 신고').length;
  by('urgent').textContent=urgent?'긴급 신고 '+urgent+'건 · 요청함에서 확인하세요.':'';
@@ -144,18 +148,40 @@ async function refresh(){
  if(auto&&queue.length)return flush();
  await rpc({op:'read'});offline=false;await save();render();tell('최신 원본을 확인했습니다.');
 }
+const rehearsal={};
+async function keyDigest(token){
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',utf.encode(token))),x=>x.toString(16).padStart(2,'0')).join('');
+}
 function render(){
+ FMRegister.stop();
  indicator();
  const n=data.requests.filter(q=>pending(q)&&data.me.rank>=2||q.status==='접수'&&data.me.rank>=1).length;
- const tabs=['업무','요청함','미전송'];if(data.me.rank===3)tabs.push('기관 설정');
- by('nav').innerHTML=tabs.map((t,i)=>button('tab'+i,t+(t==='요청함'&&n?' '+n:''))).join('');
- tabs.forEach((t,i)=>{by('tab'+i).setAttribute('aria-current',tab===t?'page':'false');bind('tab'+i,()=>{tab=t;render()})});
+ const tabs=data.me.rank<0?[]:['업무','요청함','미전송'];if(data.me.rank===3)tabs.push('기관 설정');
+ tabs.push('재물조사');if(data.designated)tabs.push('비상 이양');
+ const tabId=(t,i)=>t==='재물조사'?'tabInventory':t==='비상 이양'?'tabEmergency':'tab'+i;
+ by('nav').innerHTML=tabs.map((t,i)=>button(tabId(t,i),t+(t==='요청함'&&n?' '+n:''))).join('');
+ tabs.forEach((t,i)=>{by(tabId(t,i)).setAttribute('aria-current',tab===t?'page':'false');bind(tabId(t,i),()=>{tab=t;render()})});
+ if(tab==='재물조사'){
+  const session=data.me,org=data.key;
+  FMRegister.open(by('body'),{me:session,key:org,trial:!!trial,buffer:rehearsal,link:async()=>googleHost?new Promise((ok,bad)=>google.script.run.withSuccessHandler(ok).withFailureHandler(bad).teamAddress()):location.origin+location.pathname,read:()=>data.rounds,round:entry.get('round')||location.hash.split('/')[2],send:async m=>{
+   check(!busy&&data?.key===org&&data.me.id===session.id,'계정과 연결을 확인하세요.');
+   busy=true;try{await cmd(m);offline=false;indicator();await save()}catch(e){
+    if(/접근이 해제|권한이 변경|접속 키를 확인|기관 계정 확인 불가/.test(e.message))clearSession();throw e
+   }finally{busy=false}
+  }});
+  return;
+ }
+ if(tab==='비상 이양'){
+  by('body').innerHTML='<h2>시스템 관리자 부재 시</h2><p>기존 관리자 접근이 해제됩니다. Drive 소유권과 FACI 복구는 별도입니다.</p>'+field('recovery','기관 복구키',150)+button('take','내 계정으로 비상 이양');
+  by('recovery').type='password';
+  bind('take',async()=>{if(confirm('이 계정으로 관리 권한을 넘겨받을까요?'))await cmd({op:'emergency',digest:await keyDigest(value('recovery'))})});return;
+ }
  if(tab==='업무')tasks();else if(tab==='요청함')inbox();else if(tab==='미전송')outbox();else settings();
 }
 function tasks(){
  const b=by('body');
  const list=data.records.filter(r=>r.kind!=='asset'||E.states.includes(r.status));
- if(!list.length){b.innerHTML='<h2>공유 대상이 없습니다</h2><p>최상위 관리자가 기관 설정에서 FACI의 공동 업무 목록을 추가하면 시작할 수 있습니다.</p>';return}
+ if(!list.length){b.innerHTML='<h2>공유 대상이 없습니다</h2><p>시스템 관리자가 기관 설정에서 FACI의 공동 업무 목록을 추가하면 시작할 수 있습니다.</p>';return}
  b.innerHTML=field('find','이름 · 위치 · QR ID 검색')+'<div id="editor"></div>';
  function draw(){
   const results=list.filter(r=>[r.label,r.qr,describe(r)].join(' ').toLowerCase().includes(value('find').toLowerCase()));
@@ -174,7 +200,7 @@ function tasks(){
     const label={배정:'배정할 부서',도면:'검토할 도면 버전명',교체:'새 자산명'};
     const input=opts?select('newValue',report?'신고 분류':'기록할 값',opts.map(x=>[x,x])):type==='이동'?select('newValue','이동할 공간',list.filter(v=>v.kind==='room'&&v.id!==r.location).map(v=>[v.id,v.label])):type==='폐기'?'':field('newValue',label[type]);
     const nowApply=!offline&&!(!auto&&queue.length)&&(type==='점검'||type==='상태'&&data.me.rank>=1);
-    by('request').innerHTML=input+'<p>'+esc((!auto&&queue.length)?'미전송에서 함께 제출하세요.':report?'접수 후 관리자 요청함에 표시합니다. 긴급 시 별도로 현장에 연락하세요.':nowApply?'공동 원본에 바로 기록합니다.':'총책임자 이상이 검토합니다.')+'</p>'+
+    by('request').innerHTML=input+'<p>'+esc((!auto&&queue.length)?'미전송에서 함께 제출하세요.':report?'접수 후 관리자 요청함에 표시합니다. 긴급 시 별도로 현장에 연락하세요.':nowApply?'공동 원본에 바로 기록합니다.':'관리 책임자 이상이 검토합니다.')+'</p>'+
      (['이동','교체','폐기','도면'].includes(type)?'<p>공동 목록만 변경합니다. FACI의 실제 좌표·운영 도면과 자산 인계는 별도로 확인하세요.</p>':'')+
      button('submit',offline||(!auto&&queue.length)?'미전송에 저장':report?'신고 접수':nowApply?'바로 기록':'승인 요청','primary');
     bind('submit',async()=>{
@@ -247,20 +273,41 @@ function outbox(){
   queue.splice(i,1);await save();render();
  }));
 }
+let driveFolder,driveTimer,driveStatus='';
+function stopDrive(){clearInterval(driveTimer);driveFolder=null;driveStatus='중지됨'}
+async function driveCopy(manual=false){
+ const dir=driveFolder;
+ const packet=await new Promise((ok,bad)=>google.script.run.withSuccessHandler(ok).withFailureHandler(bad).teamRpc({op:'backup',account:data.me.id,key:data.key,epoch:data.me.epoch}));
+ const content=packet.backup,copy=JSON.parse(content);
+ check(data&&copy.key===data.key&&copy.version===1,'기관 백업 오류');
+ const name='FM-Team-'+copy.key.slice(-8)+'-'+new Date().toISOString().slice(0,10)+'-r'+copy.seq+'.json';
+ if(manual){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);return}
+ if(!dir||dir!==driveFolder||driveStatus===name)return;
+ const file=await dir.getFileHandle(name,{create:true}),writer=await file.createWritable();await writer.write(content);await writer.close();
+ check(await(await file.getFile()).text()===content,'사본 검증 실패');driveStatus=name;if(by('teamBackupState'))by('teamBackupState').textContent=name;
+}
 function settings(){
  const people=data.users.filter(u=>u.id!==data.me.id),leads=people.filter(u=>u.rank===2&&u.enabled);
  by('body').innerHTML='<h2>공동 업무 목록</h2><p>FACI 설정에서 내보낸 목록에서 새 대상만 추가합니다. 기존 기록과 누락 항목은 그대로 유지합니다.</p>'+
  (trial||offline?'<p>체험 또는 오프라인에서는 변경할 수 없습니다.</p>':
  '<label>공동 업무 목록 파일<input id="listFile" type="file" accept=".json"></label>'+button('add','목록 확인 후 추가')+button('returnFile','FACI 검토용 결과 저장')+
- '<h2>사용자와 역할</h2>'+select('person','변경 대상',[['','새 사용자'],...people.map(u=>[u.id,u.name+' · '+E.roles[u.rank]+(u.enabled?'':' · 해제됨')])])+
+ (googleHost?'<h2>공동 원본 백업</h2><p>기관의 승인된 비공개 공간에만 보관하세요. 계정, 조사와 이력이 포함됩니다.</p>'+button('downloadTeam','사본 내려받기')+button('autoTeam','폴더에 10분마다 백업')+button('stopTeam','중지')+'<p id="teamBackupState"></p>':'')+'<h2>사용자와 역할</h2>'+select('person','변경 대상',[['','새 사용자'],...people.map(u=>[u.id,u.name+' · '+(E.roles[u.rank]||'조사 신청자')+(u.enabled?'':' · 해제됨')])])+
  field('uid',googleHost?'기관 이메일':'개인 ID · 영문 소문자, 숫자 등 2자 이상',150)+field('name','표시 이름',60)+select('rank','역할',E.roles.slice(0,3).map((r,i)=>[i,r]))+
  '<div class="actions">'+button('grant',googleHost?'등록 · 권한 변경':'저장 · 새 접속 키 발급','primary')+button('revoke','접근 해제')+'</div>'+
  '<details><summary>승인 정책과 관리자 이양</summary><label><input type="checkbox" id="self" '+(data.self?'checked':'')+'>자기 요청 승인 허용</label>'+button('policy','승인 정책 저장')+
- (leads.length?select('next','새 최상위 관리자',leads.map(u=>[u.id,u.name+' · '+u.id]))+button('transfer','권한 이양'):'<p>이양하려면 활성 총책임자가 필요합니다.</p>')+'</details>')+
+ (leads.length?select('next','새 시스템 관리자',leads.map(u=>[u.id,u.name+' · '+u.id]))+button('transfer','권한 이양')+button('designate','비상 이양 지정 · 기관 복구키 발급')+'<p>지정자 '+esc(data.lead||'없음')+' · 재발급 시 이전 키는 무효입니다. 기관에서 별도 보관하세요.</p>':'<p>이양하려면 활성 관리 책임자가 필요합니다.</p>')+'</details>')+
  '<details><summary>운영 이력 · 최근 100건</summary>'+data.journal.slice(-100).reverse().map(j=>'<p>'+esc([date(j.at),j.actor,j.action,JSON.stringify(j.detail)].join(' · '))+'</p>').join('')+'</details>';
  if(trial||offline)return;
+ if(by('teamBackupState'))by('teamBackupState').textContent=driveStatus;
+ bind('downloadTeam',()=>driveCopy(true));
+ bind('autoTeam',async()=>{
+  check(window.showDirectoryPicker,'폴더 쓰기를 지원하지 않습니다. 사본을 내려받으세요.');
+  const folder=await showDirectoryPicker({mode:'readwrite'});stopDrive();driveFolder=folder;
+  await driveCopy();driveTimer=setInterval(()=>driveCopy().catch(()=>tell('공동 백업 실패 · 위치와 권한을 확인하세요.',true)),600000);
+ });
+ bind('stopTeam',()=>{stopDrive();by('teamBackupState').textContent=driveStatus});
  by('person').onchange=()=>{
-  const u=people.find(x=>x.id===value('person'));by('uid').value=u?.id||'';by('uid').disabled=!!u;by('name').value=u?.name||'';by('rank').value=u?.rank||0;
+  const u=people.find(x=>x.id===value('person'));by('uid').value=u?.id||'';by('uid').disabled=!!u;by('name').value=u?.name||'';by('rank').value=Math.max(0,u?.rank||0);
  };
  bind('returnFile',()=>{
   check(data.doc,'공동 업무 목록을 먼저 추가하세요.');
@@ -291,7 +338,18 @@ function settings(){
   await save();
  });
  bind('policy',async()=>{if(confirm('기관 전체의 자기 승인 정책을 변경할까요?')){await cmd({op:'self',allow:by('self').checked});await save();render()}});
+ bind('designate',async()=>{
+  if(!confirm(value('next')+'을 비상 이양자로 지정하고 기존 키를 교체할까요?'))return;
+  const k=crypto.randomUUID()+'-'+crypto.randomUUID();
+  await cmd({op:'designate',id:value('next'),digest:await keyDigest(k)});
+  const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([k]));link.download='FM-emergency.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),4000);
+  render();tell('기관 복구키 저장을 확인하세요. 잃어버리면 재발급하세요.');
+ });
  bind('transfer',async()=>{const id=value('next');if(confirm(id+'에게 권한을 이양하고 현재 계정의 접근을 해제할까요? 독립 FACI와 Drive 소유자는 별도입니다.'))await cmd({op:'transfer',id})});
+}
+if(googleHost&&window.google.script.url){
+ by('connect').disabled=true;
+ window.google.script.url.getLocation(x=>{for(const k of ['task','target','round'])if(x.parameter[k])entry.set(k,x.parameter[k]);by('connect').disabled=false});
 }
 by('where').textContent=googleHost?'기관 계정으로 연결합니다. 비밀을 입력하지 마세요. 미전송 자료는 이 탭을 닫으면 사라집니다.':local?'이 컴퓨터의 공동 서버에서 발급한 계정으로 연결합니다.':'공개 체험';
 by('account').hidden=googleHost;by('account').querySelectorAll('input').forEach(x=>x.disabled=googleHost);
@@ -303,6 +361,7 @@ window.addEventListener('online',()=>{if(busy)reconnectPending=true;else if(data
 window.addEventListener('beforeunload',e=>{if(queue.length&&(googleHost||trial)){e.preventDefault();e.returnValue=''}});
 // Never overwrite a form under the user's cursor. Requests keep their original revision.
 async function reconnect(){
+ if(tab==="재물조사"){tell("연결 후 동기화로 기기 기록을 보내세요.");return}
  if(queue.length&&auto)return flush();
  if(tab!=='업무'||!by('target'))return refresh();
  const old=data;
@@ -311,7 +370,7 @@ async function reconnect(){
  offline=false;indicator();tell('다시 연결했습니다.'+(changed?' 새 기록이 있습니다. 입력을 마치고 새로고침하세요.':''),changed);
 }
 setInterval(()=>{
- if(!data||busy||trial||!navigator.onLine||document.hidden)return;
+ if(!data||busy||trial||tab==="재물조사"||!navigator.onLine||document.hidden)return;
  run(async()=>{
   if(offline||queue.length&&auto)return reconnect();
   const old=data;

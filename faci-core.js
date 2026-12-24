@@ -70,9 +70,9 @@ async function recoveryWrap(doc,keys){
  return token;
 }
 function tokenBytes(text){const match=String(text).match(/Key:\s*([A-Za-z0-9_-]{43})/),token=match?match[1]:String(text).trim();if(!/^[A-Za-z0-9_-]{43}$/.test(token))throw new Error('복구키 형식이 올바르지 않습니다.');return bytes(token.replace(/-/g,'+').replace(/_/g,'/')+'=');}
-async function create({sources=[],organization='',ownerName,password,adminPassword}){
- if(!organization.trim()||!ownerName?.trim()||!password||!adminPassword)throw new Error('기관명, 일반 관리자 암호, 최상위 관리자 담당자명과 암호가 모두 필요합니다.');
- if(password===adminPassword)throw new Error('일반 관리자와 최상위 관리자 암호는 서로 달라야 합니다.');
+async function create({sources=[],organization='',ownerName,password,adminPassword,ownerOnly=false}){
+ if(!organization.trim()||!ownerName?.trim()||!password||(!ownerOnly&&!adminPassword))throw new Error('기관명과 담당자 이름, 필요한 암호를 모두 입력하세요.');
+ if(password===adminPassword)throw new Error('일반 관리자와 시스템 관리자 암호는 서로 달라야 합니다.');
  const now=new Date().toISOString(),ownerId='owner-'+id();
  let doc={format:FORMAT,schemaVersion:SCHEMA,id:id(),revision:1,createdAt:now,updatedAt:now,app:clone(app()),drawings:{sources:[]},public:emptyPublic(organization),history:{events:[],approvalSchemaVersion:1},crypto:{kdf:'PBKDF2-HMAC-SHA256',iterations:ITERATIONS,authSalt:b64(random(16)),ownerId,credentials:[]},sections:{}};
  doc=withSources(doc,sources).document;
@@ -80,8 +80,9 @@ async function create({sources=[],organization='',ownerName,password,adminPasswo
  doc.crypto.credentials.push(await credential(doc,{id:ownerId,password,keys}));
  const secure={roomSecurity:{}},admin={accounts:[{id:ownerId,displayName:ownerName.trim(),level:'admin',canManageAdmins:true,active:true,createdAt:now}],changeLog:[]};
  doc.history.events.push({id:id(),type:'document-created',recordedAt:now,effectiveAt:null,sourceRevision:null});
- const sharedId='admin-'+id();doc.crypto.credentials.push(await credential(doc,{id:sharedId,password:adminPassword,keys}));
+ if(!ownerOnly){const sharedId='admin-'+id();doc.crypto.credentials.push(await credential(doc,{id:sharedId,password:adminPassword,keys}));
  admin.accounts.push({id:sharedId,displayName:'공유 관리자',shared:true,level:'admin',canManageAdmins:false,active:true,createdAt:now});
+ }
  const recoveryKey=await recoveryWrap(doc,keys);doc=await seal(doc,doc.public,secure,admin,keys,{increment:false});
  return{document:doc,keys,secure,admin,recoveryKey};
 }
@@ -113,7 +114,7 @@ async function validate(doc){
  if(bytes(doc.crypto.authSalt).length!==16)throw new Error('FACI salt 형식이 올바르지 않습니다.');
  const ids=new Set(),lookups=new Set();
  for(const c of doc.crypto.credentials){if(!c.id||ids.has(c.id)||!c.lookup||lookups.has(c.lookup)||!c.payload?.iv||!c.payload?.ct)throw new Error('계정 ID/암호 식별 정보가 중복되거나 잘못되었습니다.');ids.add(c.id);lookups.add(c.lookup);}
- if(!ids.has(doc.crypto.ownerId)||doc.crypto.recovery?.ownerId!==doc.crypto.ownerId)throw new Error('최상위 관리자·복구키 연결이 올바르지 않습니다.');
+ if(!ids.has(doc.crypto.ownerId)||doc.crypto.recovery?.ownerId!==doc.crypto.ownerId)throw new Error('시스템 관리자·복구키 연결이 올바르지 않습니다.');
  const checksum=doc.checksum,copy=clone(doc);delete copy.checksum;
  if(checksum!==await hash(copy))throw new Error('FACI 파일이 손상되었거나 변경되었습니다.');
  const binding=await hash(header(doc));
@@ -122,15 +123,15 @@ async function validate(doc){
  return{model};
 }
 async function recover(doc,token,password){
- await validate(doc);if(!password)throw new Error('새 최상위 관리자 암호를 입력해 주세요.');
+ await validate(doc);if(!password)throw new Error('새 시스템 관리자 암호를 입력해 주세요.');
  const value=await decrypt(await aes(tokenBytes(token)),doc.crypto.recovery.payload,`FACI-RECOVERY:${doc.id}:${doc.crypto.ownerId}`);
- if(value.ownerId!==doc.crypto.ownerId)throw new Error('이 문서의 최상위 관리자 복구키가 아닙니다.');
+ if(value.ownerId!==doc.crypto.ownerId)throw new Error('이 문서의 시스템 관리자 복구키가 아닙니다.');
  const keys={secure:await aes(bytes(value.keys.secure)),admin:await aes(bytes(value.keys.admin))};
  const secure=await decryptSection(doc,'secure',keys.secure),admin=await decryptSection(doc,'admin',keys.admin),next=clone(doc);
- const owner=admin.accounts.find(a=>a.id===doc.crypto.ownerId&&a.level==='admin');if(!owner)throw new Error('최상위 관리자 계정이 없습니다.');
+ const owner=admin.accounts.find(a=>a.id===doc.crypto.ownerId&&a.level==='admin');if(!owner)throw new Error('시스템 관리자 계정이 없습니다.');
  if(await passwordUsed(doc,password,owner.id))throw new Error('다른 계정의 암호와 중복됩니다.');
  const replacement=await credential(next,{id:owner.id,password,keys});next.crypto.credentials=next.crypto.credentials.map(c=>c.id===owner.id?replacement:c);
- owner.active=true;owner.canManageAdmins=true;admin.changeLog.push({id:id(),at:new Date().toISOString(),actorId:owner.id,actor:owner.displayName,target:owner.displayName,action:'최상위 관리자 복구',detail:'개별 사용자 계정은 복구키로 복구하지 않음'});
+ owner.active=true;owner.canManageAdmins=true;admin.changeLog.push({id:id(),at:new Date().toISOString(),actorId:owner.id,actor:owner.displayName,target:owner.displayName,action:'시스템 관리자 복구',detail:'개별 사용자 계정은 복구키로 복구하지 않음'});
  const recoveryKey=await recoveryWrap(next,keys),document=await seal(next,next.public,secure,admin,keys);
  return{document,keys,secure,admin,recoveryKey};
 }

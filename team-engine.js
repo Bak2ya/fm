@@ -2,7 +2,8 @@
    Credentials are checked by the host. Mutations run on a private copy under its write lock. */
 function teamEngine_(){
  'use strict';
- const roles=['현장 담당자','시설 관리자','총책임자','최상위 관리자'];
+ const registry=typeof registerEngine_==='function'?registerEngine_():require('./register.js');
+ const roles=['현장 담당자','시설 관리자','관리 책임자','시스템 관리자'];
  const states=['사용','점검 필요','수리 중','보관'];
  const types=['점검','상태','배정','사용 여부','이동','교체','폐기','도면','긴급 신고','일반 신고','일괄 점검'];
  const ok=(v,msg)=>{if(!v)throw Error(msg)};
@@ -17,7 +18,10 @@ function teamEngine_(){
   const me=member(s,id);ok(me?.enabled,'접근이 해제되었습니다. 다시 인증하세요.');
   const data={version:1,key:s.key,seq:s.seq,doc:s.doc,name:s.name,self:s.self,me,records:s.records,
    requests:s.requests.filter(q=>q.actor===id||me.rank>=2||q.type.includes('신고')&&me.rank>=1)};
-  if(me.rank===3)Object.assign(data,{users:s.users,journal:s.journal});
+  data.rounds=registry.view(s.rounds,me);
+  data.designated=s.emergency?.id===id;
+  if(me.rank<0){data.records=[];data.doc=null;data.requests=[];data.self=false}
+  if(me.rank===3)Object.assign(data,{users:s.users,journal:s.journal,lead:s.emergency?.id});
   return JSON.parse(JSON.stringify(data));
  }
  function addRecords(s,packet){
@@ -76,18 +80,37 @@ function teamEngine_(){
    q.appliedAt=at;q.status=q.type.includes('신고')?'접수':'반영';
    audit(q.status,q.id);q.resultSeq=s.seq;
   }
+  if(m.op==='inventory'){
+   ok(me.rank>=0||['apply','sync','submit'].includes(m.action),'신청자 권한 오류');
+   s.rounds=registry.change(s.rounds,me,m,at);audit('재물조사',m.action);return s;
+  }
+  ok(me.rank>=0,'기관 업무 권한이 없습니다.');
+  if(m.op==='designate'||m.op==='emergency'){
+   ok(m.seq===s.seq&&typeof m.digest==='string'&&/^[0-9a-f]{64}$/.test(m.digest),'최신 상태와 기관 복구키를 확인하세요.');
+   if(m.op==='designate'){
+    const u=member(s,m.id);ok(sys&&u?.rank===2&&u.enabled,'관리 책임자를 지정하세요.');
+    s.emergency={id:u.id,digest:m.digest,epoch:u.epoch};audit('비상 이양 지정',u.id);
+   }else{
+    const k=s.emergency,prev=s.users.find(x=>x.rank===3&&x.enabled);
+    ok(prev&&me.rank===2&&k?.id===id&&k.epoch===me.epoch&&k.digest===m.digest,'지정과 복구키를 확인하세요.');
+    prev.rank=2;prev.enabled=false;prev.epoch++;me.rank=3;me.epoch++;delete s.emergency;audit('비상 이양',id);
+   }
+   return s;
+  }
   if(['user','self','transfer','add'].includes(m.op)){
    ok(sys&&s.seq===m.seq,'최상위 권한과 최신 원본이 필요합니다. 새로고침하세요.');
    if(m.op==='add')audit('목록 추가',String(addRecords(s,m.packet)));
    if(m.op==='self'){ok(typeof m.allow==='boolean','설정 오류');s.self=m.allow;audit('본인 승인 허용',s.self)}
    if(m.op==='transfer'){
-    const u=member(s,m.id);ok(u?.enabled&&u.rank===2,'활성 총책임자를 선택하세요.');
-    me.enabled=false;me.rank=2;me.epoch++;u.rank=3;u.epoch++;audit('최상위 이양',u.id);
+    const u=member(s,m.id);ok(u?.enabled&&u.rank===2,'활성 관리 책임자를 선택하세요.');
+    delete s.emergency;me.enabled=false;me.rank=2;me.epoch++;u.rank=3;u.epoch++;audit('최상위 이양',u.id);
    }
    if(m.op==='user'){
     const uid=str(m.id,150);ok(uid===m.id&&/^[a-z0-9][a-z0-9._+@-]{1,149}$/.test(uid)&&uid!==id&&[0,1,2].includes(m.rank)&&typeof m.enabled==='boolean','사용자 ID 또는 역할을 확인하세요.');
     let u=member(s,uid);
     if(!u){u={id:uid,epoch:0};s.users.push(u)}
+    if(s.emergency?.id===uid)delete s.emergency;
+    if(!m.enabled)for(const r of s.rounds||[])for(const a of r.members)if(a.id===uid&&a.state!=='반려'){a.state='반려';a.updated=at;r.version++}
     Object.assign(u,{name:str(m.name,60),enabled:m.enabled,rank:m.rank,epoch:u.epoch+1});
     audit('사용자 변경',{id:uid,enabled:u.enabled,rank:u.rank});
    }
@@ -118,7 +141,7 @@ function teamEngine_(){
     }else if(report||(!bulk&&!x.offline&&(t==='점검'||t==='상태'&&me.rank>=1)))apply(q);
    }
   }else if(m.op==='review'){
-   ok(me.rank>=2&&Array.isArray(m.ids)&&m.ids.length>0&&m.ids.length<=200,'총책임자 이상의 검토 권한과 선택한 요청이 필요합니다.');
+   ok(me.rank>=2&&Array.isArray(m.ids)&&m.ids.length>0&&m.ids.length<=200,'관리 책임자 이상의 검토 권한과 선택한 요청이 필요합니다.');
    const action=m.action,reason=str(m.reason,160,action==='승인');
    ok(['승인','보류','반려','처리 완료'].includes(action),'검토 동작 오류');
    for(const ref of m.ids){

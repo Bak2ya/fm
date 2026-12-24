@@ -48,7 +48,7 @@ async function vault(){
  assert(!state.roomEditDraft&&!A.busy,'편집과 저장을 마쳐 주세요.');
  const doc=state.container,actor=label(),sec=state.sec,exists=!!sec.vault;
  const live=()=>assert(doc===state.container&&sec===state.sec&&actor===label()&&by('vaultPin')===pinInput&&!A.busy,'문서나 인증 상태가 변경됐습니다.');
- if(!exists&&!owner())return toast('최상위 관리자가 별도 금고를 먼저 설정하세요.');
+ if(!exists&&!owner())return toast('시스템 관리자가 별도 금고를 먼저 설정하세요.');
  dialog(exists?'로컬 보안 금고':'로컬 보안 금고 설정',note(exists?'계정과 별도인 금고 암호가 필요합니다. 5분 후 자동 잠금됩니다.':'기존 출입정보를 금고로 옮깁니다. 계정과 다른 암호를 지정하고 별도 복구키를 분리 보관하세요. 이전 파일은 기존 권한으로 열립니다.')+
  field(exists?'금고 암호':'새 금고 암호 (8자 이상)','vaultPin','','password')+
  (!exists||owner()?field('새 암호 확인 · 복구 시 새 암호','vaultConfirm','','password'):'')+
@@ -153,11 +153,11 @@ function handover(){
  guard();const users=state.adm.accounts.filter(u=>u.level==='admin'&&u.active!==false&&u.id!==state.container.crypto.ownerId&&!u.shared);
  const list=users.map(a=>[a.id,a.displayName]);
  dialog('계정 · 인수인계',note('계정 생성과 회수는 관리 → 계정 관리에서 진행합니다. 업무 역할은 로컬 시험 공간에서 적용됩니다.')+
- (owner()&&list.length?select('adminUser','개인 관리자',list)+'<div id="adminRoles"></div>'+button('adminSet','시험 역할 저장')+note('소유권을 넘기면 이전 소유자 계정은 비활성 처리됩니다. 새 소유자의 복구키를 별도로 보관하세요. 이전 복사본에는 변경 권한이 소급 적용되지 않습니다.')+field('현재 소유자 암호 재확인','adminConfirm','','password')+button('adminMove','최상위 관리자 이양'):note('이양하려면 소유자가 별도의 개인 관리자 계정을 등록하세요.'))+
+ (owner()&&list.length?select('adminUser','개인 관리자',list)+'<div id="adminRoles"></div>'+button('adminSet','시험 역할 저장')+note('소유권을 넘기면 이전 소유자 계정은 비활성 처리됩니다. 새 소유자의 복구키를 별도로 보관하세요. 이전 복사본에는 변경 권한이 소급 적용되지 않습니다.')+field('현재 소유자 암호 재확인','adminConfirm','','password')+button('adminMove','시스템 관리자 이양'):note('이양하려면 소유자가 별도의 개인 관리자 계정을 등록하세요.'))+
  '<h3>백업 · 복원</h3>'+note('파일은 체크섬과 도면 연결을 검사한 후 열립니다. 먼저 현재 작업을 저장하세요.')+button('adminBackup','FACI 파일 저장')+button('adminRestore','백업 검사 · 열기')+button('adminPrevious','직전 정상본 열기'));
  const user=()=>users.find(a=>a.id===val('adminUser'));
  if(list.length&&owner()){
-  const fill=()=>{const roles=user().workRoles??['field','lead'];by('adminRoles').innerHTML=['시설 담당자','총책임자','시스템 관리자'].map((name,i)=>check('role'+i,name,roles.includes(['field','lead','system'][i]))).join('')};
+  const fill=()=>{const roles=user().workRoles??['field','lead'];by('adminRoles').innerHTML=['시설 담당자','관리 책임자','시스템 관리자'].map((name,i)=>check('role'+i,name,roles.includes(['field','lead','system'][i]))).join('')};
   fill();by('adminUser').onchange=fill;
  }
  bind('adminSet',()=>{guard();assert(owner()&&user(),'소유자만 변경할 수 있습니다.');user().workRoles=['field','lead','system'].filter((_,i)=>by('role'+i).checked);logChange(user().displayName,'시험 역할 변경');setDirty();closeModal()});
@@ -165,6 +165,8 @@ function handover(){
   guard();assert(owner(),'현재 소유자만 이양할 수 있습니다.');
   const target=user(),doc=state.container,old=label();
   assert(target&&state.container.crypto.credentials.some(c=>c.id===target.id&&c.active!==false)&&confirm(target.displayName+'에게 소유권을 이양할까요?'),'이양을 취소했습니다.');
+  await window.FMBackup?.before();
+  assert(doc===state.container,'이양 전 백업이 완료되었습니다. 다시 열어 최신 저장본에서 이양하세요.');
   const auth=await F.authenticate(doc,by('adminConfirm').value);
   assert(auth.credential.id===old,'현재 소유자 암호를 확인하세요.');
   const next=F.clone(doc);next.crypto.ownerId=target.id;next.crypto.credentials.find(c=>c.id===old).active=false;

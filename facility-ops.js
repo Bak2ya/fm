@@ -56,7 +56,9 @@ function printable(f){
  return db().assets.filter(a=>mapped(a,d)&&visible(a)).map(a=>{const q=P.transform(f.matrix,a.position);return marker(a,[q.x,q.y],false,true)}).join('');
 }
 function controls(){
- window.FacilityAdmin?.status();const d=draw();
+ window.FMBackup?.resetTarget();window.FacilityAdmin?.status();const d=draw();
+ by('opAuto').disabled=by('opField').disabled=!admin();
+ by('opRegister').disabled=!admin()||state.identity?.id!==state.container?.crypto?.ownerId;
  by('opCampus').disabled=!d;by('opBackup').disabled=!admin();
  by('opReview').disabled=by('opLedger').disabled=!d||!admin();
  const hints=by('spatialHint');

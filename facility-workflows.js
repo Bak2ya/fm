@@ -216,7 +216,7 @@ function backup(){
  by('backupFile').onchange=()=>by('backupResult').replaceChildren();
 }
 bind('opLedger',()=>tableInput());bind('opReview',review);bind('opCampus',()=>campus());bind('opBackup',backup);
-window.FacilityWorkflows={tableInput,historical,attachment};
+window.FacilityWorkflows={tableInput,historical,attachment,context,ledger,checks};
 })();
 
 /* Side panel controls share one keyboard model and one theme preference. */

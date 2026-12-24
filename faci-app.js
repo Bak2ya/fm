@@ -128,22 +128,30 @@ async function exportFaci(){
 function protectBackdrop(handler){$('.modalBackdrop').addEventListener('pointerdown',e=>{if(e.target===e.currentTarget){e.stopImmediatePropagation();handler();}},{capture:true});}
 function recoveryDialog(token,{first=false}={}){
  const doc=state.container,text=`FACI-RECOVERY-1\nDocument: ${doc.id}\nOwner: ${doc.crypto.ownerId}\nKey: ${token}\n`;
- openModal('최상위 관리자 복구키',`<p>최상위 관리자만 보관하세요. FACI 파일과 분리해 보관하고 다른 사용자에게 전달하지 마세요.</p><p class="smallText muted">다른 사용자는 계정관리에서 다시 생성합니다. 이 키를 가진 사람은 최상위 관리자를 복구할 수 있습니다. 새 복구키는 새 FACI를 저장한 파일에 적용됩니다.</p><textarea id="faciRecoveryText" readonly aria-label="최상위 관리자 복구키">${esc(text)}</textarea>`,'<button class="btn" id="faciRecoveryClose">닫기</button><button class="btn primary" id="faciRecoveryDownload">복구키 별도 저장</button>');
- $('#faciRecoveryText').style.cssText='width:100%;min-height:125px';let keyRequested=false;const finish=()=>{if(first&&!keyRequested&&!confirm('복구키를 아직 별도로 저장하지 않았습니다. 모든 최상위 관리자 암호를 잊으면 보호정보를 복구할 수 없습니다. 닫을까요?'))return;closeModal();if(first)window.FacilityWorkspace?.offerFirstSave();};$('#faciRecoveryClose').onclick=finish;$('.modalClose').onclick=finish;protectBackdrop(finish);
+ openModal('시스템 관리자 복구키',`<p>시스템 관리자만 보관하세요. FACI 파일과 분리해 보관하고 다른 사용자에게 전달하지 마세요.</p><p class="smallText muted">다른 사용자는 계정관리에서 다시 생성합니다. 이 키를 가진 사람은 시스템 관리자를 복구할 수 있습니다. 새 복구키는 새 FACI를 저장한 파일에 적용됩니다.</p><textarea id="faciRecoveryText" readonly aria-label="시스템 관리자 복구키">${esc(text)}</textarea>`,'<button class="btn" id="faciRecoveryClose">닫기</button><button class="btn primary" id="faciRecoveryDownload">복구키 별도 저장</button>');
+ $('#faciRecoveryText').style.cssText='width:100%;min-height:125px';let keyRequested=false;const finish=()=>{if(first&&!keyRequested&&!confirm('복구키를 아직 별도로 저장하지 않았습니다. 모든 시스템 관리자 암호를 잊으면 보호정보를 복구할 수 없습니다. 닫을까요?'))return;closeModal();if(first)window.FacilityWorkspace?.offerFirstSave();};$('#faciRecoveryClose').onclick=finish;$('.modalClose').onclick=finish;protectBackdrop(finish);
  $('#faciRecoveryDownload').onclick=()=>{downloadBlob(new Blob([text],{type:'text/plain'}),`FACI_Recovery_${doc.id}.txt`);keyRequested=true;$('#faciRecoveryDownload').textContent='복구키 저장 요청됨';};
 }
 async function createUi(){
  if(saving||loading){toast('진행 중인 저장 또는 열기가 끝난 뒤 다시 시도해 주세요.');return;}
  if(window.FacilityWorkspace&&!(await window.FacilityWorkspace.approveReplacement()))return;
- openModal('새 시설관리 만들기',`${field('기관명','faciOrganization','')}${field('일반 관리자 암호','faciAdminPassword','','password')}${field('일반 관리자 암호 확인','faciAdminPassword2','','password')}${field('최상위 관리자 담당자명','faciOwnerName','')}${field('최상위 관리자 암호','faciOwnerPassword','','password')}${field('최상위 관리자 암호 확인','faciOwnerPassword2','','password')}<p class="smallText muted">일반 관리자는 시설정보를 수정하고, 최상위 관리자는 계정·권한과 보안 복구도 관리합니다. 두 암호는 달라야 합니다. 공유 관리자 암호로는 실제 변경자를 구분할 수 없습니다.</p><p class="smallText muted">빈 FACI를 만듭니다. 도면은 생성 후 추가할 수 있습니다. 일반 시설정보는 공개 조회하며 출입정보·계정·변경기록은 암호화합니다.</p><div id="faciCreateError" role="alert"></div>`,'<button class="btn" id="faciCreateCancel">취소</button><button class="btn primary" id="faciCreateConfirm">FACI 만들기</button>');
+ openModal('새 시설관리 만들기',`<p class="smallText muted">이 기기에 FACI를 만듭니다. 도면은 나중에 연결할 수 있습니다.</p>
+ ${field('기관명','faciOrganization','')}
+ <button class="btn" id="stepOwner">다음 · 내 계정 설정</button>
+ <div id="ownerFields" hidden><p>개설자는 시스템 관리자입니다. 계정 관리와 복구를 담당합니다.</p>
+ ${field('담당자 이름','faciOwnerName','')}${field('내 암호','faciOwnerPassword','','password')}${field('암호 확인','faciOwnerPassword2','','password')}
+ <details><summary id="sharedSetup">공유 관리자 추가 · 선택</summary><p class="smallText muted">내 암호와 다른 암호를 사용하세요. 공유 계정은 개인을 구분할 수 없습니다.</p>
+ ${field('공유 암호','faciAdminPassword','','password')}${field('공유 암호 확인','faciAdminPassword2','','password')}</details>
+ <p class="smallText muted">일반 업무정보는 파일에서 읽을 수 있습니다. 출입정보·계정·변경기록은 암호화합니다.</p></div><div id="faciCreateError" role="alert"></div>`,'<button class="btn" id="faciCreateCancel">취소</button><button class="btn primary" hidden id="faciCreateConfirm">FACI 만들기</button>');
+ $('#stepOwner').onclick=()=>{$('#stepOwner').hidden=true;$('#ownerFields').hidden=false;$('#faciCreateConfirm').hidden=false;$('#faciOwnerName').focus()};
  const cancel=()=>{if([...document.querySelectorAll('#modalHost input')].some(e=>e.value)&&!confirm('입력한 기관·관리자 설정이 저장되지 않았습니다. 설정을 취소할까요?'))return;closeModal();};
  $('#faciCreateCancel').onclick=cancel;$('.modalClose').onclick=cancel;protectBackdrop(cancel);
  $('#faciCreateConfirm').onclick=async()=>{
   const button=$('#faciCreateConfirm');button.disabled=true;loading=true;
   try{
    if($('#faciAdminPassword').value!==$('#faciAdminPassword2').value)throw new Error('일반 관리자 암호 확인이 일치하지 않습니다.');
-   if($('#faciOwnerPassword').value!==$('#faciOwnerPassword2').value)throw new Error('최상위 관리자 암호 확인이 일치하지 않습니다.');
-   const result=await F.create({sources:[],organization:$('#faciOrganization').value.trim(),ownerName:$('#faciOwnerName').value,password:$('#faciOwnerPassword').value,adminPassword:$('#faciAdminPassword').value});
+   if($('#faciOwnerPassword').value!==$('#faciOwnerPassword2').value)throw new Error('시스템 관리자 암호 확인이 일치하지 않습니다.');
+   const result=await F.create({ownerOnly:!$('#faciAdminPassword').value,sources:[],organization:$('#faciOrganization').value.trim(),ownerName:$('#faciOwnerName').value,password:$('#faciOwnerPassword').value,adminPassword:$('#faciAdminPassword').value});
    // Keep the preceding normal document until the new document has safely committed.
    const previous=lastGood;await storage.write(result.document,previous,{name:'FacilityManager.faci',tracking:{fileRevision:0}});
    await activateDocument(result.document,'FacilityManager.faci',{...result,dirty:false,tracking:{fileRevision:0}});closeModal();window.FacilityWorkspace?.enterWorkspace();recoveryDialog(result.recoveryKey,{first:true});
@@ -152,8 +160,8 @@ async function createUi(){
 }
 function recoverUi(){
  if(!active()||saving||loading)return;
- if(state.dirty&&!confirm('최상위 관리자 복구는 마지막 정상 저장본을 기준으로 합니다. 저장하지 않은 변경사항을 버리고 계속할까요?'))return;
- openModal('최상위 관리자 복구',`<p class="smallText muted">이 FACI 문서의 최상위 관리자 복구키를 사용합니다. 다른 사용자 계정은 복구키로 복구하지 않습니다.</p><div class="field"><label>복구키 또는 복구키 파일 내용</label><textarea id="faciRecoverKey"></textarea></div>${field('새 관리자 암호','faciRecoverPassword','','password')}${field('새 암호 확인','faciRecoverPassword2','','password')}<div id="faciRecoverError" role="alert"></div>`,'<button class="btn" id="faciRecoverCancel">취소</button><button class="btn primary" id="faciRecoverGo">최상위 관리자 복구</button>');
+ if(state.dirty&&!confirm('시스템 관리자 복구는 마지막 정상 저장본을 기준으로 합니다. 저장하지 않은 변경사항을 버리고 계속할까요?'))return;
+ openModal('시스템 관리자 복구',`<p class="smallText muted">이 FACI 문서의 시스템 관리자 복구키를 사용합니다. 다른 사용자 계정은 복구키로 복구하지 않습니다.</p><div class="field"><label>복구키 또는 복구키 파일 내용</label><textarea id="faciRecoverKey"></textarea></div>${field('새 관리자 암호','faciRecoverPassword','','password')}${field('새 암호 확인','faciRecoverPassword2','','password')}<div id="faciRecoverError" role="alert"></div>`,'<button class="btn" id="faciRecoverCancel">취소</button><button class="btn primary" id="faciRecoverGo">시스템 관리자 복구</button>');
  $('#faciRecoverCancel').onclick=closeModal;$('#faciRecoverGo').onclick=async()=>{
   const button=$('#faciRecoverGo');button.disabled=true;loading=true;
   try{if($('#faciRecoverPassword').value!==$('#faciRecoverPassword2').value)throw new Error('새 암호 확인이 일치하지 않습니다.');const r=await F.recover(lastGood,$('#faciRecoverKey').value,$('#faciRecoverPassword').value);await activateDocument(r.document,state.currentDbName,{...r,dirty:true});recoveryDialog(r.recoveryKey);}catch(e){$('#faciRecoverError').textContent='복구할 수 없습니다. 복구키·암호·파일을 확인해 주세요. '+e.message;button.disabled=false;}finally{loading=false;}
@@ -231,9 +239,9 @@ function showQuick(room,e){
  el.innerHTML=`<div class="quickTitle">${esc(room.no||room.name||room._ppkg?.object.name||'공간')}</div><div class="quickSub">등록 ${area(room.areaM2)} · 도면 ${area(room._ppkg?.object.areaM2)}</div><div class="quickMeta"><span>관리부서</span><b>${esc(room.department||'—')}</b></div><div class="quickActions"><button class="btn small primary" id="quickOpenDetail">상세 정보</button></div>`;el.classList.remove('hidden');const[x,y]=roomQuickPosition(room,e);requestAnimationFrame(()=>{const r=el.getBoundingClientRect();el.style.left=Math.max(8,Math.min(innerWidth-r.width-8,x+14))+'px';el.style.top=Math.max(8,Math.min(innerHeight-r.height-8,y+14))+'px';});$('#quickOpenDetail').onclick=()=>{setPanelCollapsed(false);applySidePanelTab('query');renderDetails();};
 }
 function bindOwnerActions(){const btn=$('#faciReissueRecovery');if(btn)btn.onclick=async()=>{if(state.identity?.id!==state.container.crypto.ownerId)return;const documentId=state.container.id,ownerId=state.identity.id,next=F.clone(state.container),token=await F.recoveryWrap(next,state.keys);if(state.role!=='admin'||state.container.id!==documentId||state.identity?.id!==ownerId)return;state.container.crypto.recovery=next.crypto.recovery;setDirty();recoveryDialog(token);};}
-accountManagerHtml=function(){let html=old.accountManagerHtml();if(!active()||!html)return html;if(state.identity?.id===state.container.crypto.ownerId)html=html.replace('<div class="manageBody">','<div class="manageBody"><div class="manageCard"><b>최상위 관리자 복구</b><p class="smallText muted">복구키는 최상위 관리자만 보관합니다. 다른 계정은 계정관리에서 다시 생성합니다.</p><button class="btn fullBtn" id="faciReissueRecovery">최상위 관리자 복구키 재발급</button></div>');return html.replaceAll('암호 재설정','암호 변경 / 계정 재생성');};
-toggleAccount=async function(accountId){if(active()&&(accountId===state.container.crypto.ownerId||accountById(accountId)?.replacedBy)){toast('최상위 관리자 또는 교체된 과거 계정은 비활성/재활성화할 수 없습니다.');return;}return old.toggleAccount(accountId);};
-toggleManagePermission=async function(accountId){if(active()&&accountId===state.container.crypto.ownerId){toast('최상위 관리자 권한은 유지됩니다.');return;}return old.toggleManagePermission(accountId);};
+accountManagerHtml=function(){let html=old.accountManagerHtml();if(!active()||!html)return html;if(state.identity?.id===state.container.crypto.ownerId)html=html.replace('<div class="manageBody">','<div class="manageBody"><div class="manageCard"><b>시스템 관리자 복구</b><p class="smallText muted">복구키는 시스템 관리자만 보관합니다. 다른 계정은 계정관리에서 다시 생성합니다.</p><button class="btn fullBtn" id="faciReissueRecovery">시스템 관리자 복구키 재발급</button></div>');return html.replaceAll('암호 재설정','암호 변경 / 계정 재생성');};
+toggleAccount=async function(accountId){if(active()&&(accountId===state.container.crypto.ownerId||accountById(accountId)?.replacedBy)){toast('시스템 관리자 또는 교체된 과거 계정은 비활성/재활성화할 수 없습니다.');return;}return old.toggleAccount(accountId);};
+toggleManagePermission=async function(accountId){if(active()&&accountId===state.container.crypto.ownerId){toast('시스템 관리자 권한은 유지됩니다.');return;}return old.toggleManagePermission(accountId);};
 openResetPassword=function(accountId){
  if(!active()||accountId===state.container.crypto.ownerId)return old.openResetPassword(accountId);
  const documentId=state.container?.id,actorId=state.identity?.id,account=accountById(accountId);if(!currentCanManageAdmins()||!account||account.replacedBy)return;
@@ -296,7 +304,7 @@ function showEquipment(item,drawingId){
   '<button class="btn faciEquipmentClose">닫기</button>');
  $('.faciEquipmentClose').onclick=closeModal;
 }
-window.FacilityFaci={get busy(){return loading||saving},recoveryDialog,get active(){return active();},get documentId(){return active()?state.container.id:null;},storage,syncUi,renderDetails,showQuick,loadText,save,activateDocument,exportFaci,createUi,placementView,workingDocument,decideDrawing,showEquipment,
+window.FacilityFaci={savedCopy:()=>F.clone(lastGood),get busy(){return loading||saving},recoveryDialog,get active(){return active();},get documentId(){return active()?state.container.id:null;},storage,syncUi,renderDetails,showQuick,loadText,save,activateDocument,exportFaci,createUi,placementView,workingDocument,decideDrawing,showEquipment,
  linksFor(view){return new Map(view.rooms.map(r=>[r.id,recordFor(r._ppkg)?{status:'linked',room:r}:{status:'unlinked'}]));},
  extraMarkup(view){return view.equipment.filter(e=>state.layers[e.type]).map(renderEquipSvg).join('');},
  acceptSources

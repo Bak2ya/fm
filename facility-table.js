@@ -1,7 +1,7 @@
 /* Read local ledgers without running formulas, macros or external relationships. */
 (function(){
 'use strict';
-const {assert}=Facilities;
+const assert=(ok,m)=>{if(!ok)throw Error(m)};
 const labels={roomCode:'호실코드',name:'호실명',shortName:'호실약칭',usage:'호실용도',facilityClass:'시설구분',department:'관리부서',teachingDepartment:'수업사용부서',capacity:'수용인원',areaPyeong:'면적(평)',areaM2:'면적(㎡)',inUse:'사용유무'};
 const norm=s=>String(s??'').normalize('NFKC').replace(/\s/g,'').toLowerCase();
 const decode=b=>new TextDecoder('utf-8',{fatal:true}).decode(b);

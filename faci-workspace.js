@@ -73,10 +73,10 @@ applySidePanelTab=function(tab,options){return originalApply(tab==='manage'&&sta
 const oldAccountHtml=accountManagerHtml;
 accountManagerHtml=function(){
  let html=oldAccountHtml();if(!active()||!html)return html;
- html=html.replace(/<div class="manageNote">[\s\S]*?<\/div>/,'<div class="manageNote">관리자는 시설정보를 수정합니다. 최상위 관리자는 계정·권한도 관리합니다. 기존 계정 ID와 복구 소유권은 유지하며 복구키 발급은 원래 복구 소유자에게만 허용됩니다.</div>');
- html=html.replace(/<label class="permissionCheck">[\s\S]*?<\/label>/,'').replace('<option value="secure">','<option value="superadmin">최상위 관리자</option><option value="secure">');
+ html=html.replace(/<div class="manageNote">[\s\S]*?<\/div>/,'<div class="manageNote">관리자는 시설정보를 수정합니다. 시스템 관리자는 계정·권한도 관리합니다. 기존 계정 ID와 복구 소유권은 유지하며 복구키 발급은 원래 복구 소유자에게만 허용됩니다.</div>');
+ html=html.replace(/<label class="permissionCheck">[\s\S]*?<\/label>/,'').replace('<option value="secure">','<option value="superadmin">시스템 관리자</option><option value="secure">');
  const holder=document.createElement('div');holder.innerHTML=html;
- holder.querySelectorAll('.accountRow').forEach(row=>{const id=row.querySelector('.accountReset')?.dataset.id,a=accountById(id);if(a?.canManageAdmins){const badge=row.querySelector('.badge');if(badge)badge.textContent='최상위 관리자';}row.querySelector('.accountManageToggle')?.remove();});
+ holder.querySelectorAll('.accountRow').forEach(row=>{const id=row.querySelector('.accountReset')?.dataset.id,a=accountById(id);if(a?.canManageAdmins){const badge=row.querySelector('.badge');if(badge)badge.textContent='시스템 관리자';}row.querySelector('.accountManageToggle')?.remove();});
  return holder.innerHTML;
 };
 addAccount=async function(){
@@ -88,7 +88,7 @@ addAccount=async function(){
  const id=uid('account'),level=chosen==='secure'?'secure':'admin',keys={secure:state.keys.secure};if(level==='admin')keys.admin=state.keys.admin;
  const cred=await createCredentialRecord({id,password,keys});
  if(!currentCanManageAdmins()||docId!==state.container.id||identity!==state.identity?.id)return;
- state.container.crypto.credentials.push(cred);state.adm.accounts.push({id,displayName:name,level,canManageAdmins:chosen==='superadmin',active:true,createdAt:new Date().toISOString()});logChange(name,'계정 추가',chosen==='superadmin'?'최상위 관리자':level==='admin'?'관리자':'잠금정보 확인');setDirty();renderDetails();
+ state.container.crypto.credentials.push(cred);state.adm.accounts.push({id,displayName:name,level,canManageAdmins:chosen==='superadmin',active:true,createdAt:new Date().toISOString()});logChange(name,'계정 추가',chosen==='superadmin'?'시스템 관리자':level==='admin'?'관리자':'잠금정보 확인');setDirty();renderDetails();
 };
 // Every business mutation entry validates live write authority, including calls from old UI bindings.
 for(const name of ['beginRoomEdit','commitRoomEdit','openRoomEditor','openEquipmentModal','openConstructionModal','toggleAccount','toggleManagePermission','openResetPassword','saveDistributionSettings']){

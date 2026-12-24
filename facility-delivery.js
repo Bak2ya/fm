@@ -2,6 +2,7 @@
    The issuer checks the role independently and compares fingerprints in person. */
 (function(){
 'use strict';
+const displayRole=x=>x==='총책임자'?'관리 책임자':x==='최상위 관리자'?'시스템 관리자':x;
 const O=FacilityOps,F=FacilityFaciCore,V=FacilityPpkgViewer;
 const {dialog,bind,button,note,select,check,guard,val}=O,assert=Facilities.assert,esc=FacilityPpkgRender.esc;
 const by=id=>document.getElementById(id);
@@ -48,7 +49,7 @@ function home(){
    assert(v.ref===k.ref&&['시설 관리자','총책임자','최상위 관리자'].includes(v.role)&&Array.isArray(v.rows)&&v.rows.length>0);
   }catch{throw Error('암호·수령자 또는 파일이 일치하지 않습니다.')}
   if(box!==by('bundle')||document.hidden)return;
-  dialog('보안 자료 · 읽기 전용',note(v.organization+' · '+v.name+' · '+v.role)+note(fmtDateTime(v.at)+' 발급 · '+v.serial+'차 · 5분 후 또는 화면을 떠나면 잠깁니다.')+
+  dialog('보안 자료 · 읽기 전용',note(v.organization+' · '+v.name+' · '+displayRole(v.role))+note(fmtDateTime(v.at)+' 발급 · '+v.serial+'차 · 5분 후 또는 화면을 떠나면 잠깁니다.')+
    select('secretRoom','대상 공간',v.rows.map((r,i)=>[String(i),r.label]))+'<dl id="privateData" class="infoGrid"></dl>',button('packetLock','지금 잠금',true));
   const target=by('privateData');
   const show=()=>{
@@ -87,7 +88,7 @@ function manage(){
  const list=state.adm.deliveries||[];
  dialog('오프라인 보안 자료 배포',note('금고를 연 소유자가 시설 관리자 이상임을 확인하고 수령자를 지정합니다. 기존 사본은 회수되지 않습니다. 배포 이력을 남기려면 FACI를 저장하세요.')+
  (FacilityAdmin.unlocked?file('수령자의 공개키','deliveryPublic')+button('reviewDelivery','수령자 확인'):note('설정 → 보안 금고에서 먼저 잠금을 해제하세요.'))+
- '<h3>발급 이력</h3>'+(!list.length?note('발급 이력이 없습니다.'):list.map((x,i)=>'<article class="opItem">'+note(x.name+' · '+x.role+' · '+fmtDateTime(x.at)+' · '+x.count+'실 · '+x.serial+'차 · '+x.digest)+
+ '<h3>발급 이력</h3>'+(!list.length?note('발급 이력이 없습니다.'):list.map((x,i)=>'<article class="opItem">'+note(x.name+' · '+displayRole(x.role)+' · '+fmtDateTime(x.at)+' · '+x.count+'실 · '+x.serial+'차 · '+x.digest)+
  (list.some(y=>y.ref===x.ref&&y.blockedAt)?note('추가 발급 중지'):button('block'+i,'이 키로 발급 중지'))+'</article>').reverse().join('')));
  list.forEach((x,i)=>bind('block'+i,()=>{
   owner();assert(state.adm.deliveries===list,'다시 열어 주세요.');
@@ -112,7 +113,7 @@ function manage(){
   assert(entries.length,'운영 공간에 저장한 출입정보가 없습니다.');
   dialog('수령자와 배포 범위 확인',note('요청 ID · '+p.name)+note('공개키 확인값 · '+ref)+
    field('확인한 기관 개인 ID','confirmWho')+
-   select('confirmRole','확인한 현재 권한',['선택하세요','시설 관리자','총책임자','최상위 관리자'],'선택하세요')+
+   select('confirmRole','확인한 현재 권한',['선택하세요','시설 관리자',['총책임자','관리 책임자'],['최상위 관리자','시스템 관리자']],'선택하세요')+
    check('verified','기관 명부에서 권한과 본인을 확인하고 공개키 확인값을 별도 대조했습니다.',false)+
    '<h3>공유할 공간</h3>'+note('각 공간의 출입 암호, 출입 메모와 키 보유 여부가 포함됩니다.')+
    entries.map((x,i)=>check('sendRoom'+i,x.label,false)).join(''),button('issueNow','선택한 자료 암호화',true));
