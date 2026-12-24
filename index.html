@@ -414,6 +414,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
 <link rel="stylesheet" href="faci-workspace.css"/>
 <link rel="stylesheet" href="facility-ops.css"/>
 <link rel="stylesheet" href="registry.css">
+<link rel="stylesheet" href="welcome.css">
 </head>
 
 <body>
@@ -442,7 +443,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
 
 <div id="app">
   <header class="topbar">
-    <div class="brand"><div class="brandMark"><img src="icons/icon-32.png" alt="" /></div><div class="brandText">시설관리</div><div class="appVersion">v0.22.0 · Build 27</div></div>
+    <div class="brand"><div class="brandMark"><img src="icons/icon-32.png" alt="" /></div><div class="brandText">시설관리</div><div class="appVersion">v0.23.0 · Build 28</div></div>
     <div class="locationCompact"><select id="mobileBuilding"></select><select id="mobileFloor"></select></div>
     <div class="topSpacer"></div>
     <div class="topMeta">
@@ -483,10 +484,50 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
     <div class="zoomHUD"><button class="iconBtn" id="zoomInBtn" aria-label="확대"><svg class="mi"><use href="#mi-zoom-in"/></svg></button><button class="iconBtn" id="zoomOutBtn" aria-label="축소"><svg class="mi"><use href="#mi-zoom-out"/></svg></button><button class="iconBtn" id="zoomFitBtn" aria-label="전체 보기"><svg class="mi"><use href="#mi-home"/></svg></button></div>
     <div class="mapHint">드래그 이동 · 휠/핀치 확대 · 공간 클릭/탭</div>
     <div class="dataOverlay" id="dataOverlay">
-      <div class="facilityStart"><div class="startBrand"><img src="icons/icon-32.png" alt=""/><span>FacilityManager</span><span class="smallText muted">v0.22.0 · Build 27</span></div><div class="fmHero"><h1>시설정보를 한곳에서</h1><p class="startIntro">도면에서 찾고, 현장에서 확인하고, 함께 관리하세요.</p><button class="btn small" id="startGuide">처음이신가요? · 1분 소개</button></div><div class="fmModes"><section class="startCard"><span class="startEyebrow">온라인 / 공동 운영</span><h2>기관과 함께</h2><p>Google 계정으로 참여해 점검과 재물조사 결과를 공유합니다.</p><button class="btn primary" id="googleEntry">Google로 시작</button> <button class="btn" id="inventoryEntry">재물조사</button></section>
-      <section class="startCard startPrimary"><span class="startEyebrow">오프라인 / 이 기기</span><h2>시설정보 열기</h2><p>FACI 파일을 선택하면 읽기 모드로 열립니다.</p><div class="startActions"><button class="btn primary" id="openDbBtn">FACI 파일 열기</button><button class="btn" id="continueOpenBtn" hidden>열린 문서 이어보기</button></div><div id="recentFaciInfo" class="recentFaciInfo"></div><div class="startActions"><button class="btn" id="resumeLocalBtn" hidden>브라우저 작업본 이어보기</button><button class="btn" id="reopenRecentBtn" hidden>최근 연 FACI 보관본 열기</button></div></section></div>
-      <div class="startSecondary"><section class="startCard"><h2>수정하기</h2><p>열린 FACI 또는 선택한 파일을 관리자 인증 후 수정합니다.</p><button class="btn" id="startEditBtn">FACI 수정하기</button></section><section class="startCard"><h2>새 시설관리 만들기</h2><p>기관과 관리자를 설정합니다. 도면은 나중에 추가할 수 있습니다.</p><button class="btn" id="createFaciStartBtn">새 FACI 만들기</button></section></div>
-      <div class="startBottom"><button class="btn small" id="openPpkgBtn">PPKG 도면만 열기</button><button class="btn small" id="teamStart">공동 운영</button><button class="btn small" id="packetStart">오프라인 보안 자료</button><span class="smallText muted">FACI는 이 기기에서 엽니다.</span></div><input id="ppkgInput" type="file" multiple class="hidden" aria-label="PPKG 도면 파일 선택"/><input id="dbFileInput" type="file" class="hidden" aria-label="시설 데이터 파일 선택"/><div class="smallText muted" id="dbStatus"></div></div>
+            <div id="welcome">
+        <div class="fmFold">
+          <header class="fmHead">
+            <div class="fmWord"><svg aria-hidden="true" viewBox="0 0 56 42" fill="currentColor"><path d="M1 14 28 1v12l-14 7v15L1 40zM30 1l13 6v16l-13-5zM45 9l10 5v26L30 30V20l15 6z"/><path fill="#5ca1ff" d="m16 21 12-6v15l-12 5z"/></svg>FacilityManager</div>
+            <nav aria-label="시작 화면"><button id="fmAbout">서비스 소개</button><button id="startGuide">도움말</button>
+              <button id="fmTheme" aria-label="화면 테마" aria-expanded="false" aria-controls="fmThemes"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="8"/><path d="M16 1v4m0 22v4M1 16h4m22 0h4M5 5l3 3m16 16 3 3M5 27l3-3M24 8l3-3"/></svg></button>
+              <div id="fmThemes" hidden><label>화면 테마<select id="fmChoose"><option value="system">시스템 설정</option><option value="light">Light</option><option value="dark">Dark</option><option value="black">Black</option></select></label></div>
+            </nav>
+          </header>
+          <div class="fmStage">
+            <div class="fmWords"><h1 tabindex="-1">공간을 한눈에,<br>관리는 더 쉽게.</h1>
+              <p>도면부터 시설 점검, 재물조사까지<br>우리 기관의 공간을 함께 관리하세요.</p></div>
+            <div class="fmModel"><img src="lecture.webp" width="1536" height="1024" alt="가상 대학 강의동 한 층의 입체 도면에서 파란 핀으로 표시한 강의실" fetchpriority="high"><i></i></div>
+            <div class="fmChoices">
+              <button id="googleEntry" class="fmChoice">
+                <svg aria-hidden="true" viewBox="0 0 48 48"><path fill="#4285F4" d="M46.98 24.55c0-1.7-.15-3.34-.44-4.91H24v9.29h12.88c-.56 3-2.24 5.54-4.78 7.24v6.03h7.75c4.54-4.18 7.13-10.34 7.13-17.65z"/><path fill="#34A853" d="M24 48c6.48 0 11.92-2.15 15.89-5.8l-7.76-6.03c-2.15 1.44-4.91 2.29-8.13 2.29-6.26 0-11.56-4.23-13.46-9.91H2.52v6.22C6.46 42.62 14.59 48 24 48z"/><path fill="#FBBC05" d="M10.54 28.55a14.5 14.5 0 0 1 0-9.1v-6.22H2.52a24.1 24.1 0 0 0 0 21.54z"/><path fill="#EA4335" d="M24 9.54c3.52 0 6.68 1.21 9.16 3.57l6.87-6.88C35.9 2.36 30.46 0 24 0 14.59 0 6.46 5.38 2.52 13.23l8.02 6.22C12.44 13.77 17.74 9.54 24 9.54z"/></svg>
+                <span><strong>Google로 시작하기</strong><small>Google Drive로 함께 관리해요</small></span>
+              </button>
+              <button id="offlineEntry" class="fmChoice">
+                <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"><path d="M3 11q0-4 4-4h11l5 5h18q4 0 4 4v22q0 4-4 4H7q-4 0-4-4Z"/></svg>
+                <span><strong>오프라인으로 사용하기</strong><small>이 기기에 파일로 저장해요</small></span>
+              </button>
+              <div id="fmRecent"></div>
+            </div>
+          </div>
+          <button id="fmMore">더 알아보기</button>
+        </div>
+        <section id="fmStory" aria-label="서비스 소개"><h2 tabindex="-1">도면 한 장에서 시작하는 시설관리</h2><div id="fmChapters"></div>
+         <div class="fmLinks"><button id="inventoryEntry">재물조사 참여</button><button id="teamStart">공동 운영 안내</button><button id="fmTop">처음으로 ↑</button></div>
+        </section>
+      </div>
+      <div id="offlinePane" hidden class="facilityStart">
+        <div class="startBrand"><button class="btn" id="fmBack">← 처음으로</button><span class="smallText muted">FacilityManager · v0.23.0 · Build 28</span></div>
+        <h1>오프라인으로 사용하기</h1>
+        <p>FACI는 도면과 시설 정보를 함께 담은 관리 파일이에요. 작업한 뒤 파일로 저장해 주세요.</p>
+        <section class="startCard startPrimary">
+         <button class="btn primary" id="openDbBtn">FACI 파일 열기</button><p>먼저 읽기 모드로 열려요. 수정하려면 관리자 인증이 필요해요.</p>
+         <div id="recentFaciInfo" class="recentFaciInfo"></div><div id="fmContinueHost"></div><div id="fmContinue" class="startActions">
+           <button class="btn" id="continueOpenBtn" hidden>열린 문서 이어보기</button><button class="btn" id="resumeLocalBtn" hidden>브라우저 작업본 이어보기</button><button class="btn" id="reopenRecentBtn" hidden>최근 연 FACI 보관본 열기</button>
+         </div>
+        </section>
+        <div class="startSecondary"><button class="startCard" id="startEditBtn"><strong>FACI 수정하기</strong><span>열린 문서나 다른 파일을 수정해요.</span></button><button class="startCard" id="createFaciStartBtn"><strong>새 시설관리 만들기</strong><span>기관과 관리자를 설정해요. 도면은 나중에 추가해도 돼요.</span></button></div>
+        <div class="startBottom"><button class="btn" id="openPpkgBtn">PPKG 도면만 열기</button><button class="btn" id="packetStart">오프라인 보안 자료</button></div>
+<input id="ppkgInput" type="file" multiple class="hidden" aria-label="PPKG 도면 파일 선택"/><input id="dbFileInput" type="file" class="hidden" aria-label="시설 데이터 파일 선택"/><div class="smallText muted" id="dbStatus"></div></div>
     </div>
   </main>
 
@@ -554,7 +595,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
 
 <script>
 'use strict';
-const VERSION='0.22.0', BUILD=27;
+const VERSION='0.23.0', BUILD=28;
 window.FacilityRelease=Object.freeze({version:VERSION,build:BUILD});
 const FACI_SCHEMA='0.1.0';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -1507,7 +1548,7 @@ setPanelCollapsed(build15PanelDefault(),{persist:false});build15BindControls();s
 // the user chooses to prepare this device; FACI remains in IndexedDB.
 const OFFLINE_CACHE_PREFIX='facilitymanager-offline-';
 const OFFLINE_CACHE_NAME=`${OFFLINE_CACHE_PREFIX}v${BUILD}`;
-const OFFLINE_CORE_FILES=['index.html','faci-core.js','faci-app.js','faci-workspace.js','faci-workspace.css','ppkg-core.js','ppkg-versions.js','faci-drawings.js','faci-drawing-review.js','facilities.js','facility-scene.js','facility-ops.js','facility-store.js','facility-admin.js','facility-table.js','facility-workflows.js','ppkg-139.js','team.html', 'team.css', 'team-engine.js', 'team-ui.js', 'facility-exchange.js', 'facility-delivery.js','register.js', 'register-ui.js', 'registry.css', 'launch.js', 'campus.svg', 'zxing.min.js', 'ZXING_LICENSE.txt','facility-spatial.js','facility-ops.css','ppkg-render.js','ppkg-viewer.js','ppkg-viewer.css','manifest.webmanifest','site-config.json','icons/icon-32.png','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
+const OFFLINE_CORE_FILES=['index.html','faci-core.js','faci-app.js','faci-workspace.js','faci-workspace.css','ppkg-core.js','ppkg-versions.js','faci-drawings.js','faci-drawing-review.js','facilities.js','facility-scene.js','facility-ops.js','facility-store.js','facility-admin.js','facility-table.js','facility-workflows.js','ppkg-139.js','team.html', 'team.css', 'team-engine.js', 'team-ui.js', 'facility-exchange.js', 'facility-delivery.js','register.js', 'register-ui.js', 'registry.css', 'launch.js', 'campus.svg', 'zxing.min.js', 'ZXING_LICENSE.txt','lecture.webp', 'welcome.css', 'welcome.js', 'cloud-ui.js','facility-spatial.js','facility-ops.css','ppkg-render.js','ppkg-viewer.js','ppkg-viewer.css','manifest.webmanifest','site-config.json','icons/icon-32.png','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 let offlinePrepareBusy=false;
 function offlineFileUrls(){return OFFLINE_CORE_FILES.map(x=>new URL(x,location.href).href)}
 async function registerFacilityServiceWorker(){if(!('serviceWorker' in navigator)||!window.isSecureContext)return null;try{return await navigator.serviceWorker.register('./service-worker.js',{scope:'./'})}catch(e){console.warn('service worker registration failed',e);return null}}
@@ -1595,5 +1636,6 @@ applySidePanelTab(sidePanelTab,{persist:false});syncRoomLabelControls();
 <script src="register-ui.js"></script>
 <script src="facility-delivery.js"></script>
 <script src="launch.js"></script>
+<script src="welcome.js"></script>
 </body>
 </html>

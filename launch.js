@@ -20,19 +20,7 @@ function intro(i=0){
  el.closest('.modal').addEventListener('keydown',e=>{if(e.key==='ArrowRight')next();if(e.key==='ArrowLeft')prev()});
  el.ontouchstart=e=>start=e.touches[0].clientX;el.ontouchend=e=>{const x=e.changedTouches[0].clientX-start;if(Math.abs(x)>45)x<0?next():prev()};
 }
-function online(inventory){
- const address=localStorage.getItem('fm.workspace')||'';
- O.dialog(inventory?'재물조사 참여':'Google 계정으로 시작','<div class="registry"><p>기관에서 받은 Google 웹 앱 주소를 연결하세요. 개설자의 내 드라이브에 공동 업무를 기록합니다. 개인 Google 계정은 본인 전용 배포에서 사용할 수 있습니다.</p>'+
- field('workspaceUrl','기관 웹 앱 주소 · script.google.com',address,'url')+'<p>기관 담당자가 제공한 주소인지 확인하세요. 이 브라우저에 주소만 기억합니다.</p>'+btn('workspaceLogin','Google로 계속',true)+btn('workspaceDemo','예시로 체험')+'</div>');
- const target=location.hash.match(/^#\/([ar])\/([a-zA-Z0-9_-]{8,100})$/);
- const suffix=target?'?target='+target[2]:inventory?'?task=inventory':'';
- O.bind('workspaceLogin',()=>{
-  const url=val('workspaceUrl');need(/^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+\/|macros\/)s\/[\w-]+\/exec$/.test(url),'Google Apps Script의 /exec 주소를 확인하세요.');
-  localStorage.setItem('fm.workspace',url);window.open(url+suffix,'_blank','noopener,noreferrer');
- });
- O.bind('workspaceDemo',()=>window.open('team.html?demo'+suffix.replace('?','&'),'_blank','noopener'));
-}
-on('startGuide',()=>intro());on('googleEntry',()=>online(false));on('inventoryEntry',()=>online(true));
+on('startGuide',()=>intro());
 let folder,docId,last='',status='꺼짐',running=false;
 function resetTarget(){if(folder&&docId!==A.documentId){folder=null;notify('문서 전환으로 중지됨')}}
 function notify(t){status=t;if($('backupState'))$('backupState').textContent=t;$('opAuto').title=t;$('opAuto').textContent=folder?'백업 · '+(t.startsWith('실패')?'확인 필요':'켜짐'):'자동 백업'}
@@ -116,7 +104,7 @@ function fieldOps(){
 O.bind('opField',fieldOps);
 const route=location.hash.match(/^#\/([ar])\/([a-zA-Z0-9_-]{8,100})$/);
 if(route){
- $('googleEntry').textContent='기관 로그인 · 점검 및 신고';
+ $('googleEntry').querySelector('strong').textContent='Google로 현장 점검';
  $('startGuide').insertAdjacentHTML('afterend',btn('qrReport','비로그인 신고'));
  O.bind('qrReport',()=>{
   O.dialog('시설 이상 신고',O.note('긴급 상황은 즉시 현장 담당자에게 직접 연락하세요. 분류만 접수하며 개인 정보나 사진을 수집하지 않습니다.')+
@@ -128,5 +116,5 @@ if(route){
    need(result.ok&&await result.text()==='OK','접수를 확인하지 못했습니다. 담당자에게 문의하세요.');closeModal();toast('접수했습니다.');
   });
  });
-}else if(location.hash==='#/i')online(true);
+}
 })();

@@ -127,7 +127,7 @@ function open(host,ctx){
    (dept?pick('regDepartment','조사 부서',depts,dept)+'<div id="regField"></div>':'');
   on('regLink',async()=>{
    const base=await ctx.link();ok(base,'배포 주소가 없습니다.');
-   prompt('조사 공통 주소 · 승인 후 담당 부서만 표시합니다.',base+'?task=inventory&round='+encodeURIComponent(r.id));
+   prompt('조사 공통 주소 · 승인 후 담당 부서만 표시합니다.',base+(base.includes('?')?'&':'?')+'task=inventory&round='+encodeURIComponent(r.id));
   });
   on('regApply',()=>act('apply',{dept:val('regDept'),name:val('regApplicant')}));
   r.members.forEach((x,index)=>['yes','no'].forEach(k=>on(k+index,()=>act('approve',{index,state:k==='yes'?'승인':'반려'}))));

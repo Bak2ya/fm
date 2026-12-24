@@ -1,6 +1,6 @@
 'use strict';
 const CACHE_PREFIX='facilitymanager-offline-';
-const CACHE_NAME=`${CACHE_PREFIX}v27`;
+const CACHE_NAME=`${CACHE_PREFIX}v28`;
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',event=>event.waitUntil(self.clients.claim()));
 async function cachedNavigation(){
@@ -27,7 +27,7 @@ self.addEventListener('fetch',event=>{
   const req=event.request;
   if(req.method!=='GET')return;
   const url=new URL(req.url);
-  if(url.origin!==self.location.origin)return;
+  if(url.pathname.startsWith('/api/')||url.origin!==self.location.origin)return;
   // latest-db.json is intentionally network-only: offline status must say it cannot be checked.
   if(url.pathname.endsWith('/latest-db.json'))return;
   if(req.mode==='navigate'&&url.pathname.endsWith('/team.html')){event.respondWith(fetch(req).catch(async()=>await cachedAsset(req)||Response.error()));return;}

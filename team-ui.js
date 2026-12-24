@@ -8,10 +8,11 @@ const field=(id,title,max=100)=>'<label>'+title+'<input id="'+id+'" maxlength="'
 const button=(id,title,kind='')=>'<button type="button" id="'+id+'" class="'+kind+'">'+esc(title)+'</button>';
 const value=id=>by(id).value.trim(),now=()=>new Date().toISOString(),date=t=>new Date(t).toLocaleString('ko-KR');
 const check=(v,m)=>{if(!v)throw Error(m)};
-const googleHost=!!window.google?.script?.run;
+const cloud=window.FMCloud;
+const googleHost=!!cloud||!!window.google?.script?.run;
 const entry=new URLSearchParams(location.search);
 const local=!googleHost&&location.hostname==='127.0.0.1'&&location.port!=='8765'&&!new URLSearchParams(location.search).has('demo');
-const provider=googleHost?'Google Workspace':local?'이 컴퓨터의 공동 서버':'예시 · 저장 안 됨';
+const provider=cloud?'Google Drive':googleHost?'Google Workspace':local?'이 컴퓨터의 공동 서버':'예시 · 저장 안 됨';
 let data,account,secret,trial,when,offline=false,auto=true,queue=[],tab='업무',busy=false,cacheKey,cacheName,selected,toastTimer;
 try{document.documentElement.dataset.theme=localStorage.getItem('facilitymanager.theme')||'system'}catch{}
 function tell(msg,err=false){
@@ -23,6 +24,10 @@ async function run(fn,quiet=false){
  if(busy)return;
  busy=true;if(!quiet)tell('');
  try{await fn()}catch(e){
+  if(cloud&&e.expired){
+   if(queue.length){tell('로그인이 만료됐어요. 미전송 기록을 유지하려면 이 탭을 열어 두고 새 탭에서 같은 계정으로 로그인한 뒤 다시 보내세요.',true);return}
+   clearSession();location.replace('/api/login'+location.search);return
+  }
   if(data&&/접근이 해제|권한이 변경|접속 키를 확인|기관 계정 확인 불가/.test(e.message))clearSession();
   tell(e.message||'작업을 마치지 못했습니다.',true)
  }
@@ -51,7 +56,7 @@ async function rpc(message){
  if(trial){
   if(message.op!=='read')trial=E.command(trial,account,message,now());
   res={data:E.snapshot(trial,account)};
- }else if(googleHost){
+ }else if(cloud){res=await cloud.rpc(message)}else if(googleHost){
   res=await new Promise((resolve,reject)=>window.google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>reject(Error(e.message))).teamRpc(message));
  }else{
   let r;
@@ -60,7 +65,7 @@ async function rpc(message){
   check(r.ok,'공동 서버 응답 오류 · 로컬 공동 서버에서 열어 주세요.');res=await r.json();
  }
  check(!res.error,res.error);
- if(res.logout){exit();return res}
+ if(res.logout){await exit();return res}
  check(res.data?.version===1&&(!data||res.data.key===data.key&&res.data.me.id===data.me.id&&data.me.epoch===res.data.me.epoch),'기관 또는 권한이 변경되었습니다. 로그아웃 후 다시 연결하세요.');
  data=res.data;when=now();return res;
 }
@@ -68,9 +73,14 @@ function clearSession(){
  stopDrive();
  FMRegister.stop();
  data=null;queue=[];secret=cacheKey=account=null;by('body').replaceChildren();by('user').textContent='';by('nav').replaceChildren();by('token').value='';by('work').hidden=by('logout').hidden=true;by('login').hidden=false;
- by('trial').replaceChildren();
+ by('trial').replaceChildren();by('cloudTools')?.remove();if(cloud)by('logout').hidden=false;
 }
-function exit(){clearSession();location.reload()}
+async function exit(){
+ if(cloud){
+  try{await cloud.logout()}catch{tell('로그아웃을 확인하지 못했어요. 인터넷 연결 후 다시 시도하세요.',true);return}
+ }
+ clearSession();if(!cloud)location.reload();
+}
 // Cache is encrypted under the local random access token. No token in persistent storage.
 const utf=new TextEncoder();
 let lastSaved;
@@ -102,7 +112,7 @@ async function resume(){
  }catch{return null}
 }
 async function connect(){
- if(!trial){account=value('who').toLowerCase();secret=by('token').value.trim();await cacheSetup()}
+ if(!trial&&!cloud){account=value('who').toLowerCase();secret=by('token').value.trim();await cacheSetup()}
  let saved=await resume();offline=false;queue=[];auto=true;data=null;
  if(!navigator.onLine&&saved){
   ({data,when}=saved);offline=true;
@@ -113,7 +123,7 @@ async function connect(){
   else if(saved.queue.length&&!confirm('이전 기관·권한의 미전송 자료는 보낼 수 없습니다. 이 기기에서 해당 사본을 지우고 새로 연결할까요?')){clearSession();return}
  }
  by('token').value='';by('login').hidden=true;by('logout').hidden=by('work').hidden=false;
- by('provider').textContent=provider;tab=data.me.rank<0||location.hash.startsWith('#/i')||entry.get('task')==='inventory'?'재물조사':'업무';selected=entry.get('target');
+ cloud?.tools(data,bind,button,tell);by('provider').textContent=provider;tab=data.me.rank<0||location.hash.startsWith('#/i')||entry.get('task')==='inventory'?'재물조사':'업무';selected=entry.get('target');
  if(data.me.rank>=0&&selected&&!data.records.some(r=>r.id===selected&&(r.kind!=='asset'||E.states.includes(r.status)))){selected=null;tell('이 계정의 목록에서 QR 대상을 찾을 수 없습니다.',true);tab='요청함'}
  if(trial){
   by('trial').innerHTML=select('demoUser','체험 역할',trial.users.map(u=>[u.id,u.name]));
@@ -129,7 +139,7 @@ const show=v=>typeof v==='boolean'?(v?'사용':'미사용'):String(v);
 const describe=(r,v=E.display(r))=>r.kind==='asset'?v.replace(/ · (.+)$/,(_,id)=>' · '+title(record(id))):v;
 const pending=q=>['대기','보류','접수'].includes(q.status);
 function indicator(){
- by('user').textContent=[...new Set([data.me.name,E.roles[data.me.rank]||"조사 신청자"])].join(' · ');
+ by('user').textContent=(cloud?data.name+' · ':'')+[...new Set([data.me.name,E.roles[data.me.rank]||"조사 신청자"])].join(' · ');
  by('stamp').textContent='r'+data.seq+' · '+date(when);
  const urgent=data.requests.filter(q=>q.status==='접수'&&q.type==='긴급 신고').length;
  by('urgent').textContent=urgent?'긴급 신고 '+urgent+'건 · 요청함에서 확인하세요.':'';
@@ -163,7 +173,7 @@ function render(){
  tabs.forEach((t,i)=>{by(tabId(t,i)).setAttribute('aria-current',tab===t?'page':'false');bind(tabId(t,i),()=>{tab=t;render()})});
  if(tab==='재물조사'){
   const session=data.me,org=data.key;
-  FMRegister.open(by('body'),{me:session,key:org,trial:!!trial,buffer:rehearsal,link:async()=>googleHost?new Promise((ok,bad)=>google.script.run.withSuccessHandler(ok).withFailureHandler(bad).teamAddress()):location.origin+location.pathname,read:()=>data.rounds,round:entry.get('round')||location.hash.split('/')[2],send:async m=>{
+  FMRegister.open(by('body'),{me:session,key:org,trial:!!trial,buffer:rehearsal,link:async()=>cloud?cloud.address():googleHost?new Promise((ok,bad)=>google.script.run.withSuccessHandler(ok).withFailureHandler(bad).teamAddress()):location.origin+location.pathname,read:()=>data.rounds,round:entry.get('round')||location.hash.split('/')[2],send:async m=>{
    check(!busy&&data?.key===org&&data.me.id===session.id,'계정과 연결을 확인하세요.');
    busy=true;try{await cmd(m);offline=false;indicator();await save()}catch(e){
     if(/접근이 해제|권한이 변경|접속 키를 확인|기관 계정 확인 불가/.test(e.message))clearSession();throw e
@@ -277,7 +287,7 @@ let driveFolder,driveTimer,driveStatus='';
 function stopDrive(){clearInterval(driveTimer);driveFolder=null;driveStatus='중지됨'}
 async function driveCopy(manual=false){
  const dir=driveFolder;
- const packet=await new Promise((ok,bad)=>google.script.run.withSuccessHandler(ok).withFailureHandler(bad).teamRpc({op:'backup',account:data.me.id,key:data.key,epoch:data.me.epoch}));
+ const packet=cloud?await cloud.rpc({op:'backup',account:data.me.id,key:data.key,epoch:data.me.epoch}):await new Promise((ok,bad)=>google.script.run.withSuccessHandler(ok).withFailureHandler(bad).teamRpc({op:'backup',account:data.me.id,key:data.key,epoch:data.me.epoch}));
  const content=packet.backup,copy=JSON.parse(content);
  check(data&&copy.key===data.key&&copy.version===1,'기관 백업 오류');
  const name='FM-Team-'+copy.key.slice(-8)+'-'+new Date().toISOString().slice(0,10)+'-r'+copy.seq+'.json';
@@ -347,7 +357,7 @@ function settings(){
  });
  bind('transfer',async()=>{const id=value('next');if(confirm(id+'에게 권한을 이양하고 현재 계정의 접근을 해제할까요? 독립 FACI와 Drive 소유자는 별도입니다.'))await cmd({op:'transfer',id})});
 }
-if(googleHost&&window.google.script.url){
+if(!cloud&&googleHost&&window.google.script.url){
  by('connect').disabled=true;
  window.google.script.url.getLocation(x=>{for(const k of ['task','target','round'])if(x.parameter[k])entry.set(k,x.parameter[k]);by('connect').disabled=false});
 }
@@ -355,7 +365,8 @@ by('where').textContent=googleHost?'기관 계정으로 연결합니다. 비밀�
 by('account').hidden=googleHost;by('account').querySelectorAll('input').forEach(x=>x.disabled=googleHost);
 by('try').hidden=googleHost||local;by('enter').hidden=!by('try').hidden;
 by('enter').onsubmit=e=>{e.preventDefault();run(connect)};
-bind('demo',example);bind('logout',()=>{if(!queue.length||confirm('미전송 요청이 남았습니다. 나갈까요?'))exit()});bind('refresh',refresh);
+bind('demo',example);bind('logout',()=>{if(!queue.length||confirm('미전송 요청이 남았습니다. 나갈까요?'))return exit()});bind('refresh',refresh);
+cloud?.init({connect,run,esc,button,bind,tell});
 window.addEventListener('offline',()=>{if(!data||trial)return;offline=true;indicator();tell('오프라인 · 변경은 미전송으로 보관합니다. 긴급 신고는 직접 연락하세요.',true)});
 window.addEventListener('online',()=>{if(busy)reconnectPending=true;else if(data&&!trial)run(reconnect)});
 window.addEventListener('beforeunload',e=>{if(queue.length&&(googleHost||trial)){e.preventDefault();e.returnValue=''}});
