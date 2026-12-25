@@ -1,23 +1,44 @@
-/* Workspace surfaces share density, state and focus. The drawing engine owns its own palette. */
-:root{--cm-paper:white;--cm-bg:#f4f7fc;--cm-ink:#172742;--cm-muted:#536680;--cm-edge:#dde5f1;--cm-blue:#195edf;--cm-soft:#eaf2ff;--cm-on:white;--cm-ok:#047760;--cm-warn:#b74717;--cm-violet:#6644c8;--cm-rail:208px}
-@media(prefers-color-scheme:dark){
- :root:not([data-theme=light]){--cm-paper:#151e2c;--cm-bg:#0d1420;--cm-ink:#f2f6ff;--cm-muted:#adbbd0;--cm-edge:#2b3a51;--cm-blue:#93bfff;--cm-soft:#1b3355;--cm-on:#071934;--cm-ok:#70dec6;--cm-warn:#ffad81;--cm-violet:#c0afff}
+/* House theme surfaces and the shared roles used by the drawing shell and team pages.
+   Application state follows the accent. Drawing materials and safety labels stay independent. */
+:root{
+ color-scheme:light;--cm-rail:208px;
+ --cm-bg:#F6F1E8;--cm-paper:#FBF7F1;--cm-secondary:#EFE7DC;--cm-raised:#FFFDFC;
+ --cm-ink:#2B2723;--cm-muted:#625950;--cm-edge:#D8CEC1;--cm-hover:#F0E9DF;--cm-on:#FFFFFF;
+ --cm-ok:#236344;--cm-warn:#91430F;--cm-bad:#A13734;--cm-violet:#6342B7;
+ --cm-fallback:#3478F6;--cm-accent:var(--fm-accent,#1954B5);--cm-soft:var(--fm-soft,#E3E8F2)
 }
-:root[data-theme=dark],:root[data-theme=black]{--cm-paper:#151e2c;--cm-bg:#0d1420;--cm-ink:#f2f6ff;--cm-muted:#adbbd0;--cm-edge:#32425a;--cm-blue:#93bfff;--cm-soft:#1b3355;--cm-on:#071934;--cm-ok:#70dec6;--cm-warn:#ffad81;--cm-violet:#c0afff}
-:root[data-theme=black]{--cm-paper:#080808;--cm-bg:#000;--cm-edge:#343434;--cm-soft:#0c2344}
+:root[data-theme=dark],:root[data-theme=black]{
+ color-scheme:dark;--cm-bg:#17181A;--cm-paper:#26272A;--cm-secondary:#414247;--cm-raised:#2E2F32;
+ --cm-ink:#FAFAFA;--cm-muted:#BBBFC7;--cm-edge:#414247;--cm-hover:#343538;--cm-on:#101113;
+ --cm-ok:#80DAAF;--cm-warn:#FFBC80;--cm-bad:#FF928B;--cm-violet:#CCB9FF;
+ --cm-fallback:#65C6FA;--cm-accent:var(--fm-accent,#65C6FA);--cm-soft:var(--fm-soft,#19394F)
+}
+:root[data-theme=black]{
+ --cm-bg:#000000;--cm-paper:#000000;--cm-secondary:#000000;--cm-raised:#000000;
+ --cm-ink:#F0F3F6;--cm-muted:#AAB2BC;--cm-edge:#252A31;--cm-hover:#0A0C0F
+}
+:root,:root[data-theme]{
+ --bg:var(--cm-bg);--paper:var(--cm-paper);--panel:var(--cm-paper);--panel2:var(--cm-secondary);
+ --text:var(--cm-ink);--muted:var(--cm-muted);--sub:var(--cm-muted);--line:var(--cm-edge);
+ --line2:color-mix(in srgb,var(--cm-edge) 72%,var(--text));--hover-bg:var(--cm-hover);--input-bg:var(--cm-raised);
+ --floating-bg:color-mix(in srgb,var(--cm-raised) 96%,transparent);--floating-text:var(--text);--floating-border:var(--line);
+ --accent:var(--cm-accent);--accentStrong:var(--accent);--accentSoft:var(--cm-soft);--on:var(--cm-on);
+ --primary-bg:var(--accent);--primary-text:var(--on);--danger:var(--cm-bad);--bad:var(--cm-bad);--warn:var(--cm-warn);--ok:var(--cm-ok);
+ --drawing-select:color-mix(in srgb,var(--accent) 18%,transparent);--drawing-select-stroke:var(--accent);
+ accent-color:var(--accent)
+}
 html[data-theme] body.teamApp,body.teamApp,.cmPrefs,#localHome{
- --paper:var(--cm-paper);--bg:var(--cm-bg);--text:var(--cm-ink);--sub:var(--cm-muted);--accent:var(--cm-blue);--line:var(--cm-edge);--on:var(--cm-on);
  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.024em;color:var(--text);background:var(--bg);overflow-wrap:anywhere;word-break:keep-all
 }
 .cmIcon{width:20px;height:20px;flex:none;vertical-align:middle}
 .cmLine,.cmRow,.cmSteps,.cmSteps span,.cmProfile .cmSign,.cmOption,.cmAction,.cmLocalBar,.cmProgress,.cmSetup,.cmInfo div{display:flex;align-items:center;gap:11px}
 .cmLine>:last-child,.cmPill{margin-left:auto}
-.cmTile,.cmSteps b{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:14px;flex:none;background:var(--cm-soft);color:var(--cm-blue)}
+.cmTile,.cmSteps b{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:14px;flex:none;background:var(--cm-soft);color:var(--cm-accent)}
 .cmTile svg{width:22px;height:22px}
 .cmDash .ok,.cmDash .urgent,.cmDash .purple{color:var(--tone);background:color-mix(in srgb,var(--tone) 10%,var(--paper))}
 .cmDash .ok{--tone:var(--cm-ok)}.cmDash .urgent{--tone:var(--cm-warn)}.cmDash .purple{--tone:var(--cm-violet)}
 :is(.cmDash,.cmNav,.cmPrefs,.cmLocalBar) button{font:inherit;color:inherit;cursor:pointer;letter-spacing:inherit;min-height:42px;padding:0;border:0;background:transparent;border-radius:10px}
-:is(.cmDash,.cmNav,.cmPrefs,.cmLocalBar) :focus-visible{outline:3px solid var(--cm-blue);outline-offset:2px}
+:is(.cmDash,.cmNav,.cmPrefs,.cmLocalBar) :focus-visible{outline:3px solid var(--cm-accent);outline-offset:2px}
 .teamApp button{letter-spacing:inherit;font-weight:550}
 .teamApp main{width:100%;max-width:none;padding:0!important}
 .teamApp .fmTeam{padding:12px 4%;min-height:68px}
@@ -25,7 +46,7 @@ html[data-theme] body.teamApp,body.teamApp,.cmPrefs,#localHome{
 .teamApp:has(.directLogin:not([hidden])) #contextTitle{display:none}
 .teamApp :is(#message,#error):not(:empty){position:fixed!important;bottom:14px;left:50%;transform:translateX(-50%);width:min(520px,94vw);margin:0;z-index:21;box-shadow:0 6px 32px #14234422;max-height:32svh;overflow:auto}
 .teamApp:has(#login:not([hidden])) #error:not(:empty){position:relative!important;inset:auto;margin:0 auto;transform:none}
-#login.directLogin{padding:0;max-width:none;margin:0;border:0;box-shadow:none;background:radial-gradient(ellipse at 80% 60%,var(--cm-soft),transparent 51%),var(--paper)}
+#login.directLogin{padding:0;max-width:none;margin:0;border:0;box-shadow:none;background:radial-gradient(ellipse at 80% 60%,var(--cm-secondary),transparent 51%),var(--paper)}
 .cmStage{max-width:1660px;margin:auto;min-height:calc(100svh - 68px);display:grid;align-items:center;grid-template-columns:46% 54%}
 .cmForm{width:min(78%,476px);margin:42px auto 60px}
 .cmSteps{font-size:14px;font-weight:600;color:var(--sub);margin:0 0 32px;gap:12px}
@@ -38,18 +59,18 @@ html[data-theme] body.teamApp,body.teamApp,.cmPrefs,#localHome{
 .cmForm :is(label,summary){font-weight:600}.cmForm #profileFields p,.cmForm:has(#spaceName) p:not(:first-of-type){font-size:14px}
 .cmForm .cmOption,.cmInfo,.cmProfile{padding:20px;border:1px solid var(--line);border-radius:17px;background:var(--paper);box-shadow:0 6px 20px #102a5407;text-align:left;margin:12px 0}
 .cmOption strong{font-size:17px}.cmOption small{margin-top:4px;font-weight:400}.cmOption>svg{margin-left:auto;color:var(--accent)}
-.cmForm .primary{min-height:53px;font-size:16px;border-radius:13px;box-shadow:0 5px 16px #1353c91c}
+.cmForm .primary{min-height:53px;font-size:16px;border-radius:13px;box-shadow:0 5px 16px color-mix(in srgb,var(--accent) 15%,transparent)}
 .cmForm button.plain{width:auto;padding-inline:5px;min-height:42px;font-size:14px}
 .cmForm button.plain:hover,.cmSetup:hover{text-decoration:underline}
 .cmForm .cmProfile .cmSign{justify-content:center;gap:12px;min-height:44px;background:white;color:#1f1f1f;border:1px solid #747775;font-size:15px;font-weight:550;border-radius:8px;margin:10px 0 0}
 .cmSign svg{width:20px;height:20px}.cmInfo div+div{margin-top:16px}.cmInfo svg,.cmProfile .cmIcon{color:var(--accent)}
 .cmScene{position:sticky;top:68px;max-height:calc(100svh - 68px);align-self:center;isolation:isolate}
-.cmScene:before{content:"";position:absolute;inset:-16% 0;background-image:linear-gradient(#739deb23 1px,transparent 1px),linear-gradient(90deg,#739deb23 1px,transparent 1px);background-size:40px 40px;mask-image:radial-gradient(ellipse,#000,transparent 72%);z-index:-1}
+.cmScene:before{content:"";position:absolute;inset:-16% 0;background-image:linear-gradient(color-mix(in srgb,var(--line) 48%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--line) 48%,transparent) 1px,transparent 1px);background-size:40px 40px;mask-image:radial-gradient(ellipse,#000,transparent 72%);z-index:-1}
 .cmScene img{width:100%;height:auto;max-height:calc(100svh - 80px);object-fit:contain;display:block;filter:drop-shadow(0 26px 24px #152d5524)}
-.cmFloat{position:absolute;top:1%;left:30%;width:19%;filter:drop-shadow(0 8px 12px #1660d03d)}
+.cmFloat{position:absolute;top:1%;left:30%;width:19%;filter:drop-shadow(0 8px 12px #18171624)}
 .cmFloat svg{display:block;width:100%}.cmFloat use{fill:url(#cmCloud)}
 .cmScene #cmSilhouette{fill:inherit}.cmScene.phase2 .cmFloat{width:10%;left:42%;top:25%}
-.cmScene i{position:absolute;top:30%;left:40%;width:4%;height:7%;background:linear-gradient(125deg,#fff,#98bffd);border-radius:4px;border:1px solid #e1f0ff;box-shadow:0 3px 6px #2455ab66;rotate:14deg}
+.cmScene i{position:absolute;top:30%;left:40%;width:4%;height:7%;background:linear-gradient(125deg,#fff,var(--cm-soft));border-radius:4px;border:1px solid var(--line);box-shadow:0 3px 6px #201d1933;rotate:14deg}
 .cmScene i:nth-of-type(2){left:36%;top:24%;rotate:-12deg;animation-delay:.3s}
 .cmScene i:nth-of-type(3){left:43%;top:20%;rotate:24deg;animation-delay:.6s}
 .cmForm details[open]{background:var(--bg);border-radius:12px;padding:10px 14px;border:none}
@@ -94,7 +115,7 @@ html[data-theme] body.teamApp,body.teamApp,.cmPrefs,#localHome{
 .cmDash small,#localHome small{color:var(--sub);font-size:13px}
 .cmDash .cmSetup,.cmTask .cmSetup{color:var(--sub);font-size:14px;font-weight:550;margin-left:auto;gap:7px}
 .cmGrid{display:grid;grid-template-columns:minmax(0,1.58fr) minmax(0,1fr);gap:18px;margin-bottom:22px}
-.cmDash article,.cmQuick button,.cmEmpty .cmGrid button{border-radius:18px;background:var(--paper);border:1px solid var(--line);padding:23px;min-width:0;box-shadow:0 5px 15px #234a8d05}
+.cmDash article,.cmQuick button,.cmEmpty .cmGrid button{border-radius:18px;background:var(--cm-raised);border:1px solid var(--line);padding:23px;min-width:0;box-shadow:0 5px 15px #234a8d05}
 .cmDash .cmRow{width:100%;padding:15px 0;text-align:left;border-radius:0;border-bottom:1px solid var(--line);font-weight:600;gap:12px;min-height:64px}
 .cmRow small{display:block;margin-top:3px;font-weight:400}
 .cmPill{background:var(--cm-soft);color:var(--accent);font-weight:600;white-space:nowrap;font-size:12px;padding:5px 8px;border-radius:8px}
@@ -106,10 +127,10 @@ html[data-theme] body.teamApp,body.teamApp,.cmPrefs,#localHome{
 .cmClear{display:grid;text-align:center;justify-items:center;gap:7px;color:var(--sub);padding:32px 0}
 .cmClear svg{width:30px;height:30px;color:var(--cm-ok)}
 .cmQuick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:12px 0 22px}
-.cmQuick button{position:relative;background:linear-gradient(110deg,var(--paper),color-mix(in srgb,var(--cm-soft) 70%,var(--paper)));overflow:hidden;padding:0 13px;text-align:left;height:90px;font-size:16px;font-weight:650}
+.cmQuick button{position:relative;background:linear-gradient(110deg,var(--cm-raised),var(--paper));overflow:hidden;padding:0 13px;text-align:left;height:90px;font-size:16px;font-weight:650}
 .cmQuick img{position:absolute;right:-6%;width:53%;top:50%;transform:translateY(-50%);max-width:140px}
 .cmQuick span{position:relative;z-index:1}
-.cmDash .cmRecent{background:linear-gradient(110deg,var(--cm-soft),var(--paper));overflow:hidden;position:relative;padding-right:45%}
+.cmDash .cmRecent{background:linear-gradient(110deg,var(--cm-secondary),var(--paper));overflow:hidden;position:relative;padding-right:45%}
 .cmRecent img{position:absolute;width:50%;right:0;top:50%;transform:translateY(-50%)}
 .cmRecent button,.cmEmpty>button{color:var(--accent);font-weight:600}
 .cmEmpty{max-width:860px;margin:auto;text-align:center}
@@ -119,7 +140,7 @@ html[data-theme] body.teamApp,body.teamApp,.cmPrefs,#localHome{
 .cmEmpty b{display:block;margin:16px 0 8px;font-size:20px}
 .cmEmpty small{display:block}.cmEmpty button svg{color:var(--accent)}
 .cmPrefs{margin:auto;max-width:min(94vw,420px);padding:26px;border-radius:20px;border:1px solid var(--line);background:var(--paper)}
-.cmPrefs::backdrop{background:#101b3266;backdrop-filter:blur(5px)}
+.cmPrefs::backdrop{background:#10101066;backdrop-filter:blur(5px)}
 .cmPrefs select{font:inherit;color:inherit;background:var(--paper);width:100%;min-height:46px;padding:10px;border:1px solid var(--line);border-radius:10px;margin:7px 0}
 .cmPrefs .cmLine{justify-content:flex-end}.cmPrefs button{padding:9px 20px}.cmPrefs .cmMain{background:var(--accent);color:var(--on);margin-left:0}
 #localHome{width:100%;max-width:none;height:100dvh;max-height:none;border:0;padding:0;margin:0}
@@ -130,12 +151,11 @@ html[data-theme] body.teamApp,body.teamApp,.cmPrefs,#localHome{
 .cmLocalBar #closeHome{color:var(--accent);font-weight:600}
 .cmLocalGrid{display:grid;grid-template-columns:var(--cm-rail) minmax(0,1fr);flex:1}
 #localHomeBtn{width:34px;padding:0;color:var(--accentStrong)}
-html[data-theme=light] body:not(.teamApp){--bg:var(--cm-bg);--panel:var(--cm-paper);--panel2:#f1f5fc;--input-bg:#f7faff;--hover-bg:#e9f1ff;--text:var(--cm-ink);--muted:var(--cm-muted);--line:var(--cm-edge);--line2:#bacbe3;--accent:var(--cm-blue);--accentSoft:var(--cm-soft);--accentStrong:#164eb7;--primary-bg:var(--cm-blue);--primary-text:white;--floating-bg:#ffffffed;--floating-text:var(--cm-ink);--floating-border:var(--line);--shadow:0 14px 38px #17376318}
 body:not(.teamApp) :is(.rightPanel,.modal,.workspaceModes,.roomQuickPopover){letter-spacing:-.02em}
 body:not(.teamApp) .modal{border-radius:18px}
 body:not(.teamApp) :is(.modal,.rightPanel) :is(select,input[type=text],input[type=password]){border-radius:9px}
-:is(.cmNav,.cmDash,.cmPrefs) button:hover,#work #nav button:hover{color:var(--accent);background-color:var(--cm-soft)}
-.cmQuick button:hover,.cmEmpty .cmGrid button:hover,.cmForm .cmOption:hover{border-color:var(--accent);box-shadow:0 8px 20px #2761c71c}
+:is(.cmNav,.cmDash,.cmPrefs) button:not(.cmMain,[aria-current=page]):hover,#work #nav button:not([aria-current=page]):hover{color:var(--text);background-color:var(--hover-bg)}
+.cmQuick button:hover,.cmEmpty .cmGrid button:hover,.cmForm .cmOption:hover{border-color:var(--accent);box-shadow:0 8px 20px color-mix(in srgb,var(--accent) 12%,transparent)}
 @media(prefers-reduced-motion:no-preference){
  .cmForm,.cmDash,.cmTask,.cmPrefs[open],.cmDash article{animation:cmEnter .32s ease-out both}
  .cmScene img{animation:cmEnter .54s ease-out}
@@ -265,7 +285,7 @@ body:not(.teamApp) :is(.modal,.rightPanel) :is(select,input[type=text],input[typ
 .cmIntro{display:flex;align-items:center;gap:14px;padding:14px 18px;background:var(--cm-soft);color:var(--cm-ink);border-radius:14px;margin-bottom:18px}
 .cmIntro p{margin:6px 0 0;line-height:1.6;color:var(--cm-muted);word-break:keep-all}
 .cmIntro img{width:25%;max-width:125px}
-.cmIntro strong{color:var(--cm-blue)}
+.cmIntro strong{color:var(--cm-accent)}
 #stepOwner{width:100%;margin-top:16px;min-height:46px}
 .modal:has(.cmIntro) :is(input,button.btn){min-height:44px}
 .modal:has(.cmIntro) details{margin:15px 0}
@@ -286,4 +306,13 @@ body:not(.teamApp) :is(.modal,.rightPanel) :is(select,input[type=text],input[typ
  #localHome .cmLocalBar{gap:4px 9px;padding:7px 12px}
  #localHome .cmLocalBar b{max-width:calc(100vw - 214px)}
  #localHome .cmLocalBar small{width:100%;text-align:right}
+}
+
+.cmPrefs,body:not(.teamApp) .modal{background:var(--cm-raised)}
+.cmPrefs .cmMain:hover{background:var(--accent);color:var(--on);filter:brightness(.96)}
+:where(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media(forced-colors:active){
+ :root[data-theme]{accent-color:auto;--accent:Highlight;--cm-accent:Highlight;--cm-soft:Canvas;--on:HighlightText}
+ :is(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid Highlight!important}
+ button:is([aria-current=page],[aria-pressed=true],[aria-checked=true]){border:2px solid Highlight!important}
 }

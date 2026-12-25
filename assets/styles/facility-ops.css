@@ -124,13 +124,11 @@ body:has(.opDialog) #toastHost{bottom:auto;top:8px}
 .startBottom{flex-wrap:wrap}
 #privateData{overflow-wrap:anywhere;user-select:text}
 @media print{#modalHost:has(#privateData),#modalHost:has(#privatePin){display:none!important}}
-#cutaway{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;background:radial-gradient(ellipse at 50% 40%,#fff,#e7edf6)}
-html[data-theme=dark] #cutaway{background:radial-gradient(ellipse at 48% 45%,#293442,#101620)}
-html[data-theme=black] #cutaway{background:#000}
+#cutaway{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;background:radial-gradient(ellipse at 50% 40%,var(--cm-raised),var(--cm-bg))}
 #cutaway[hidden]{display:none}
 [data-render=depth] [data-scene-room]{cursor:pointer}
-[data-render=depth] [data-scene-room]:focus-visible{outline:none;stroke:#205cff;stroke-width:2.5}
-[data-render=depth] [data-scene-room]:hover{fill:#398cff20}
+[data-render=depth] [data-scene-room]:focus-visible{outline:none;stroke:var(--accent);stroke-width:2.5}
+[data-render=depth] [data-scene-room]:hover{fill:var(--drawing-select)}
 @media(max-width:560px){
  #sceneBar{bottom:calc(60px + max(10px,env(safe-area-inset-bottom)));max-height:32dvh}
  body:has(#sceneBar:not([hidden])) #toastHost{bottom:auto;top:104px}

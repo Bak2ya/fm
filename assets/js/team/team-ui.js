@@ -30,7 +30,6 @@ by('contextTitle').textContent=titles[entry.get('task')]||'공동 운영';
 const local=!googleHost&&location.hostname==='127.0.0.1'&&location.port!=='8765'&&!new URLSearchParams(location.search).has('demo');
 const provider=cloud?.direct?'전체 편집':cloud?'Google Drive':googleHost?'Google Workspace':local?'이 컴퓨터의 공동 서버':'예시 · 저장 안 됨';
 let data,account,secret,trial,when,offline=false,auto=true,queue=[],tab='업무',busy=false,cacheKey,cacheName,selected,toastTimer;
-try{document.documentElement.dataset.theme=localStorage.getItem('facilitymanager.theme')||'system'}catch{}
 function tell(msg,err=false){
  clearTimeout(toastTimer);by('error').textContent=err?msg:'';by('message').textContent=err?'':msg;
  if(!err)toastTimer=setTimeout(()=>by('message').textContent='',5500);

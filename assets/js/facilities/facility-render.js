@@ -47,7 +47,8 @@ function build({drawing:d,db,model,camera,selected,visible,flights}){
  const mat=(color,opts={})=>new T.MeshStandardMaterial({color,roughness:.82,side:T.DoubleSide,...opts});
  const plaster=mat(0xf9f7f2),side=mat(0xcecbc6),leaf=mat(0xe8e5df),trim=mat(0xb6afa5);
  const steel=mat(0x414956,{metalness:.28,roughness:.34}),tread=mat(0xeeeae1),glass=mat(0x8abbd4,{transparent:true,opacity:.48,roughness:.13,metalness:.1,depthWrite:false});
- const floor=mat(0xd9d6d1),chosen=mat(0x91baff),blue=mat(0x1359fa),red=mat(0xd23d28),green=mat(0x098565);
+ const focusColor=new T.Color(window.FMIdentity?.accentHex||'#3478f6');
+ const floor=mat(0xd9d6d1),chosen=mat(focusColor.clone().lerp(new T.Color(0xeeeae1),.46)),edgeFocus=mat(focusColor),red=mat(0xd23d28),green=mat(0x098565);
  const batch=(material,g)=>{
   const attrs=g.index?g.toNonIndexed():g;
   if(!shapes.has(material))shapes.set(material,{positions:[],normals:[]});
@@ -159,7 +160,7 @@ function build({drawing:d,db,model,camera,selected,visible,flights}){
     if(selected.has(room.id)){
      extrude(rings,.002,.006,chosen);
      for(const ring of rings)for(let i=1;i<ring.length;i++){
-      const a=ring[i-1],b=ring[i];box(add(a,sub(b,a),.5),unit(sub(b,a)),len(sub(b,a)),.085,.008,.012,blue);
+      const a=ring[i-1],b=ring[i];box(add(a,sub(b,a),.5),unit(sub(b,a)),len(sub(b,a)),.085,.008,.012,edgeFocus);
      }
     }
    }
@@ -268,7 +269,7 @@ function draw(args){
   canvas.addEventListener('webglcontextlost',()=>{blocked=true;clear();renderMap()});
   canvas.addEventListener('webglcontextrestored',()=>{blocked=false;renderMap()});
  }
- const sig=JSON.stringify([c.walls,c.ceiling,c.railPreview,[...selected],X.layout(db,d),db.assets.filter(visible).map(a=>[a.id,a.type,a.status,a.position])]);
+ const sig=JSON.stringify([c.walls,c.ceiling,c.railPreview,selected.size?window.FMIdentity?.accentHex:null,[...selected],X.layout(db,d),db.assets.filter(visible).map(a=>[a.id,a.type,a.status,a.position])]);
  if(!cache||cache.d!==d||cache.sig!==sig||cache.db!==db){
   clear();cache={...build(args),sig,d,db};renderer.shadowMap.needsUpdate=true;
  }
@@ -309,7 +310,7 @@ function draw(args){
    marked.add(room.id);
    const point=pinPoint(rings);
    const [x,y]=project([...point,.02]);
-   pin+='<g class="spacePin" transform="translate('+x+' '+y+')" pointer-events="none"><ellipse rx="12" ry="5" fill="#185eff" opacity=".36"/><path fill="#145cff" stroke="white" stroke-width="1.7" d="M0 0Q-14 -17 -14 -24a14 14 0 0 1 28 0Q14 -17 0 0"/><circle cy="-24" r="5" fill="white"/></g>';
+   pin+='<g class="spacePin" transform="translate('+x+' '+y+')" pointer-events="none"><ellipse rx="12" ry="5" fill="var(--accent)" opacity=".36"/><path fill="var(--accent)" stroke="var(--on)" stroke-width="1.7" d="M0 0Q-14 -17 -14 -24a14 14 0 0 1 28 0Q14 -17 0 0"/><circle cy="-24" r="5" fill="var(--on)"/></g>';
   }
   const attrs=' data-scene-room="'+esc(room.id)+'" tabindex="0" role="button" aria-label="'+esc(room.name||room._ppkg.object.name)+'"';
   return rings.length===1?'<polygon'+attrs+' points="'+points(ring)+'"/>':'<path'+attrs+' fill-rule="evenodd" d="'+rings.map(r=>'M'+points(r.map(p=>[...p,.006]))+'Z').join('')+'"/>';

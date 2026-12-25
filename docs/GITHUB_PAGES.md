@@ -1,4 +1,4 @@
-# FacilityManager v0.26.0 · Build 34
+# FacilityManager v0.26.1 · Build 35
 
 [앱 실행](https://bak2ya.github.io/fm/) · [사용 안내](../README.md)
 

@@ -1,8 +1,4 @@
-:root{color-scheme:light dark;--bg:#f4f3ef;--paper:white;--text:#242c37;--sub:#54616d;--line:#d6dbe1;--accent:#185d86;--on:white;--bad:#a83223;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-@media(prefers-color-scheme:dark){:root{--bg:#101317;--paper:#1b2026;--text:#eff4fa;--sub:#b2bfce;--line:#39424d;--accent:#96d4ff;--on:#142232;--bad:#ffab96}}
-:root[data-theme=black]{color-scheme:dark;--bg:black;--paper:black;--text:white;--sub:#ccc;--line:#444;--accent:#9dcaff;--on:#111;--bad:#ffab96}
-:root[data-theme=dark]{color-scheme:dark;--bg:#101317;--paper:#1b2026;--text:#eff4fa;--sub:#b2bfce;--line:#39424d;--accent:#96d4ff;--on:#142232;--bad:#ffab96}
-:root[data-theme=light]{color-scheme:light;--bg:#f4f3ef;--paper:white;--text:#242c37;--sub:#54616d;--line:#d6dbe1;--accent:#185d86;--on:white;--bad:#a83223}
+:root{font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 *{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--text);overflow-wrap:anywhere}
 header,main{width:min(100% - 28px,820px);margin:auto}header,.line,nav,.actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 header,.line{justify-content:space-between}header{padding:18px 0}header span{color:var(--sub);font-weight:450;margin-left:5px}
@@ -28,10 +24,9 @@ article,details{border-top:1px solid var(--line);padding:10px 0}article p{margin
 #cloudTools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 @media(prefers-reduced-motion:no-preference){.cloudLogin>div{animation:enterCloud .32s ease-out}@keyframes enterCloud{from{opacity:.3;transform:translateY(6px)}}}
 
-body:has(.cloudLogin){background:linear-gradient(145deg,var(--paper),color-mix(in srgb,var(--accent) 7%,var(--paper)));min-height:100svh}
+body:has(.cloudLogin){background:var(--bg);min-height:100svh}
 body:has(.cloudLogin) header strong{font-size:18px;letter-spacing:-.035em}
 body:has(.cloudLogin) header strong span{font-size:14px}
-:root[data-theme=light] body:has(.cloudLogin){--accent:#1758df;--text:#091535;--bg:#f2f6ff}
 @media(max-width:360px){body:has(.cloudLogin) header strong span{display:none}}
 
 .taskHeading{display:flex;gap:16px;align-items:center;background:color-mix(in srgb,var(--accent) 6%,var(--paper));padding:16px;border-radius:18px;margin:12px 0 20px;word-break:keep-all}
@@ -56,9 +51,6 @@ body:has(.cloudLogin) .fmTeam [data-brand] span{font-size:inherit;color:inherit}
 #driveStatus{align-self:center;font-size:14px}
 #driveStatus:not(.danger){color:var(--accent)}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-body:has(.directLogin){--accent:#1758df;--on:white}
-:root[data-theme=dark] body:has(.directLogin),:root[data-theme=black] body:has(.directLogin){--accent:#91bcff;--on:#091535}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) body:has(.directLogin){--accent:#91bcff;--on:#091535}}
 .directLogin .cloudRow{position:relative;padding-right:38px}
 .directLogin .cloudRow:after{position:absolute;inset:50% 14px auto auto;transform:translateY(-50%)}
 .directLogin input:not([type=checkbox]){min-height:44px;padding:9px 12px}

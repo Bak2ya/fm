@@ -235,35 +235,4 @@ window.FacilityWorkflows={tableInput,historical,attachment,context,ledger,checks
    e.preventDefault();e.stopPropagation();const target=list[(next+list.length)%list.length];target.click();target.focus();
   });
  }
- const mode=by('accentMode'),picker=by('accentValue'),root=document.documentElement;
- try{
-  const saved=JSON.parse(localStorage.getItem('fm.accent')||'{}');
-  if(['system','custom','default'].includes(saved.mode))mode.value=saved.mode;
-  if(/^#[0-9a-f]{6}$/i.test(saved.color))picker.value=saved.color;
- }catch{}
- function luminance(rgb){return rgb.map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((v,c,i)=>v+c*[.2126,.7152,.0722][i],0)}
- function accent(){
-  picker.hidden=mode.value!=='custom';
-  const s=root.style;
-  for(const k of ['accent','accentStrong','accentSoft','primary-bg','primary-text','drawing-select','drawing-select-stroke'])s.removeProperty('--'+k);
-  if(mode.value==='default')return;
-  let rgb=picker.value.slice(1).match(/../g).map(x=>parseInt(x,16));
-  if(mode.value==='system'){
-   if(!CSS.supports('color','AccentColor'))return;
-   const probe=document.createElement('span');probe.style.color='AccentColor';root.append(probe);
-   const sample=getComputedStyle(probe).color;probe.remove();
-   if(!sample.startsWith('rgb('))return;
-   rgb=sample.match(/\d+/g).slice(0,3).map(Number);
-  }
-  const dark=root.dataset.theme!=='light';
-  for(let i=0;i<24&&(dark?luminance(rgb)<.37:luminance(rgb)>.13);i++)rgb=rgb.map(v=>Math.round(v*.88+(dark?30.6:0)));
-  const color='rgb('+rgb.join(',')+')';
-  for(const key of ['accent','accentStrong','primary-bg','drawing-select-stroke'])s.setProperty('--'+key,color);
-  s.setProperty('--primary-text',dark?'#101010':'white');
-  for(const key of ['accentSoft','drawing-select'])s.setProperty('--'+key,'rgba('+rgb.join(',')+',.16)');
- }
- window.applyFacilityAccent=accent;
- picker.oninput=accent;
- mode.onchange=picker.onchange=()=>{accent();try{localStorage.setItem('fm.accent',JSON.stringify({mode:mode.value,color:picker.value}))}catch{toast('강조색은 이 화면에만 적용됩니다.')}};
- accent();
 })();

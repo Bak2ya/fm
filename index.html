@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
 <meta name="color-scheme" content="light dark" />
-<meta id="themeColorMeta" name="theme-color" content="#EDE9E0" />
+<meta id="themeColorMeta" name="theme-color" content="#F6F1E8" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="시설관리" />
@@ -189,7 +189,7 @@ html[data-theme="light"] body,html[data-theme="dark"] body,html[data-theme="blac
 .themeSelect{width:100%;height:37px;padding:0 9px;border:1px solid var(--line);border-radius:9px;background:var(--input-bg);color:var(--text)}
 html[data-theme="black"] .topbar,html[data-theme="black"] .rightPanel,html[data-theme="black"] .sideFooter,html[data-theme="black"] .detailHeader,html[data-theme="black"] .mobileSheet,html[data-theme="black"] .mobileMenu,html[data-theme="black"] .modal,html[data-theme="black"] .modalHead,html[data-theme="black"] .modalFoot,html[data-theme="black"] .dataOverlayCard{background:#000000}
 html[data-theme="black"] .manageCard,html[data-theme="black"] .listCard,html[data-theme="black"] .accountRow,html[data-theme="black"] .authWait,html[data-theme="black"] .localDataPill{background:#000000}
-html[data-theme="black"] .brandMark{background:rgba(82,165,255,.14)}
+html[data-theme="black"] .brandMark{background:var(--accentSoft)}
 
 </style>
 
@@ -280,7 +280,7 @@ html[data-theme="black"] .dbFreshnessStatus,html[data-theme="black"] .mobileDbFr
 /* Build 10 — four-category information architecture, compact mobile menu,
    clickable DB deployment state, room-label controls, and practical DXF layer tools. */
 .sideControls{padding:12px 14px 13px}.sideTopRow{margin-bottom:9px}.sideNavTabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:3px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
-.sideNavTab{height:32px;border-radius:7px;color:var(--muted);font-size:12px;font-weight:800}.sideNavTab:hover{background:color-mix(in srgb,var(--panel) 70%,transparent)}.sideNavTab.active{background:var(--panel);color:var(--text);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.sideNavTab{height:32px;border-radius:7px;color:var(--muted);font-size:12px;font-weight:800}.sideNavTab:hover{background:color-mix(in srgb,var(--panel) 70%,transparent)}.sideNavTab.active{background:var(--accentSoft);color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.08)}
 .sideTabPane{display:none}.sideTabPane.active{display:block}.sideTabPane .panelSection:first-child{margin-top:13px}.compactField{margin-top:9px}.compactField select{min-height:37px}.roomLabelOptions{margin-bottom:8px}.settingsDataStamp{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;margin-bottom:6px}.settingsDataStamp span{color:var(--muted)}.settingsButtonGrid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.settingsButtonGrid .btn{min-width:0;padding-left:8px;padding-right:8px}.manageNote{font-size:11px;color:var(--muted);line-height:1.55}.detailWrap.side-detail-hidden{display:none}.sideControls .adminTools{grid-template-columns:1fr 1fr}.sideControls .adminTools .btn:last-child:nth-child(odd){grid-column:1/-1}
 .deploymentBadge{cursor:pointer}.deploymentBadge:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
@@ -295,7 +295,7 @@ html[data-theme="black"] .dbFreshnessStatus,html[data-theme="black"] .mobileDbFr
 /* DXF layer workspace */
 .dxfLayerCard{min-height:0}.dxfLayerToolbar{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}.dxfLayerToolbar .btn{height:28px;padding:0 7px;font-size:11px}.dxfLayerSearch{width:100%;height:32px;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);margin:2px 0 6px}.dxfLayerSummary{font-size:10px;color:var(--muted);margin-bottom:5px}.dxfLayerList{max-height:240px}.dxfLayerRow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;padding:5px 4px;border-radius:7px}.dxfLayerRow:hover{background:var(--panel2)}.dxfLayerInfo{min-width:0}.dxfLayerName{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}.dxfLayerMeta{display:block;font-size:10px;color:var(--muted);margin-top:1px}.dxfLayerSolo{height:26px!important;padding:0 7px!important;font-size:10px!important}.dxfLayerSolo.active{background:var(--accentSoft);border-color:var(--accent);color:var(--accentStrong)}.dxfLayerIsolation{display:flex;align-items:center;gap:6px;margin:5px 0;padding:6px 7px;border:1px solid var(--accent);border-radius:8px;background:var(--accentSoft);font-size:10px}.dxfLayerIsolation .spacer{flex:1}.dxfEntityInspector{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}.dxfEntityInspectorGrid{display:grid;grid-template-columns:72px 1fr;gap:5px 8px;margin-top:8px;font-size:11px}.dxfEntityInspectorGrid span:nth-child(odd){color:var(--muted)}.dxfEntityInspectorActions{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:8px}.dxfEntityInspectorActions .btn{height:auto;min-height:32px;padding:5px 7px;white-space:normal;line-height:1.2}.dxfEntity{transition:opacity .08s,stroke .08s,fill .08s}.dxfPreview.layer-focus .dxfEntity{opacity:.035}.dxfPreview.layer-focus .dxfEntity.layer-focus-match{opacity:1;stroke:var(--accentStrong,#2f5872)!important;stroke-width:2!important}.dxfPreview .dxfEntity.entity-selected{opacity:1!important;stroke:var(--warn,#d4b86a)!important;stroke-width:2.4!important}.dxfPreview text.dxfEntity.entity-selected{fill:var(--warn,#d4b86a)!important}.dxfPreview text.dxfEntity{pointer-events:visiblePainted!important}.dxfPreview line.dxfEntity,.dxfPreview polyline.dxfEntity,.dxfPreview circle.dxfEntity{pointer-events:stroke}.dxfLayerRecommendationNote{font-size:10px;line-height:1.45;color:var(--muted);margin-top:5px}
 
-html[data-theme="black"] .sideNavTabs{background:#000;border-color:#292929}html[data-theme="black"] .sideNavTab.active{background:#000;border:1px solid #363636;box-shadow:none}
+html[data-theme="black"] .sideNavTabs{background:#000;border-color:var(--line)}html[data-theme="black"] .sideNavTab.active{border:1px solid var(--accent);box-shadow:none}
 </style>
 
 
@@ -446,7 +446,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
 
 <div id="app">
   <header class="topbar">
-    <div class="brand"><div class="brandMark"><img src="icons/icon-32.png" alt="" /></div><div class="brandText">시설관리</div><div class="appVersion">v0.26.0 · Build 34</div></div>
+    <div class="brand"><div class="brandMark"><img src="icons/icon-32.png" alt="" /></div><div class="brandText">시설관리</div><div class="appVersion">v0.26.1 · Build 35</div></div>
     <div class="locationCompact"><select id="mobileBuilding"></select><select id="mobileFloor"></select></div>
     <div class="topSpacer"></div>
     <div class="topMeta">
@@ -522,7 +522,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
         </section>
       </div>
       <div id="offlinePane" hidden class="facilityStart"><div class="offlineWord" data-brand></div>
-        <div class="startBrand"><button class="btn" id="fmBack">← 처음으로</button><span class="smallText muted">FacilityManager · v0.26.0 · Build 34</span></div>
+        <div class="startBrand"><button class="btn" id="fmBack">← 처음으로</button><span class="smallText muted">FacilityManager · v0.26.1 · Build 35</span></div>
         <h1>오프라인으로 사용하기</h1>
         <p>FACI는 도면과 시설 정보를 함께 담은 관리 파일이에요. 작업한 뒤 파일로 저장해 주세요.</p>
         <section class="startCard startPrimary">
@@ -601,7 +601,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
 
 <script>
 'use strict';
-const VERSION='0.26.0', BUILD=34;
+const VERSION='0.26.1', BUILD=35;
 window.FacilityRelease=Object.freeze({version:VERSION,build:BUILD});
 const FACI_SCHEMA='0.1.0';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -613,7 +613,7 @@ const themeMedia=matchMedia('(prefers-color-scheme: dark)');
 let themePreference=(()=>{try{const p=localStorage.getItem(THEME_KEY)||'system';return ['system','light','dark','black'].includes(p)?p:'system'}catch{return 'system'}})();
 function resolveTheme(pref=themePreference){return pref==='system'?(themeMedia.matches?'dark':'light'):pref}
 function syncThemeControls(){const a=$('#themeSelect'),b=$('#mobileThemeSelect');if(a)a.value=themePreference;if(b)b.value=themePreference}
-function applyTheme(pref,{persist=true,announce=false}={}){themePreference=['system','light','dark','black'].includes(pref)?pref:'system';const actual=resolveTheme(themePreference);document.documentElement.dataset.theme=actual;document.documentElement.dataset.themePreference=themePreference;try{if(persist)localStorage.setItem(THEME_KEY,themePreference)}catch{}const meta=$('#themeColorMeta');if(meta)meta.content=actual==='black'?'#000000':actual==='dark'?'#17181A':'#EDE9E0';syncThemeControls();window.applyFacilityAccent?.();if(announce)toast(themePreference==='black'?'블랙 모드로 전환했습니다.':themePreference==='dark'?'다크 모드로 전환했습니다.':themePreference==='light'?'라이트 모드로 전환했습니다.':'시스템 화면 설정을 따릅니다.')}
+function applyTheme(pref,{persist=true,announce=false}={}){themePreference=['system','light','dark','black'].includes(pref)?pref:'system';const actual=resolveTheme(themePreference);document.documentElement.dataset.theme=actual;document.documentElement.dataset.themePreference=themePreference;try{if(persist)localStorage.setItem(THEME_KEY,themePreference)}catch{}const meta=$('#themeColorMeta');if(meta)meta.content=actual==='black'?'#000000':actual==='dark'?'#17181A':'#F6F1E8';syncThemeControls();window.applyFacilityAccent?.();if(announce)toast(themePreference==='black'?'블랙 모드로 전환했습니다.':themePreference==='dark'?'다크 모드로 전환했습니다.':themePreference==='light'?'라이트 모드로 전환했습니다.':'시스템 화면 설정을 따릅니다.')}
 try{themeMedia.addEventListener('change',()=>{if(themePreference==='system')applyTheme('system',{persist:false})})}catch{themeMedia.addListener?.(()=>{if(themePreference==='system')applyTheme('system',{persist:false})})}
 
 function b64ToBytes(s){return Uint8Array.from(atob(s),c=>c.charCodeAt(0))}function bytesToB64(b){let s='';b.forEach(v=>s+=String.fromCharCode(v));return btoa(s)}
