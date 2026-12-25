@@ -196,7 +196,7 @@ function tasks(){
  const b=by('body');
  const all=data.records.filter(r=>r.kind!=='asset'||E.states.includes(r.status));
  const list=special==='fire'?all.filter(r=>r.kind==='asset'&&/소화기|소화전|소방|화재|경보|감지기|유도등|스프링클러/.test(r.category||'')):special==='report'?all.filter(r=>r.kind!=='drawing'):all;
- const heading=special?'<div class="taskHeading"><img src="feature-'+(special==='fire'?2:0)+'.webp" alt=""><div><h2>'+titles[special]+'</h2><p>'+(special==='fire'?'설비를 선택하고 현장 점검 결과를 기록하세요.':'위치와 대상을 확인하세요. 긴급 상황은 즉시 현장 담당자에게 직접 연락하세요.')+'</p>'+button('allTasks','전체 업무 보기')+'</div></div>':'';
+ const heading=special?'<div class="taskHeading"><img src="assets/images/feature-'+(special==='fire'?2:0)+'.webp" alt=""><div><h2>'+titles[special]+'</h2><p>'+(special==='fire'?'설비를 선택하고 현장 점검 결과를 기록하세요.':'위치와 대상을 확인하세요. 긴급 상황은 즉시 현장 담당자에게 직접 연락하세요.')+'</p>'+button('allTasks','전체 업무 보기')+'</div></div>':'';
  const resetTask=()=>bind('allTasks',()=>{special='';selected=null;render()});
  if(!list.length&&special){b.innerHTML=heading+'<p>공유된 대상이 없습니다. 기관 관리자에게 문의하세요.</p>';resetTask();return}
  if(!list.length){b.innerHTML='<h2>공유 대상이 없습니다</h2><p>시스템 관리자가 기관 설정에서 FACI의 공동 업무 목록을 추가하면 시작할 수 있습니다.</p>';return}

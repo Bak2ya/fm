@@ -1,4 +1,4 @@
-# FacilityManager v0.24.1 · Build 30
+# FacilityManager v0.24.2 · Build 31
 
 [**FacilityManager 실행**](https://bak2ya.github.io/fm/) · [PieniPlan 열기](https://bak2ya.github.io/PieniPlan/) · [배포 안내](docs/GITHUB_PAGES.md) · [변경 이력](CHANGELOG.md)
 
@@ -88,3 +88,15 @@ WebGL 2 환경의 단일 도면에서 입체 재질과 그림자를 사용합니
 - **조회 → 자산**은 현재 도면·유형·상태로 좁힐 수 있습니다. QR 점검 가져오기는 이미 연결한 소화기의 eventId, qr, date, status 열을 받습니다. 날짜는 YYYY-MM-DD 텍스트, 상태는 사용·점검 필요·수리 중입니다. 이력은 적용일 순서대로 입력하세요.
 - **조회 → 공간 활용**에서 기준일을 선택하면 해당 날짜에 승인된 도면과 기록이 있는 항목을 볼 수 있습니다. 날짜를 지우면 현재 배정 화면으로 돌아갑니다. 입체 도면은 두 손가락으로 이동·확대하고 키보드로는 방향키, Shift+방향키, +/−, 0을 사용합니다.
 - **설정 → 백업 검증**에서 같은 문서의 파일을 먼저 검사할 수 있습니다. 다른 탭이 먼저 저장했으면 현재 탭에서 FACI 파일 저장을 눌러 별도 사본을 내려받고 다운로드를 확인한 후 최신 작업본과 비교하세요.
+
+## 저장소 구성
+
+| 위치 | 내용 |
+|---|---|
+| [index.html](index.html) · [team.html](team.html) | 시설관리와 공동 업무 시작 화면 |
+| [assets/js](assets/js) | 시작 화면, FACI, 도면, 시설, 공동 업무, 재물조사 모듈 |
+| [assets/styles](assets/styles) · [assets/images](assets/images) | 화면 스타일과 소개 이미지 |
+| [assets/vendor](assets/vendor) · [라이선스](docs/licenses/THIRD_PARTY_LICENSES.md) | 외부 라이브러리와 사용 조건 |
+| [icons](icons) · [docs](docs) | 앱 아이콘과 배포 안내 |
+
+기존 설치 기기에서는 업데이트 후 **설정 → 오프라인 사용 준비**를 다시 실행하세요. FACI 파일이나 기관 데이터를 여기에 올리지 마세요.

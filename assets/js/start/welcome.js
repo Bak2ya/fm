@@ -52,14 +52,14 @@ async function online(action=task){
  if(action==='inventory'&&inv?.[2])params.set('round',inv[2]);
  if(service()&&navigator.onLine){location.assign(service()+'/api/login?'+params);return}
  FacilityOps.dialog(tasks[action]?.[0]||'Google로 시작하기',
- '<div class="registry fmNotice"><img src="feature-'+(tasks[action]?.[2]??3)+'.webp" alt=""><h3>'+(navigator.onLine?'아직 Google 연결이 설정되지 않았어요.':'지금은 오프라인이에요.')+'</h3><p>'+(navigator.onLine?'기관의 초대 링크가 있다면 그 링크를 열어 주세요. 예시에서는 실제 계정이나 Drive를 사용하지 않아요.':'Google 로그인은 인터넷 연결이 필요해요. 이 기기의 FACI 파일은 계속 사용할 수 있어요.')+'</p></div>',
+ '<div class="registry fmNotice"><img src="assets/images/feature-'+(tasks[action]?.[2]??3)+'.webp" alt=""><h3>'+(navigator.onLine?'아직 Google 연결이 설정되지 않았어요.':'지금은 오프라인이에요.')+'</h3><p>'+(navigator.onLine?'기관의 초대 링크가 있다면 그 링크를 열어 주세요. 예시에서는 실제 계정이나 Drive를 사용하지 않아요.':'Google 로그인은 인터넷 연결이 필요해요. 이 기기의 FACI 파일은 계속 사용할 수 있어요.')+'</p></div>',
  btn('offlineInstead','오프라인 사용')+btn('workspaceDemo','예시로 체험',true));
  get('offlineInstead').onclick=()=>{closeModal();pane(true)};
  get('workspaceDemo').onclick=()=>location.assign('team.html?demo&'+params);
 }
 function intro(i){
  const [title,,copy]=topics[i],last=i===topics.length-1;
- FacilityOps.dialog(title,'<div class="tour" id="fmPage" tabindex="-1"><img src="feature-'+i+'.webp" alt=""><h2>'+title+'</h2><p>'+copy+'</p><div class="steps" aria-label="'+(i+1)+' / '+topics.length+'">'+topics.map((t,j)=>'<i class="'+(i===j?'here':'')+'"></i>').join('')+'</div></div>',
+ FacilityOps.dialog(title,'<div class="tour" id="fmPage" tabindex="-1"><img src="assets/images/feature-'+i+'.webp" alt=""><h2>'+title+'</h2><p>'+copy+'</p><div class="steps" aria-label="'+(i+1)+' / '+topics.length+'">'+topics.map((t,j)=>'<i class="'+(i===j?'here':'')+'"></i>').join('')+'</div></div>',
  (i?btn('backSlide','이전'):'')+btn('nextSlide',last?'시작 화면으로':'다음',true));
  const el=get('fmPage'),modal=el.closest('.modal');modal.classList.add('fmTour');
  get('opClose').textContent=last?'닫기':'건너뛰기';
@@ -72,7 +72,7 @@ function intro(i){
 }
 function card(i,title,copy,fn,id){
  const b=document.createElement('button');b.className='feature';if(id)b.id=id;
- b.innerHTML='<strong></strong><span></span><img loading="lazy" src="feature-'+i+'.webp" alt=""><i aria-hidden="true">↗</i>';
+ b.innerHTML='<strong></strong><span></span><img loading="lazy" src="assets/images/feature-'+i+'.webp" alt=""><i aria-hidden="true">↗</i>';
  b.children[0].textContent=title;b.children[1].textContent=copy;b.onclick=fn;list.append(b);
 }
 function show(){
@@ -83,7 +83,7 @@ function show(){
  if(task||route){
   const [name,description]=tasks[task]||['현장 점검','QR로 찾은 대상의 정보를 확인하고 점검이나 신고를 남기세요.'];
   const art=home.querySelector('.fmModel img');
-  art.src='feature-'+(tasks[task]?.[2]??2)+'.webp';art.alt='';art.parentElement.classList.add('taskArt');
+  art.src='assets/images/feature-'+(tasks[task]?.[2]??2)+'.webp';art.alt='';art.parentElement.classList.add('taskArt');
   title.textContent=name;desc.textContent=description;main.textContent=session?'이어서 시작하기':'Google로 시작하기';sub.textContent=session?'연결된 기관으로 이동해요':'기관 계정으로 참여해요';
   tag.textContent=task==='inventory'?'재산관리':'현장 업무';tag.hidden=false;
  }else if(session){

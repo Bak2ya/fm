@@ -1,4 +1,4 @@
-# FacilityManager v0.24.1 · Build 30
+# FacilityManager v0.24.2 · Build 31
 
 [앱 실행](https://bak2ya.github.io/fm/) · [사용 안내](../README.md)
 
@@ -17,3 +17,9 @@
 ## 시작 화면과 업무 주소
 
 같은 주소 뒤에 `#/inventory`, `#/fire`, `#/report`를 붙이면 업무별 안내와 진입을 제공합니다. 기관 페이지에서만 해당 서버의 활성 로그인 상태를 확인합니다. 공개 주소는 다른 도메인의 계정 상태를 표시하지 않습니다. 아이콘이나 오프라인 파일이 이전 버전이면 온라인으로 한 번 다시 열고 설정에서 오프라인 사용 준비를 다시 실행하세요.
+
+## 정적 파일 배치
+
+배포 묶음을 저장소 루트에 그대로 풉니다. `assets/js/` 아래에 `start`, `faci`, `plans`, `facilities`, `team`, `inventory`가 있습니다. CSS와 이미지는 각각 `assets/styles/`, `assets/images/`에 둡니다. 외부 라이브러리는 `assets/vendor/`, 라이선스는 `docs/licenses/`에 있습니다.
+
+두 시작 문서, 서비스 워커와 설치 정보, `site-config.json`, `latest-db.json`, 아이콘의 기존 경로를 유지합니다. 이전 파일을 덧붙여서 구버전 스크립트를 루트에 남기지 마세요. 변경 후 `/fm/`, `/fm/team.html`, 업무 링크와 네트워크를 끊은 상태의 재실행을 점검합니다.

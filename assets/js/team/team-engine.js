@@ -2,7 +2,7 @@
    Credentials are checked by the host. Mutations run on a private copy under its write lock. */
 function teamEngine_(){
  'use strict';
- const registry=typeof registerEngine_==='function'?registerEngine_():require('./register.js');
+ const registry=typeof registerEngine_==='function'?registerEngine_():require('../inventory/register.js');
  const roles=['현장 담당자','시설 관리자','관리 책임자','시스템 관리자'];
  const states=['사용','점검 필요','수리 중','보관'];
  const types=['점검','상태','배정','사용 여부','이동','교체','폐기','도면','긴급 신고','일반 신고','일괄 점검'];
