@@ -1,4 +1,4 @@
-<!-- FacilityManager v0.29.0 · Build 38 -->
+<!-- FacilityManager v0.30.0 · Build 39 -->
 <p align="center">
   <a href="https://bak2ya.github.io/fm/">
     <picture>
@@ -12,7 +12,7 @@
 
 **[웹앱 실행 ↗](https://bak2ya.github.io/fm/)** · [체험하기](https://bak2ya.github.io/fm/team.html?demo) · [처음 시작하기](docs/GETTING_STARTED.md)
 
-`v0.29.0 · Build 38` `실사용 검토판` `오프라인 지원`
+`v0.30.0 · Build 39` `실사용 검토판` `오프라인 지원`
 
 </div>
 
@@ -45,9 +45,11 @@
 
 ## 우리 기관에 맞는 시작 방법
 
+처음 관리 환경을 만드는 분은 **시설관리 개설하기**에서 기관 유형과 업무를 고르고, 추천 기능을 확인한 뒤 사용 방식을 선택하세요. 이미 기관에 초대받은 분은 **로그인하기**에서 시작하세요. [개설과 참여 안내](docs/GETTING_STARTED.md)
+
 | 이렇게 쓰고 싶다면 | 시작 방법 | 데이터 보관 |
 |---|---|---|
-| 계정 없이 도면과 시설정보 관리 | [기존 FACI 파일 열기](docs/GETTING_STARTED.md#오프라인-문서-만들기) | 기기에 저장한 관리 문서 **FACI** |
+| 계정 없이 도면과 시설정보 관리 | [시설관리 개설하기 → 인터넷 없이 사용](docs/GETTING_STARTED.md#오프라인-문서-만들기) | 기기에 저장한 관리 문서 **FACI** |
 | 한 명씩 일반 업무와 조사 기록 편집 | [Google Drive 직접 연결](docs/GITHUB_PAGES.md#내-google-프로젝트로-연결하기) | 본인 또는 기관의 Google 프로젝트와 Drive |
 | 부서별 신청·승인과 권한 관리 | [기관 연결 준비](docs/GITHUB_PAGES.md#기관-전용-서버-연결) | 기관에서 별도로 운영하는 서버 또는 Apps Script 환경 |
 
@@ -61,7 +63,7 @@
 
 [첫 문서 만들기](docs/GETTING_STARTED.md) · [도면과 자산 관리](docs/USER_GUIDE.md) · [재물조사와 QR 점검](docs/INVENTORY.md) · [보안 자료와 백업](docs/SECURITY.md) · [기관 설정과 배포](docs/GITHUB_PAGES.md)
 
-**[Build 38 변경 이력](CHANGELOG.md)** · [기관 설치와 공동 운영](docs/INSTALL.md) · [오프라인 조사](docs/INVENTORY.md#오프라인-배정과-회수) · [공간 · 계단 검토](docs/USER_GUIDE.md#공간과-계단-검토하기)에서 외부계단과 계단참을 미리 보고 도면 수정을 요청할 수 있습니다. 오프라인 사용 기기는 업데이트 후 **설정 → 오프라인 사용 준비**를 다시 실행하세요.
+**[Build 39 변경 이력](CHANGELOG.md)** · [기관 설치와 공동 운영](docs/INSTALL.md) · [오프라인 조사](docs/INVENTORY.md#오프라인-배정과-회수) · [공간 · 계단 검토](docs/USER_GUIDE.md#공간과-계단-검토하기)에서 외부계단과 계단참을 미리 보고 도면 수정을 요청할 수 있습니다. 오프라인 사용 기기는 업데이트 후 **설정 → 오프라인 사용 준비**를 다시 실행하세요.
 
 ## 이용 조건
 

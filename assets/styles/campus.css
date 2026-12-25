@@ -129,7 +129,7 @@ html[data-theme] body.teamApp,body.teamApp,.cmPrefs,#localHome{
 .cmQuick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:12px 0 22px}
 .cmQuick button{position:relative;background:linear-gradient(110deg,var(--cm-raised),var(--paper));overflow:hidden;padding:0 13px;text-align:left;height:90px;font-size:16px;font-weight:650}
 .cmQuick img{position:absolute;right:-6%;width:53%;top:50%;transform:translateY(-50%);max-width:140px}
-.cmQuick span{position:relative;z-index:1}
+.cmQuick span:not(.cmArt){position:relative;z-index:1}
 .cmDash .cmRecent{background:linear-gradient(110deg,var(--cm-secondary),var(--paper));overflow:hidden;position:relative;padding-right:45%}
 .cmRecent img{position:absolute;width:50%;right:0;top:50%;transform:translateY(-50%)}
 .cmRecent button,.cmEmpty>button{color:var(--accent);font-weight:600}
@@ -213,9 +213,9 @@ body:not(.teamApp) :is(.modal,.rightPanel) :is(select,input[type=text],input[typ
 #cmHelp{color:var(--sub);background:none;border:none;display:flex;align-items:center;gap:6px;font-size:14px}
 .teamApp:has(#work:not([hidden])) #cmHelp{display:none}
 .cmSteps i{width:20px}
-.cmDash .cmLedger{filter:drop-shadow(0 6px 6px #17386515);display:block}
-.cmQuick .cmLedger{position:absolute;right:0;width:47%;top:50%;transform:translateY(-50%);max-height:92%}
-.cmEmpty .cmLedger{width:100%;height:156px}
+.cmDash .cmArt{filter:drop-shadow(0 6px 6px #17386515);display:block}
+.cmQuick .cmArt{position:absolute;right:3%;width:min(40%,80px);top:50%;transform:translateY(-50%);z-index:0}
+.cmEmpty .cmArt{height:150px;margin:auto}
 #work #nav small.cmGroup{margin:18px 15px 4px;color:var(--sub);font-size:12px}
 #work #nav :is(#tabInventory,#tab3){margin-top:0}
 #work #nav #tab3{margin-top:22px;border-top:1px solid var(--line)}
@@ -241,7 +241,7 @@ body:not(.teamApp) :is(.modal,.rightPanel) :is(select,input[type=text],input[typ
 #localHome .cmLocalBar .cmMenu{display:none}
 @property --pct{syntax:'<percentage>';inherits:false;initial-value:0%}
 @media(prefers-reduced-motion:no-preference){
- .cmLedger{transition:scale .24s}.cmEmpty button:hover .cmLedger,.cmQuick button:hover .cmLedger{scale:1.05}
+ .cmArt{transition:scale .24s}.cmEmpty button:hover .cmArt,.cmQuick button:hover .cmArt{scale:1.05}
  .cmRing{animation:cmSweep .65s ease-out}
  @keyframes cmSweep{from{--pct:0%}}
 }
@@ -259,7 +259,7 @@ body:not(.teamApp) :is(.modal,.rightPanel) :is(select,input[type=text],input[typ
  #localHome .cmLocalBar b{font-size:15px}
 }
 @media(max-width:760px){
- .cmEmpty .cmLedger{height:100px}
+ .cmEmpty .cmArt{height:100px}
  .cmEmpty .cmTile{margin:12px auto}
  .cmEmpty h1{font-size:23px}
  .cmEmpty .cmGrid button{padding:15px}
@@ -284,13 +284,13 @@ body:not(.teamApp) :is(.modal,.rightPanel) :is(select,input[type=text],input[typ
 }
 .cmIntro{display:flex;align-items:center;gap:14px;padding:14px 18px;background:var(--cm-soft);color:var(--cm-ink);border-radius:14px;margin-bottom:18px}
 .cmIntro p{margin:6px 0 0;line-height:1.6;color:var(--cm-muted);word-break:keep-all}
-.cmIntro img{width:25%;max-width:125px}
+.cmIntro :is(img,.cmArt){width:25%;max-width:125px}
 .cmIntro strong{color:var(--cm-accent)}
 #stepOwner{width:100%;margin-top:16px;min-height:46px}
 .modal:has(.cmIntro) :is(input,button.btn){min-height:44px}
 .modal:has(.cmIntro) details{margin:15px 0}
 .cmPrefs[open] button:focus-visible{outline-offset:2px}
-@media(max-width:520px){.cmIntro{padding:14px;font-size:14px}.cmIntro img{display:none}}
+@media(max-width:520px){.cmIntro{padding:14px;font-size:14px}.cmIntro :is(img,.cmArt){display:none}}
 .cmDash .cmLine>h2:only-child{margin-left:0}
 .cmDash .cmLine:has(>h2:only-child){margin-bottom:6px}
 #localHome .cmLocalBar{flex-shrink:0}
@@ -331,3 +331,37 @@ body:not(.teamApp) :is(.modal,.rightPanel) :is(select,input[type=text],input[typ
  #localHome :is(.cmLocalActions,.cmLocalSetup .actions){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  #localHome .cmLocalSetup #detail38{grid-column:1/-1}
 }
+
+/* One treatment for interactive cards. Focus stays distinct from selection. */
+:root{--cm-card:var(--cm-paper)}
+:root[data-theme=black]{--cm-card:#17181a}
+:is(.cmQuick,.cmEmpty .cmGrid) button,.cmForm .cmOption,.cmForm .cmProfile{
+ border-color:transparent;box-shadow:none;background:var(--cm-card)
+}
+:is(.cmQuick,.cmEmpty .cmGrid) button:hover,.cmForm .cmOption:hover,
+:is(.cmQuick,.cmEmpty .cmGrid) button[aria-pressed=true],.cmForm .cmOption[aria-pressed=true]{
+ border-color:transparent;background:var(--cm-soft);box-shadow:none
+}
+:is(.cmQuick,.cmEmpty .cmGrid) button:focus-visible,.cmForm .cmOption:focus-visible{
+ outline:3px solid var(--cm-accent);outline-offset:3px
+}
+.cmPrepare{padding:0;list-style:none;counter-reset:prepare}
+.cmPrepare li{position:relative;padding:0 0 16px 38px;line-height:1.55;font-size:15px;color:var(--muted);counter-increment:prepare}
+.cmPrepare li:before{content:counter(prepare);position:absolute;left:0;top:0;display:grid;place-items:center;width:25px;height:25px;border-radius:50%;font-weight:bold;color:var(--accent);background:var(--cm-soft)}
+.cmPrepare strong{display:block;font-size:17px;color:var(--text)}
+.cmPrepare a,.cmPrepare summary{color:var(--accent);cursor:pointer}
+.cmPrepare p{margin:4px 0;font-size:14px}
+@media(forced-colors:active){
+ :is(.cmQuick,.cmEmpty .cmGrid) button,.cmForm .cmOption,.cmForm .cmProfile{border-color:ButtonText}
+}
+.cmArt{display:block;flex:none;aspect-ratio:1;background:url(../images/onboarding.webp) no-repeat;background-size:300% 200%}
+.cmArt.object1{background-position:50% 0}.cmArt.object2{background-position:100% 0}.cmArt.object3{background-position:0 100%}.cmArt.object4{background-position:50% 100%;clip-path:inset(0 5% 0 0)}.cmArt.object5{background-size:294% 200%;background-position:100% 100%}
+
+.taskHeading .cmArt{width:min(26%,110px)}
+.cmQuick button{padding-right:39%;word-break:keep-all}
+@media(max-width:600px){.cmEmpty .cmArt{height:95px}.cmQuick button{padding-inline:10px 40%}}
+.cmForm .cmOption,.cmForm .cmProfile{background:color-mix(in srgb,var(--cm-card) 95%,var(--cm-ink))}
+.cmForm .cmOption:hover{background:var(--cm-soft)}
+.cmForm .cmOption span:not(.cmTile){min-width:0}
+.cmForm .cmOption :is(small,strong){display:block}
+.cmForm .cmOption small{line-height:1.5}

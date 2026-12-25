@@ -94,23 +94,9 @@ const googleMark='<svg aria-hidden="true" viewBox="0 0 48 48"><path fill="#4285F
 const by=id=>document.getElementById(id);
 const esc=FMRegister.esc;
 const icon=n=>'<svg class="cmIcon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">'+paths[n]+'</svg>';
-// A dimensional register and parcels identify inventory independently of a scanner.
-const ledger=`<svg viewBox="0 0 240 184" class="cmLedger" aria-hidden="true">
-<defs>
-<linearGradient id="cmCover" x1=".18" y1="0" x2=".76" y2="1"><stop stop-color="#a6d9ff"/><stop offset=".6" stop-color="#4c8af1"/><stop offset="1" stop-color="#2150bd"/></linearGradient>
-<linearGradient id="cmPage" x2=".3" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#dfebfe"/></linearGradient>
-<linearGradient id="cmBox" x2=".8" y2="1"><stop stop-color="#ffdfad"/><stop offset="1" stop-color="#d79656"/></linearGradient>
-<linearGradient id="cmCheck" x2=".6" y2=".9"><stop stop-color="#8aefdf"/><stop offset="1" stop-color="#1eb28f"/></linearGradient>
-</defs>
-<ellipse fill="#375587" opacity=".12" cx="121" cy="150" rx="86" ry="15"/>
-<g transform="matrix(1 .16 -.21 1 88 8)"><rect width="100" height="130" x="-5" y="5" rx="13" fill="#2152ae"/><rect width="100" height="130" rx="13" fill="url(#cmCover)"/>
-<rect x="9" y="11" width="82" height="108" rx="8" fill="url(#cmPage)"/><rect x="28" y="3" width="44" height="14" rx="6" fill="#8c9ec0"/><rect x="29" y="0" width="44" height="14" rx="6" fill="url(#cmPage)"/>
-<path d="M44 39h34M44 62h24M44 85h33" stroke="#a2bee8" stroke-width="5" stroke-linecap="round"/>
-<path d="m21 37 4 5 9-10m-13 28 4 5 9-10m-13 28 4 5 9-10" fill="none" stroke="#54bda8" stroke-linecap="round" stroke-linejoin="round" stroke-width="4"/></g>
-<g stroke-linejoin="round"><path d="m34 105 36-14 38 14-34 16z" fill="#ffe8c4"/><path d="m34 105 40 15v42l-40-16z" fill="url(#cmBox)"/><path d="m74 120 34-15v42l-34 15z" fill="#bd7849"/><path d="m50 111 35-14 9 3-35 15v13l-9-4z" fill="#fff4d8"/></g>
-<circle cx="170" cy="127" r="31" fill="#208b81"/><circle cx="173" cy="124" r="30" fill="url(#cmCheck)"/><path d="m160 124 9 9 17-19" fill="none" stroke="white" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>`;
-const picture=i=>i===4?ledger:by('campusImages').content.children[i].outerHTML;
+// One shared illustration sheet for the wizard, first tasks and shortcuts.
+const taskArt=i=>'<span aria-hidden="true" class="cmArt object'+i+'"></span>';
+const picture=i=>i===0?by('campusImages').content.children[0].outerHTML:taskArt([0,0,1,2,3,4,5][i]);
 function menu(button,nav){
  const toggle=open=>{button.setAttribute('aria-expanded',String(open));nav.classList.toggle('cmExpanded',open)};
  button.innerHTML=icon('Menu');button.setAttribute('aria-controls',nav.id);button.setAttribute('aria-label','업무 메뉴');
@@ -202,5 +188,5 @@ function scene(stage){
  (stage===2?'<svg viewBox="0 0 88 100"><path fill="#1240a2" d="M44 99C37 90 6 62 6 40a38 38 0 0 1 76 0C82 63 50 94 44 99"/><path fill="#3988ff" d="M40 96C31 83 4 55 4 37a36 36 0 0 1 72 0c0 20-29 51-36 59"/><circle cx="40" cy="37" r="22" fill="white"/><path fill="none" stroke="#2071f7" stroke-width="6" stroke-linecap="round" d="m29 37 8 8 14-17"/></svg>':
  '<svg viewBox="0 0 130 100"><defs><linearGradient id="cmCloud" x2="0.2" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#a9ccff"/></linearGradient></defs><g fill="#5595f1"><path id="cmSilhouette" d="M30 84a26 26 0 0 1-2-52 36 36 0 0 1 69 6 23 23 0 1 1 4 46Z" /></g><use href="#cmSilhouette" transform="translate(-3 -7)" style="fill:url(#cmCloud)"/><path d="'+(stage?'M62 67V32m-15 15 15-15 15 15':'M47 48l12 12 21-24')+'" fill="none" stroke="#1763db" stroke-linecap="round" stroke-linejoin="round" stroke-width="7"/></svg>')+'</div>'+(stage===1?'<i></i><i></i><i></i>':'')+'</div>';
 }
-window.FMCampus={menu,unsent,icon,googleMark,picture,screen,remember,preferences,prefButton,today,activeRound,row,dashboard,empty,wire,onboard,scene};
+window.FMCampus={taskArt,menu,unsent,icon,googleMark,picture,screen,remember,preferences,prefButton,today,activeRound,row,dashboard,empty,wire,onboard,scene};
 })();

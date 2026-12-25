@@ -221,7 +221,7 @@ window.FMServices=(()=>{
  function services(ctx){
   const {data:d,bind,go}=ctx;
   box().innerHTML='<h1>시설서비스</h1><p>'+esc(d.name)+'</p><div class="cmQuick">'+[
-   ['reportService','시설 고장 신고',3,d.canReport,'신고하기'],['serviceCalendar','시설예약 조회',1,d.modules.includes('예약'),'시설 예약'],['serviceInv','재물조사',4,d.rounds.some(r=>r.members.length),'재물조사']
+   ['reportService','시설 고장 신고',1,d.canReport,'신고하기'],['serviceCalendar','시설예약 조회',5,d.modules.includes('예약'),'시설 예약'],['serviceInv','재물조사',4,d.rounds.some(r=>r.members.length),'재물조사']
   ].map(([id,label,i,on])=>on?'<button id="'+id+'"><span>'+label+'</span>'+C.picture(i)+'</button>':'').join('')+'</div>'+phones(d.phones)+
    '<h2>내 신고 내역</h2>'+(d.jobs.map(x=>'<article><b>'+esc(x.place+' · '+x.category)+'</b><p>'+esc(x.at.slice(0,10)+' · '+x.status+' '+(x.reply||''))+'</p></article>').reverse().join('')||'<p>등록한 신고가 없습니다.</p>');
   const more=['신고','예약','재물조사'].filter(k=>!d.modules.includes(k));

@@ -167,10 +167,13 @@
 #welcome #offlineEntry{font-size:15px;color:var(--accent);text-decoration:underline;text-underline-offset:4px;min-height:32px}
 #welcome #offlineEntry strong{font-weight:550}
 #offlineEntry svg,#offlineEntry small,#welcome [hidden]{display:none!important}
-.setup38>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:10px}
-.setup38 label{display:flex;gap:12px;align-items:center;padding:15px 12px;border:1px solid var(--line);border-radius:14px;cursor:pointer;min-height:64px}
-.setup38 label:has(:checked){background:var(--cm-soft);border-color:var(--accent)}
-.setup38 small,.setup38 p{display:block;line-height:1.55;color:var(--muted);font-size:14px}
-.setup38 input{width:18px;height:18px;accent-color:var(--accent);flex:none}
-.setup38 img{width:58px;margin-left:auto;border-radius:10px}
-@media(prefers-reduced-motion:no-preference){.setup38{animation:fmArrive .25s ease-out}}
+#welcome .fmChoice,#welcome .feature,#offlinePane button.startCard{border-color:transparent;background:var(--cm-card)}
+#welcome #newOrg,#welcome .fmChoice:hover,#offlinePane button.startCard:hover{border-color:transparent;background:var(--cm-soft)}
+#welcome :is(.fmChoice,.feature,.startCard):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.modalBackdrop:has(#cmOfflineStep){background:var(--cm-bg)}
+.modal:has(#cmOfflineStep){width:min(610px,100%);border:0;box-shadow:none;background:var(--cm-bg)}
+.modal:has(#cmOfflineStep) :is(.modalHead,.modalBody,.modalFoot){background:none;border:0}
+.modal:has(#cmOfflineStep) .modalHead h2{font-size:25px;letter-spacing:-.04em}
+.modal:has(#cmOfflineStep) .cmIntro{border:0;background:var(--cm-card);padding:18px;border-radius:18px}
+#stepOwner{min-height:46px;width:100%;margin-top:10px;border-radius:13px}
+@media(forced-colors:active){#welcome :is(#newOrg,.fmChoice,.feature),#offlinePane button.startCard{border-color:ButtonText}}

@@ -415,6 +415,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
 <link rel="stylesheet" href="assets/styles/facility-ops.css"/>
 <link rel="stylesheet" href="assets/styles/registry.css">
 <link rel="stylesheet" href="assets/styles/welcome.css">
+<link rel="stylesheet" href="assets/styles/onboarding.css">
 <link rel="stylesheet" href="assets/styles/identity.css">
 <link rel="stylesheet" href="assets/styles/campus.css">
 </head>
@@ -446,7 +447,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
 
 <div id="app">
   <header class="topbar">
-    <div class="brand"><div class="brandMark"><img src="icons/icon-32.png" alt="" /></div><div class="brandText">시설관리</div><div class="appVersion">v0.29.0 · Build 38</div></div>
+    <div class="brand"><div class="brandMark"><img src="icons/icon-32.png" alt="" /></div><div class="brandText">시설관리</div><div class="appVersion">v0.30.0 · Build 39</div></div>
     <div class="locationCompact"><select id="mobileBuilding"></select><select id="mobileFloor"></select></div>
     <div class="topSpacer"></div>
     <div class="topMeta">
@@ -528,7 +529,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
         </section>
       </div>
       <div id="offlinePane" hidden class="facilityStart"><div class="offlineWord" data-brand></div>
-        <div class="startBrand"><button class="btn" id="fmBack">← 처음으로</button><span class="smallText muted">FacilityManager · v0.29.0 · Build 38</span></div>
+        <div class="startBrand"><button class="btn" id="fmBack">← 처음으로</button><span class="smallText muted">FacilityManager · v0.30.0 · Build 39</span></div>
         <h1>오프라인으로 사용하기</h1>
         <p>FACI는 도면과 시설 정보를 함께 담은 관리 파일이에요. 작업한 뒤 파일로 저장해 주세요.</p>
         <section class="startCard startPrimary">
@@ -607,7 +608,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
 
 <script>
 'use strict';
-const VERSION='0.29.0', BUILD=38;
+const VERSION='0.30.0', BUILD=39;
 window.FacilityRelease=Object.freeze({version:VERSION,build:BUILD});
 const FACI_SCHEMA='0.1.0';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -694,7 +695,7 @@ function renderMobileMenu(){if(!state.pub)return;const b=currentBuilding(),f=cur
 function openMobileMenu(){renderMobileMenu();$('#mobileMenu').classList.remove('hidden');$('#mobileMenuBackdrop').classList.remove('hidden')}function closeMobileMenu(){$('#mobileMenu').classList.add('hidden');$('#mobileMenuBackdrop').classList.add('hidden')}
 
 function openModal(title,body,foot=''){const host=$('#modalHost');host.innerHTML=`<div class="modalBackdrop"><div class="modal"><div class="modalHead"><h2>${escapeHtml(title)}</h2><div class="spacer"></div><button class="iconBtn modalClose" style="width:34px;height:34px" aria-label="닫기"><svg class="mi"><use href="#mi-close"/></svg></button></div><div class="modalBody">${body}</div>${foot?`<div class="modalFoot">${foot}</div>`:''}</div></div>`;host.querySelector('.modalClose').onclick=closeModal;host.querySelector('.modalBackdrop').addEventListener('pointerdown',e=>{if(e.target===e.currentTarget)closeModal()})}
-function closeModal(){$('#modalHost').innerHTML=''}
+function closeModal(){if(document.getElementById("cmOfflineStep"))window.FMNewModules=null;$('#modalHost').innerHTML=''}
 function openSearch(){openModal('검색',`<div class="searchBox"><input class="searchInput" id="globalSearch" placeholder="호실, 호실명, 부서, 배정자, 설비…" autofocus /></div><div class="searchResults" id="searchResults"></div>`);const input=$('#globalSearch');const run=()=>renderSearchResults(input.value);input.oninput=run;run();setTimeout(()=>input.focus(),20)}
 function renderSearchResults(q){q=(q||'').trim().toLowerCase();const roomItems=allRooms().filter(r=>!q||[r.no,r.name,r.usage,r.department,r.assignee].some(x=>String(x||'').toLowerCase().includes(q))).slice(0,30);$('#searchResults').innerHTML=roomItems.map(r=>`<button class="searchResult" data-room="${attr(r.id)}" data-b="${attr(r.__building.id)}" data-f="${attr(r.__floor.id)}"><div class="searchNo">${escapeHtml(r.no)}</div><div><b>${escapeHtml(r.name||r.usage||'')}</b><div class="searchMeta">${escapeHtml(r.__building.name)} · ${escapeHtml(r.__floor.label)} · ${escapeHtml(r.department||'')}</div></div></button>`).join('')||`<div class="emptyMini">검색 결과가 없습니다.</div>`;$$('.searchResult').forEach(x=>x.onclick=()=>{const r=allRooms().find(y=>y.id===x.dataset.room&&y.__building.id===x.dataset.b&&y.__floor.id===x.dataset.f);if(r)focusRoom(r,r.__building,r.__floor)})}
 function handleSecureButton(){if(state.role==='admin'){toast('관리자 모드에서는 잠금정보가 함께 표시됩니다.');return}if(state.role==='secure'){state.role='viewer';state.sec={roomSecurity:{}};state.keys={};updateAuthUi();renderAll();toast('잠금정보를 다시 숨겼습니다.');return}openSecureAuth()}
@@ -1560,7 +1561,7 @@ setPanelCollapsed(build15PanelDefault(),{persist:false});build15BindControls();s
 // the user chooses to prepare this device; FACI remains in IndexedDB.
 const OFFLINE_CACHE_PREFIX='facilitymanager-offline-';
 const OFFLINE_CACHE_NAME=`${OFFLINE_CACHE_PREFIX}v${BUILD}`;
-const OFFLINE_CORE_FILES=['index.html', 'assets/js/faci/faci-core.js', 'assets/js/faci/faci-app.js', 'assets/js/faci/faci-workspace.js', 'assets/styles/faci-workspace.css', 'assets/js/plans/ppkg-core.js', 'assets/js/plans/ppkg-versions.js', 'assets/js/faci/faci-drawings.js', 'assets/js/faci/faci-drawing-review.js', 'assets/js/facilities/facilities.js', 'assets/js/facilities/facility-scene.js', 'assets/js/facilities/facility-ops.js', 'assets/js/facilities/facility-store.js', 'assets/js/facilities/facility-admin.js', 'assets/js/facilities/facility-table.js', 'assets/js/facilities/facility-workflows.js', 'assets/js/plans/ppkg-139.js', 'team.html', 'assets/styles/team.css', 'assets/js/team/team-engine.js', 'assets/js/team/team-ui.js', 'assets/js/inventory/roundtrip.js', 'assets/js/team/desk.js', 'assets/js/facilities/facility-exchange.js', 'assets/js/facilities/facility-delivery.js', 'assets/js/inventory/register.js', 'assets/js/inventory/register-ui.js', 'assets/styles/registry.css', 'assets/js/start/launch.js', 'assets/images/campus.svg', 'assets/vendor/zxing.min.js', 'docs/licenses/ZXING_LICENSE.txt', 'assets/images/lecture.webp', 'assets/styles/welcome.css', 'assets/js/start/welcome.js', 'assets/js/team/drive-ui.js', 'assets/js/team/cloud-ui.js', 'assets/vendor/three.min.js', 'assets/vendor/polygon-clipping.min.js', 'assets/js/facilities/facility-render.js', 'assets/js/start/campus.js', 'assets/styles/campus.css', 'assets/js/start/identity.js', 'assets/styles/identity.css', 'assets/images/feature-0.webp', 'assets/images/feature-1.webp', 'assets/images/feature-2.webp', 'assets/images/feature-3.webp', 'assets/images/feature-4.webp', 'assets/images/feature-5.webp', 'assets/js/facilities/facility-spatial.js', 'assets/js/facilities/plan-review.js', 'assets/js/facilities/plan-desk.js', 'assets/styles/facility-ops.css', 'assets/js/plans/ppkg-render.js', 'assets/js/plans/ppkg-viewer.js', 'assets/styles/ppkg-viewer.css', 'manifest.webmanifest', 'site-config.json', 'icons/icon-32.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const OFFLINE_CORE_FILES=['index.html', 'assets/js/faci/faci-core.js', 'assets/js/faci/faci-app.js', 'assets/js/faci/faci-workspace.js', 'assets/styles/faci-workspace.css', 'assets/js/plans/ppkg-core.js', 'assets/js/plans/ppkg-versions.js', 'assets/js/faci/faci-drawings.js', 'assets/js/faci/faci-drawing-review.js', 'assets/js/facilities/facilities.js', 'assets/js/facilities/facility-scene.js', 'assets/js/facilities/facility-ops.js', 'assets/js/facilities/facility-store.js', 'assets/js/facilities/facility-admin.js', 'assets/js/facilities/facility-table.js', 'assets/js/facilities/facility-workflows.js', 'assets/js/plans/ppkg-139.js', 'team.html', 'assets/styles/team.css', 'assets/js/team/team-engine.js', 'assets/js/team/team-ui.js', 'assets/js/inventory/roundtrip.js', 'assets/js/team/desk.js', 'assets/js/facilities/facility-exchange.js', 'assets/js/facilities/facility-delivery.js', 'assets/js/inventory/register.js', 'assets/js/inventory/register-ui.js', 'assets/styles/registry.css', 'assets/js/start/launch.js', 'assets/images/campus.svg', 'assets/vendor/zxing.min.js', 'docs/licenses/ZXING_LICENSE.txt', 'assets/images/lecture.webp', 'assets/js/start/onboarding.js', 'assets/styles/onboarding.css', 'assets/images/onboarding.webp', 'assets/styles/welcome.css', 'assets/js/start/welcome.js', 'assets/js/team/drive-ui.js', 'assets/js/team/cloud-ui.js', 'assets/vendor/three.min.js', 'assets/vendor/polygon-clipping.min.js', 'assets/js/facilities/facility-render.js', 'assets/js/start/campus.js', 'assets/styles/campus.css', 'assets/js/start/identity.js', 'assets/styles/identity.css', 'assets/images/feature-0.webp', 'assets/images/feature-1.webp', 'assets/images/feature-2.webp', 'assets/images/feature-3.webp', 'assets/images/feature-4.webp', 'assets/images/feature-5.webp', 'assets/js/facilities/facility-spatial.js', 'assets/js/facilities/plan-review.js', 'assets/js/facilities/plan-desk.js', 'assets/styles/facility-ops.css', 'assets/js/plans/ppkg-render.js', 'assets/js/plans/ppkg-viewer.js', 'assets/styles/ppkg-viewer.css', 'manifest.webmanifest', 'site-config.json', 'icons/icon-32.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 let offlinePrepareBusy=false;
 function offlineFileUrls(){return OFFLINE_CORE_FILES.map(x=>new URL(x,location.href).href)}
 async function registerFacilityServiceWorker(){if(!('serviceWorker' in navigator)||!window.isSecureContext)return null;try{return await navigator.serviceWorker.register('./service-worker.js',{scope:'./'})}catch(e){console.warn('service worker registration failed',e);return null}}
@@ -1659,5 +1660,6 @@ applySidePanelTab(sidePanelTab,{persist:false});syncRoomLabelControls();
 <script src="assets/js/team/desk.js"></script>
 <script src="assets/js/start/launch.js"></script>
 <script src="assets/js/start/welcome.js"></script>
+<script src="assets/js/start/onboarding.js"></script>
 </body>
 </html>

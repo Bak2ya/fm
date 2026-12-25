@@ -1,0 +1,94 @@
+/* Full-page creation. The model and the copy share one fixed reading column. */
+#fmOnboard{inset:0;width:100%;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;overflow:auto;overscroll-behavior:contain;background:var(--cm-bg);color:var(--text);border:0;font-size:16px;letter-spacing:-.035em;word-break:keep-all;overflow-wrap:anywhere;--ob-surface:var(--cm-paper);--ob-blue:var(--cm-accent)}
+:root[data-theme=black] #fmOnboard{--ob-surface:#17181a}
+#fmOnboard::backdrop{background:var(--cm-bg)}
+#fmOnboard button{letter-spacing:inherit;line-height:1.35}
+.obBar,.obBrand,.obBar nav,.obBar nav span,.obRow,.obCard,.obFoot,.obArt{display:flex;align-items:center}
+.obBar{width:92%;margin:auto;justify-content:space-between;position:relative;height:90px;border-bottom:1px solid var(--line)}
+.obBrand{font-size:clamp(19px,2vw,32px);font-weight:800;gap:.3em;letter-spacing:-.045em}
+.obBrand svg{width:1.6em;color:var(--ob-blue)}
+.obBar nav{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:14px;font-weight:620;color:var(--muted)}
+.obBar [aria-current]{color:var(--ob-blue);font-weight:750}
+.obBar nav span+span:before{content:"";height:3px;width:clamp(26px,3.5vw,58px);margin:0 16px;border-radius:3px;background:var(--line)}
+.obBar nav span.obDone:before{background:var(--ob-blue)}
+#obExit,#setupPrev{font-weight:650;padding:10px 4px;min-height:44px;color:var(--muted)}
+.obStage{display:grid;grid-template-columns:minmax(0,45fr) minmax(0,49fr);gap:6%;width:min(89%,1310px);min-height:calc(100svh - 90px);align-items:center;align-content:center;margin:auto;padding:44px 0 60px}
+.obStep{font-weight:730;color:var(--ob-blue);margin:0 0 16px}
+.obCopies{display:grid}
+.obCopies article{grid-area:1/1;min-width:0;visibility:hidden;pointer-events:none}
+.obCopies .obLive{visibility:visible;pointer-events:auto}
+.obCopies h2{margin:0;font-size:clamp(37px,3.33vw,54px);line-height:1.25;letter-spacing:-.058em;font-weight:800}
+.obCopies p,.obNote,.obConditions,#obInstall{font-size:clamp(16px,1.4vw,20px);line-height:1.65;margin:20px 0 0;color:var(--muted);max-width:29em}
+.obNote{padding-left:18px;border-left:2px solid color-mix(in srgb,var(--ob-blue) 45%,transparent);color:var(--text);font-size:clamp(15px,1.25vw,18px)}
+.obNote b{display:block;font-size:.88em;color:var(--ob-blue);margin-bottom:4px}
+.obConditions,#obInstall{font-size:14px}
+.obConditions:empty{display:none}
+.obArt{height:clamp(210px,22vw,314px);margin:16px 0 0;justify-content:center}
+.obArt img{display:block;max-width:100%;max-height:100%;object-fit:contain}
+.obArt .cmArt{height:100%}
+.obRow,.obFoot{justify-content:space-between;gap:12px}
+.obRow{margin-bottom:16px;color:var(--muted);font-size:14px}
+#obTitle{margin:0;outline:none;font-size:16px;font-weight:700;color:var(--text)}
+.obGrid{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.obCard{position:relative;cursor:pointer;min-width:0;gap:15px;border:none;border-radius:20px;padding:19px;text-align:left;background:var(--ob-surface);color:var(--text);transition:background-color .18s}
+.obCard .mark{width:31px;flex:none;fill:none;stroke:var(--ob-blue);stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.obCard b{display:block;font-size:clamp(16px,1.45vw,21px);font-weight:710;line-height:1.4}
+.obCard small{display:block;font-size:clamp(13px,1.14vw,16px);line-height:1.45;color:var(--muted);margin-top:3px}
+:is(.page0,.page1) .obCard{align-items:flex-start;flex-direction:column;justify-content:space-between;min-height:clamp(126px,10.2vw,155px);padding:21px;gap:12px}
+.obArrow,.page1 [aria-pressed=true]:after{position:absolute;right:20px;top:18px;color:var(--muted);font-size:21px}
+.page1 [aria-pressed=true]:after{content:"선택됨";font-weight:700;color:var(--ob-blue);font-size:13px;top:21px}
+.page2 .obCard{padding:16px 14px;min-height:99px;gap:10px}
+.page2 .mark{width:25px}
+.obCard input{width:20px;height:20px;flex:none;margin:0 0 0 auto;accent-color:var(--ob-blue);cursor:pointer}
+.page3 .obGrid{grid-template-columns:minmax(0,1fr)}
+.page3 .obCard{min-height:94px;gap:20px;padding:18px 23px}
+.obFoot{margin-top:26px}
+#setupNext{border-radius:16px;min-height:54px;width:218px;font-weight:750;background:var(--ob-blue);color:var(--on);font-size:17px}
+#setupNext:disabled{color:var(--muted);background:var(--ob-surface);opacity:.76}
+#obInstall{max-width:none}#obInstall a,#obInstall summary{color:var(--ob-blue);cursor:pointer}
+@media(hover:hover){
+ .obCard:hover{background:var(--cm-hover)}
+ #obExit:hover,#setupPrev:hover{color:var(--text)}
+ #setupNext:enabled:hover{filter:brightness(1.07)}
+}
+.obCard:is([aria-current=true],[aria-pressed=true],:has(input:checked)){background:var(--cm-soft)}
+#fmOnboard :is(button,summary,a):focus-visible,.obCard:has(input:focus-visible){outline:3px solid var(--ob-blue);outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){
+ .obStage,.modal:has(#cmOfflineStep) .modalBody{animation:obEnter .38s cubic-bezier(.22,.68,.25,1)}
+ @keyframes obEnter{from{opacity:0;transform:translateY(11px)}}
+}
+@media(prefers-reduced-motion:reduce){.obCard{transition:none}}
+@media(max-height:760px) and (min-width:851px){
+ .obBar{height:68px}.obStage{padding:26px 0;min-height:calc(100svh - 68px)}
+ .obArt{height:210px}.obGrid{gap:10px}
+ .page1 .obCard,.page0 .obCard,.page2 .obCard,.page3 .obCard{min-height:0;padding:15px}
+ .obFoot{margin-top:20px}.obCopies h2{font-size:38px}
+}
+@media(max-width:1100px){
+ .obBar nav{left:54%}.obBar nav span+span:before{margin:0 10px}
+ .obStage{width:92%;gap:4%}.page2 .obCard{padding:13px;gap:8px}.page2 .mark{width:20px}
+}
+@media(max-width:850px){
+ .obBar{height:64px}.obBar nav{display:none}
+ .obStage{width:min(90%,600px);grid-template-columns:minmax(0,1fr);min-height:0;gap:25px;padding:28px 0}
+ .obStep{font-size:14px;margin-bottom:10px}
+ .obCopies h2{font-size:clamp(24px,5.6vw,33px)}.obCopies p{margin-top:10px;font-size:15px;line-height:1.5}
+ .obNote,.obConditions{margin-top:12px;line-height:1.45;font-size:14px}
+ .obNote{padding-left:10px}.obNote b{margin-bottom:1px}
+ .obArt{display:none}.page1 article,.page2 article{position:relative;padding-right:32%}
+ :is(.page1,.page2) .obArt{position:absolute;right:0;top:0;display:flex;width:31%;height:auto;aspect-ratio:1;margin:0}
+ .obRow{margin-bottom:10px;font-size:12px}.obGrid{gap:10px}
+ :is(.page0,.page1,.page2,.page3) .obCard{min-height:85px;padding:14px;gap:9px;border-radius:15px}
+ .obCard .mark{width:25px}.obCard b{font-size:16px}
+ .obArrow,.page1 [aria-pressed=true]:after{right:13px;top:14px}
+ .obFoot{margin-top:18px}#setupNext{font-size:16px;min-height:50px;width:min(68%,218px)}
+}
+@media(max-width:560px){
+ .page2 .obCard{align-items:start;flex-direction:column}
+ .page2 input{position:absolute;top:14px;right:14px}
+ .obCard b{font-size:15px}.obCard small{font-size:12px}
+ .obConditions{font-size:13px}.obCopies p{font-size:14px}
+}
+@media(forced-colors:active){
+ .obCard{border:1px solid ButtonText}.obCard:is([aria-current=true],[aria-pressed=true],:has(input:checked)){border-color:Highlight}
+}
