@@ -114,9 +114,9 @@ async function onFileRequested(doc){
  const snapshot={...tracking};
  try{const db=await openLocalDatabase();await new Promise((resolve,reject)=>{const tx=db.transaction(LOCAL_STORE,'readwrite'),store=tx.objectStore(LOCAL_STORE),req=store.get('activeFaci');req.onsuccess=()=>{const record=req.result;if(!record?.text)return;const saved=JSON.parse(record.text);if(saved.id===doc.id&&saved.checksum===doc.checksum)store.put({...record,tracking:snapshot},'activeFaci');};tx.oncomplete=()=>{db.close();resolve();};tx.onerror=tx.onabort=()=>{db.close();reject(tx.error||new Error('상태 기록 실패'));};});}catch{toast('파일 저장은 요청했지만 브라우저 작업본 상태를 기록하지 못했습니다.');}
 }
-function afterFileOpen(){enterWorkspace();refreshRecent();if(pendingEdit){pendingEdit=false;setMode('write');}}
+function afterFileOpen(){enterWorkspace();refreshRecent();if(pendingEdit){pendingEdit=false;setMode('write');}else window.FMLocalStart?.();}
 function offerFirstSave(){
- choose('첫 FACI 파일 보관','<p>복구키와 FACI 파일은 서로 다른 곳에 보관하세요. 빈 FACI도 파일로 저장한 뒤 도면을 추가할 수 있습니다.</p>',[['faciFirstLater','나중에 저장'],['faciFirstSave','FACI 파일 저장',true]]).then(c=>{if(c==='faciFirstSave')A.exportFaci();});
+ choose('첫 FACI 파일 보관','<p>복구키와 FACI 파일은 서로 다른 곳에 보관하세요. 빈 FACI도 파일로 저장한 뒤 도면을 추가할 수 있습니다.</p>',[['faciFirstLater','나중에 저장'],['faciFirstSave','FACI 파일 저장',true]]).then(async c=>{if(c==='faciFirstSave')await A.exportFaci();window.FMLocalStart?.();});
 }
 window.FacilityWorkspace={sync,enterWorkspace,setMode,approveReplacement,offerFirstSave,afterFileOpen,onActivate,onFileRequested,
  get startVisible(){return startVisible;},get filePending(){return !!pendingFile();},get tracking(){return{...tracking};},

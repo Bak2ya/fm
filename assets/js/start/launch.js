@@ -34,11 +34,13 @@ O.bind('opAuto',()=>{
  O.bind('copyNow',()=>{live();need(folder&&docId===A.documentId,'현재 문서의 백업 위치를 선택하세요.');return backup('manual')});
  O.bind('stopBackup',()=>{folder=null;notify('꺼짐')});O.bind('manualCopy',()=>A.exportFaci());
 });
+let pendingSurvey;
 O.bind('opRegister',()=>{
  O.guard();const me={id:state.identity.id,rank:3,epoch:1},id=A.documentId;
  need(me.id===state.container.crypto.ownerId,'독립 FACI의 조사는 시스템 관리자가 엽니다. 공동 조사는 시작 화면에서 참여하세요.');
  O.dialog('재산관리','<div id="localReg"></div>');
- FMRegister.open($('localReg'),{local:true,me,key:id,read:()=>state.pub.rounds,send:async m=>{
+ const preset=pendingSurvey;pendingSurvey=null;
+ FMRegister.open($('localReg'),{local:true,me,key:id,department:preset?.dept,round:preset?.id||FMCampus.activeRound(state.pub.rounds)?.id,read:()=>state.pub.rounds,send:async m=>{
   const live=FacilityWorkflows.context();live();need(A.documentId===id&&state.identity.id===me.id,'계정이 변경되었습니다.');
   if(['create','close','submit'].includes(m.action))await backup('before');
   live();const rounds=registerEngine_().change(state.pub.rounds,me,m,new Date().toISOString());
@@ -99,4 +101,90 @@ if(route){
   });
  });
 }
+})();
+// The dashboard is a view of the active FACI. It never opens a recent file implicitly.
+(function(){
+ const C=FMCampus,esc=FMRegister.esc,get=id=>document.getElementById(id);
+ const modal=document.createElement('dialog');
+ modal.id='localHome';modal.setAttribute('aria-label','오프라인 업무 홈');document.body.append(modal);
+ const key=()=>'local.'+FacilityFaci.documentId;
+ const homeButton=document.createElement('button');
+ homeButton.id='localHomeBtn';homeButton.className='btn small';homeButton.title='업무 홈';homeButton.setAttribute('aria-label','업무 홈');
+ homeButton.innerHTML=C.icon('House');get('workspaceHomeBtn').after(homeButton);
+ homeButton.onclick=()=>open();
+ modal.addEventListener('keydown',e=>e.stopPropagation());
+ modal.onclose=()=>{if(!modal.open)modal.replaceChildren()};
+ function route(view,target){
+  if(view==='prefs')return C.preferences();
+  if(view==='start'){modal.close();get('workspaceHomeBtn').click();return}
+  if(view==='settings'){modal.close();setPanelCollapsed(false);applySidePanelTab('settings');return}
+  const protectedAction=['import','inventory','check'].includes(view);
+  if(protectedAction&&state.role!=='admin'){
+   modal.close();const id=FacilityFaci.documentId;openAdminAuth();
+   const confirm=get('adminGo'),auth=confirm.onclick;
+   const watcher=new MutationObserver(()=>{
+    if(confirm.isConnected)return;
+    watcher.disconnect();
+    if(FacilityFaci.documentId===id&&state.role!=='admin'&&!get('modalHost').children.length)open();
+   });
+   watcher.observe(get('modalHost'),{childList:true});
+   confirm.onclick=async e=>{
+    await auth(e);
+    if(FacilityFaci.documentId===id&&state.role==='admin')route(view,target);
+   };return;
+  }
+  if(view==='inventory'&&state.identity?.id!==state.container.crypto.ownerId){toast('재물조사는 이 문서의 시스템 관리자가 열 수 있어요.');open();return}
+  if(modal.open)modal.close();
+  const button={check:'opField',inventory:'opRegister',work:'opAssets',import:'ppkgImportBtn'}[view];
+  C.remember(key(),view);
+  if(button){
+   if(view==='inventory')pendingSurvey=target;
+   get(button).click();
+   if(target&&get('fieldId')){
+    const assets=FacilityOps.db().assets.filter(Facilities.active);
+    const i=assets.findIndex(x=>x.id===target);
+    if(i>=0){get('fieldId').value=String(i);get('fieldId').dispatchEvent(new Event('change'))}
+   }
+  }else get('workspaceHomeBtn').focus({preventScroll:true});
+ }
+ function open(){
+  if(!FacilityFaci.active){get('workspaceHomeBtn').click();return}
+  if(state.roomEditDraft||FacilityFaci.busy){toast('진행 중인 저장 또는 편집을 마친 뒤 열어 주세요.');return}
+  const admin=state.role==='admin',db=FacilityOps.db(),assets=db.assets.filter(Facilities.active);
+  const drawings=FacilityPpkgViewer.model?.drawings.size||0,day=C.today();
+  const checks=new Map((state.pub.fieldInfo||[]).map(x=>[x.id,x.next]));
+  const due=assets.filter(a=>a.status==='점검 필요'||checks.get(a.id)&&checks.get(a.id)<=day).sort((a,b)=>(checks.get(a.id)||'').localeCompare(checks.get(b.id)||''));
+  const todo=due.map((a,i)=>C.row('ClipboardCheck',a.name||a.type,checks.get(a.id)||'점검 기록 확인',checks.get(a.id)===day?'오늘 마감':'점검 필요','due'+i,'urgent'));
+  if(!drawings)todo.unshift(C.row('Map','첫 도면 추가','PieniPlan의 PPKG 파일을 선택하세요.','등록','import'));
+  const round=C.activeRound(state.pub.rounds);
+  if(round?.end===day)todo.unshift(C.row('ScanLine',round.title,round.end,'오늘 마감','inventory','urgent'));
+  const pending=admin&&state.identity?.id===state.container.crypto.ownerId?C.unsent(state.pub.rounds,FacilityFaci.documentId,{id:state.identity.id,epoch:1}):[];
+  pending.forEach((x,i)=>todo.unshift(C.row('ScanLine','조사 기록 '+x.count+'건',x.title+' · '+x.dept,'미반영','sync'+i,'urgent')));
+  const history=db.events.slice(-3).reverse().map(e=>C.row('History',e.action,assets.find(x=>x.id===e.target)?.name||'시설 이력',e.effective||'보기','work','ok')).join('');
+  const plan=drawings?[currentBuilding()?.name,currentFloor()?.label||currentFloor()?.name].filter(Boolean).join(' · '):'';
+  const empty=!drawings&&!assets.length&&!state.pub.rounds?.length;
+  modal.innerHTML='<div class="cmLocalBar"><button class="cmMenu" id="localNavToggle" aria-expanded="false"></button><button data-go="start" data-brand>'+FMIdentity.glyph+'<span>FacilityManager</span></button><b>'+esc(state.pub.settings.organization||state.currentDbName)+'</b><small>오프라인 · '+(FacilityWorkspace.filePending?'파일 보관 필요':'FACI')+'</small><button id="closeHome" data-go="map">작업 화면 '+C.icon('ArrowRight')+'</button></div>'+
+   '<div class="cmLocalGrid"><nav id="localNav" class="cmNav" aria-label="시설관리">'+[['home','House','업무 홈'],['map','Map','도면 조회'],['work','Building2','공간·시설'],['inventory','ScanLine','재물조사'],['check','ClipboardCheck','시설 점검'],['settings','Settings2','설정'],['start','ArrowLeft','시작 화면']].map(([id,i,t])=>'<button data-go="'+id+'" aria-current="'+(id==='home'?'page':'false')+'">'+C.icon(i)+t+'</button>').join('')+'</nav><div class="cmDash">'+
+   (empty?C.empty(true):C.dashboard({todo,round,canCreate:admin,summary:'도면 '+drawings+'개 · 공간 '+state.pub.spaces.length+'곳 · 시설 자산 '+assets.length+'개'+(admin?'':' · 수정과 현장 기록은 관리자 인증 후 가능해요.'),history,plan,go:plan?'이어보기':'작업 화면 열기'}))+'</div></div>';
+  C.menu(get('localNavToggle'),get('localNav'));
+  C.wire(modal,v=>{if(v.startsWith('sync'))return route('inventory',pending[+v.slice(4)]);if(v!=='home')v.startsWith('due')?route('check',due[+v.slice(3)].id):route(v)});
+  if(!modal.open)modal.showModal();
+  get('closeHome').focus({preventScroll:true});
+ }
+ function start(){
+  if(!FacilityFaci.active||new URLSearchParams(location.search).get('view')==='drawing'||location.hash.startsWith('#/'))return;
+  const view=C.screen(key());
+  if(view==='map'&&FacilityPpkgViewer.model?.drawings.size)return;
+  if(view==='work'&&FacilityOps.db().assets.length)return route(view);
+  if(view==='inventory'&&C.activeRound(state.pub.rounds))return route(view);
+  if(view==='check'&&FacilityOps.db().assets.some(Facilities.active))return route(view);
+  open();
+ }
+ get('opSettings').insertAdjacentHTML('beforeend','<button class="btn" id="localPrefs">시작 화면 설정</button>');
+ get('localPrefs').onclick=C.preferences;
+ for(const [id,v] of [['opRegister','inventory'],['opField','check'],['opAssets','work']]){
+  get(id).addEventListener('click',()=>{if(FacilityFaci.active)C.remember(key(),v)});
+ }
+ get('floorSelect').addEventListener('change',()=>{if(FacilityFaci.active)C.remember(key(),'map')});
+ window.FMLocalStart=start;
 })();

@@ -94,7 +94,7 @@ async function loadText(text,name='시설관리.faci',{persist=true,tracking=nul
   if(window.FacilityWorkspace&&!(await window.FacilityWorkspace.approveReplacement()))return false;
   if(persist)await storage.write(incoming,lastGood,{name,tracking:tracking||(fromFile?{fileRevision:incoming.revision}:null),recent:fromFile});
   else localBase=incoming.checksum;
-  await activateDocument(incoming,name,{tracking,fromFile});window.FacilityWorkspace?.afterFileOpen();return true;
+  await activateDocument(incoming,name,{tracking,fromFile});loading=false;window.FacilityWorkspace?.afterFileOpen();return true;
  }finally{loading=false;}
 }
 async function save(options={}){
@@ -135,15 +135,15 @@ function recoveryDialog(token,{first=false}={}){
 async function createUi(){
  if(saving||loading){toast('진행 중인 저장 또는 열기가 끝난 뒤 다시 시도해 주세요.');return;}
  if(window.FacilityWorkspace&&!(await window.FacilityWorkspace.approveReplacement()))return;
- openModal('새 시설관리 만들기',`<p class="smallText muted">이 기기에 FACI를 만듭니다. 도면은 나중에 연결할 수 있습니다.</p>
+ openModal('새 시설관리 만들기',`<div class="cmIntro"><div><strong id="cmOfflineStep">1 / 2 · 기관 이름</strong><p>시설관리 문서(FACI)를 이 기기에 만들어요. 다음 단계에서 내 계정과 복구키를 준비해요.</p></div>${FMCampus.picture(1)}</div>
  ${field('기관명','faciOrganization','')}
- <button class="btn" id="stepOwner">다음 · 내 계정 설정</button>
+ <button class="btn primary" id="stepOwner">다음 · 내 계정 설정</button>
  <div id="ownerFields" hidden><p>개설자는 시스템 관리자입니다. 계정 관리와 복구를 담당합니다.</p>
  ${field('담당자 이름','faciOwnerName','')}${field('내 암호','faciOwnerPassword','','password')}${field('암호 확인','faciOwnerPassword2','','password')}
  <details><summary id="sharedSetup">공유 관리자 추가 · 선택</summary><p class="smallText muted">내 암호와 다른 암호를 사용하세요. 공유 계정은 개인을 구분할 수 없습니다.</p>
  ${field('공유 암호','faciAdminPassword','','password')}${field('공유 암호 확인','faciAdminPassword2','','password')}</details>
  <p class="smallText muted">일반 업무정보는 파일에서 읽을 수 있습니다. 출입정보·계정·변경기록은 암호화합니다.</p></div><div id="faciCreateError" role="alert"></div>`,'<button class="btn" id="faciCreateCancel">취소</button><button class="btn primary" hidden id="faciCreateConfirm">FACI 만들기</button>');
- $('#stepOwner').onclick=()=>{$('#stepOwner').hidden=true;$('#ownerFields').hidden=false;$('#faciCreateConfirm').hidden=false;$('#faciOwnerName').focus()};
+ $('#stepOwner').onclick=()=>{$('#cmOfflineStep').textContent='2 / 2 · 내 계정';$('.cmIntro p').textContent='만든 뒤 복구키를 문서와 따로 보관하세요. 도면은 나중에 연결할 수 있어요.';$('#stepOwner').hidden=true;$('#ownerFields').hidden=false;$('#faciCreateConfirm').hidden=false;$('#faciOwnerName').focus()};
  const cancel=()=>{if([...document.querySelectorAll('#modalHost input')].some(e=>e.value)&&!confirm('입력한 기관·관리자 설정이 저장되지 않았습니다. 설정을 취소할까요?'))return;closeModal();};
  $('#faciCreateCancel').onclick=cancel;$('.modalClose').onclick=cancel;protectBackdrop(cancel);
  $('#faciCreateConfirm').onclick=async()=>{

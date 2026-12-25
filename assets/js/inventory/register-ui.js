@@ -103,7 +103,7 @@ let reader;
 function stop(){reader?.reset();reader=null}
 function open(host,ctx){
  const admin=ctx.me.rank===3,local=ctx.local,memory=ctx.trial||ctx.memory;
- let roundId=ctx.round,dept='',r,pending=[],storageKey,locked=false;
+ let roundId=ctx.round,dept=ctx.department||'',r,pending=[],storageKey,locked=false;
  const obs=new MutationObserver(()=>{if(!host.isConnected||!panel.isConnected){if(!document.getElementById('regVideo'))stop();obs.disconnect()}});
  host.innerHTML='<div class="registry" id="regMain"></div><p role="alert" id="regError"></p>';obs.observe(document.body,{childList:true,subtree:true});
  const panel=$('regMain'),rounds=()=>ctx.read()||[];
@@ -170,14 +170,16 @@ function open(host,ctx){
   $('regField').innerHTML=pendingMessage+(active?pick('site','현재 공간',[['','직접 입력'],...locations.map((v,i)=>[i,JSON.parse(v).filter(Boolean).join(' · ')||'미지정'])])+
    '<div class="regGrid">'+field('siteBuilding','건물')+field('siteRoom','방·복도 등 현장 위치')+'</div>'+
    '<video id="regVideo" playsinline muted hidden></video><div class="regLine">'+btn('regCam','카메라 켜기')+field('barcode','바코드 · 직접 입력')+btn('regAdd','기록')+'</div>'+
-   '<p>카메라는 대장 번호를 연속 두 번 읽으면 기록합니다. 대장 외 번호는 직접 확인하세요. 묶음은 총수량을 한 사람이 확인합니다. 다른 수량은 충돌로 남습니다. 미전송 번호와 위치는 '+(memory?'이 탭에서만 유지됩니다. 닫기 전에 동기화하세요.':'이 브라우저에 남습니다.')+'</p>':'<p>제출 완료</p>')+
-   '<div id="scanStatus" role="status"></div><div class="regLine">'+(active?btn('regSync',local?'FACI에 반영':'동기화',true)+btn('regSubmit','부서 제출'):admin&&!r.closed?btn('reopen','제출 취소'):'')+btn('regQueue','기기 기록 CSV')+'</div><div id="regResults"></div>';
+   '<details class="cmGuide"><summary>스캔과 수량 기록 안내</summary><p>카메라는 대장 번호를 연속 두 번 읽으면 기록합니다. 대장 외 번호는 직접 확인하세요. 묶음은 총수량을 한 사람이 확인합니다. 다른 수량은 충돌로 남습니다.</p></details><p>미전송 번호와 위치는 '+(memory?'이 탭에서만 유지됩니다. 닫기 전에 동기화하세요.':'이 브라우저에 남습니다.')+'</p>':'<p>제출 완료</p>')+
+   '<progress id="regProgress" aria-label="대장 확인 진행률"></progress><div id="scanStatus" role="status"></div><div class="regLine">'+(active?btn('regSync',local?'FACI에 반영':'동기화',true)+btn('regSubmit','부서 제출'):admin&&!r.closed?btn('reopen','제출 취소'):'')+btn('regQueue','기기 기록 CSV')+'</div><div id="regResults"></div>';
   const byCode=new Map(rows.map(x=>[x.code,x])),item=code=>byCode.get(code),view=()=>({...r,scans:[...r.scans.filter(x=>x.dept===dept),...pending]});
   function results(message=''){
    const current=view(),groups=new Map();
    for(const e of current.scans){if(!groups.has(e.code))groups.set(e.code,[]);groups.get(e.code).push(e)}
    const lines=rows.map(x=>[x,R.status({scans:groups.get(x.code)||[],reviews:r.reviews},x)]);
-   $('scanStatus').textContent=[message,'확인 '+lines.filter(([,s])=>s.last).length+' / '+rows.length,'기기 미전송 '+pending.length+'건'].filter(Boolean).join(' · ');
+   const checked=lines.filter(([,s])=>s.last).length;
+   $('regProgress').max=rows.length;$('regProgress').value=checked;
+   $('scanStatus').textContent=[message,'확인 '+checked+' / '+rows.length,'기기 미전송 '+pending.length+'건'].filter(Boolean).join(' · ');
    $('regResults').innerHTML='<div class="regList">'+current.scans.filter(x=>!item(x.code)).map(x=>'<p>대장 외 · '+esc(x.code+' · '+x.room)+'</p>').join('')+
     lines.sort((a,b)=>Number(!!b[1].last)-Number(!!a[1].last)).map(([x,s],i)=>'<p>'+esc([x.code,x.name,'예정 '+x.room,s.result,s.count+'/'+x.qty,s.last?.room,s.review?.note].filter(Boolean).join(' · '))+
     (admin&&s.last&&!r.closed&&s.result!=='일치'?btn('review'+i,'검토'):'')+'</p>').join('')+'</div>';

@@ -35,7 +35,7 @@ function pane(show,focus=true){
  if(focus)get(show?'openDbBtn':'offlineEntry').focus({preventScroll:true});
 }
 get('offlineEntry').onclick=()=>pane(true);get('fmBack').onclick=()=>pane(false);
-get('workspaceHomeBtn').addEventListener('click',()=>pane(true,false));pane(false,false);
+get('workspaceHomeBtn').addEventListener('click',()=>pane(true,false));pane(new URLSearchParams(location.search).get('view')==='drawing',false);
 function closeAccount(){menu.hidden=true;account.setAttribute('aria-expanded','false')}
 for(const type of ['click','focusin'])document.addEventListener(type,e=>{if(!menu.hidden&&!menu.contains(e.target)&&!account.contains(e.target))closeAccount()});
 overlay.addEventListener('keydown',e=>{

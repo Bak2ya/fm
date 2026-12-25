@@ -29,7 +29,15 @@ if(new URLSearchParams(location.search).get('cloud')==='1'&&!window.google?.scri
   }
   function init({connect,run,esc,button,bind,tell}){
    const box=el('login'),panel=document.createElement('div');
-   box.className='cloudLogin';box.append(panel);for(const x of box.children)if(x!==panel)x.hidden=true;
+   box.className='cloudLogin directLogin';
+   for(const x of box.children)x.hidden=true;
+   const stage=document.createElement('div');stage.className='cmStage';panel.className='cmForm';
+   stage.append(panel);box.append(stage);
+   function illustrate(step){
+    stage.querySelector('.cmScene')?.remove();
+    stage.insertAdjacentHTML('beforeend',FMCampus.scene(step));
+   }
+   illustrate(0);
    panel.innerHTML='<p role="status">Google 계정을 확인하고 있어요…</p>';
    const leave=el('logout');leave.textContent='로그아웃';
    const back='<a class="cloudBack" href="/">처음으로</a>';
@@ -49,6 +57,7 @@ if(new URLSearchParams(location.search).get('cloud')==='1'&&!window.google?.scri
      bind('grantDrive',async()=>{const {url}=await post('drive',{route:link.toString()});location.assign(url)});
     }
     function options(){
+     illustrate(0);
      panel.innerHTML=heading+'<h1>어디에서 시작할까요?</h1>'+
       orgs.map((o,i)=>button('org'+i,o.name+' 열기','cloudRow')).join('')+
       (!owner?button('makeOrg',personal?'내 작업 공간 만들기':'새 기관 만들기','cloudRow'):'')+
@@ -69,6 +78,7 @@ if(new URLSearchParams(location.search).get('cloud')==='1'&&!window.google?.scri
      });
     }
     function create(){
+     illustrate(info.granted?2:1);
      panel.innerHTML=heading+'<h1>'+(info.granted?'작업 공간 이름을 정해 주세요':'Google Drive 연결')+'</h1>'+
       '<p>내 드라이브에 전용 폴더와 공동 업무 파일을 만들어요. 이 앱이 만들거나 열도록 허용한 파일에만 접근해요.</p>'+
       '<p>개설자는 시스템 관리자가 돼요. 공동 업무를 위해 앱을 닫아도 서버가 파일을 읽고 수정할 수 있어요. FACI와 출입정보는 자동 전송되지 않아요.</p>'+
@@ -98,7 +108,7 @@ if(new URLSearchParams(location.search).get('cloud')==='1'&&!window.google?.scri
   function tools(data,bind,button,tell){
    const parent=el('work');
    let row=el('cloudTools');
-   if(!row){row=document.createElement('div');row.id='cloudTools';parent.prepend(row)}
+   if(!row){row=document.createElement('div');row.id='cloudTools';el('workBar').append(row)}
    row.innerHTML=button('cloudSwitch','작업 공간 선택')+(invite&&data.me.rank===3?button('cloudInvite','초대 링크 복사'):'');
    bind('cloudSwitch',()=>location.assign('/team.html?cloud=1&choose=1'));
    bind('cloudInvite',async()=>{

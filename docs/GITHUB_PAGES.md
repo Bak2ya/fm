@@ -1,4 +1,4 @@
-# FacilityManager v0.25.1 · Build 33
+# FacilityManager v0.26.0 · Build 34
 
 [앱 실행](https://bak2ya.github.io/fm/) · [사용 안내](../README.md)
 
@@ -14,7 +14,7 @@
 
 1. [Google Cloud](https://console.cloud.google.com/)에서 개인 또는 기관의 프로젝트를 선택하고 Google Drive API를 켭니다. Google Auth Platform에서 앱 정보, 대상과 동의 범위를 확인합니다. 외부 테스트 모드인 경우 사용할 테스트 계정을 추가하세요.
 2. 웹 애플리케이션용 OAuth 클라이언트를 만듭니다. 승인된 JavaScript 원본에는 앱 화면에 표시된 주소를 등록합니다. 공식 웹은 `https://bak2ya.github.io`이며 /fm/ 경로는 붙이지 않습니다. 별도 설치는 해당 사이트의 원본을 등록하세요.
-3. **Google로 시작하기 → 연결 설정하기**에서 표시 이름과 웹 클라이언트 ID를 입력합니다. OAuth 보안 비밀번호, Google 암호, 인증 코드는 입력하지 마세요. **저장하고 계속 → Google로 로그인**에서 계정을 확인하고 **Drive 연결하기**에서 앱이 만들거나 직접 선택한 파일에 대한 접근을 승인합니다. 팝업이 막히면 이 사이트만 허용하세요.
+3. **Google로 시작하기 → 직접 설정하기**에서 표시 이름과 웹 클라이언트 ID를 입력합니다. 기관이 제공한 파일이 있다면 **기관 설정 파일 사용**에서 파일과 표시 이름을 확인하세요. OAuth 보안 비밀번호, Google 암호, 인증 코드는 입력하지 마세요. **저장하고 계속 → Google로 로그인**에서 계정을 확인하고 **Drive 연결하기**에서 앱이 만들거나 직접 선택한 파일에 대한 접근을 승인합니다. 팝업이 막히면 이 사이트만 허용하세요.
 4. **새 작업 공간 만들기**에서 내 드라이브를 쓰거나 **최근 작업**에서 다시 엽니다. 다른 폴더 또는 파일을 직접 고르려면 같은 프로젝트에서 Google Picker API를 켜고 해당 API 전용 브라우저 키를 추가합니다. 웹사이트 제한은 실제 사용 사이트(예를 들어 `https://bak2ya.github.io/*`)와 선택 창 `https://docs.google.com/*`로 한정하세요. 공유 드라이브는 Workspace와 해당 폴더의 파일 추가 권한이 필요합니다.
 5. ID는 이 브라우저에 보관합니다. 선택 항목인 키는 기억을 켠 경우에만 기기에 남습니다. 같은 웹 원본의 다른 앱이 읽을 수 있으므로 신뢰하는 개인 기기에서만 사용하세요. 설정 내보내기에는 키가 빠집니다. 받은 설정의 출처와 Google 동의 화면에서 앱 이름을 확인하세요. 다른 프로젝트로 바꾸면 이전 파일이 목록에 보이지 않을 수 있습니다.
 6. 연결한 프로젝트 단위의 API 한도와 사용자별 제한 및 Drive 저장 용량이 각각 적용됩니다. 한 프로젝트를 함께 쓰는 사람은 그 프로젝트의 한도를 공유합니다. [Drive 한도](https://developers.google.com/workspace/drive/api/guides/quotas)와 [Picker 설정](https://developers.google.com/workspace/drive/picker/guides/web-picker)을 확인하세요. 공식 웹은 공통 ID와 키를 제공하지 않습니다.

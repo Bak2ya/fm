@@ -416,9 +416,11 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
 <link rel="stylesheet" href="assets/styles/registry.css">
 <link rel="stylesheet" href="assets/styles/welcome.css">
 <link rel="stylesheet" href="assets/styles/identity.css">
+<link rel="stylesheet" href="assets/styles/campus.css">
 </head>
 
 <body>
+<template id="campusImages"><img src="assets/images/lecture.webp" alt=""><img src="assets/images/feature-0.webp" alt=""><img src="assets/images/feature-1.webp" alt=""><img src="assets/images/feature-2.webp" alt=""><img src="assets/images/feature-3.webp" alt=""><img src="assets/images/feature-4.webp" alt=""><img src="assets/images/feature-5.webp" alt=""></template>
 
 <svg class="sr-only" aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
 <symbol id="mi-search" viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></symbol>
@@ -444,7 +446,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
 
 <div id="app">
   <header class="topbar">
-    <div class="brand"><div class="brandMark"><img src="icons/icon-32.png" alt="" /></div><div class="brandText">시설관리</div><div class="appVersion">v0.25.1 · Build 33</div></div>
+    <div class="brand"><div class="brandMark"><img src="icons/icon-32.png" alt="" /></div><div class="brandText">시설관리</div><div class="appVersion">v0.26.0 · Build 34</div></div>
     <div class="locationCompact"><select id="mobileBuilding"></select><select id="mobileFloor"></select></div>
     <div class="topSpacer"></div>
     <div class="topMeta">
@@ -520,7 +522,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
         </section>
       </div>
       <div id="offlinePane" hidden class="facilityStart"><div class="offlineWord" data-brand></div>
-        <div class="startBrand"><button class="btn" id="fmBack">← 처음으로</button><span class="smallText muted">FacilityManager · v0.25.1 · Build 33</span></div>
+        <div class="startBrand"><button class="btn" id="fmBack">← 처음으로</button><span class="smallText muted">FacilityManager · v0.26.0 · Build 34</span></div>
         <h1>오프라인으로 사용하기</h1>
         <p>FACI는 도면과 시설 정보를 함께 담은 관리 파일이에요. 작업한 뒤 파일로 저장해 주세요.</p>
         <section class="startCard startPrimary">
@@ -599,7 +601,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
 
 <script>
 'use strict';
-const VERSION='0.25.1', BUILD=33;
+const VERSION='0.26.0', BUILD=34;
 window.FacilityRelease=Object.freeze({version:VERSION,build:BUILD});
 const FACI_SCHEMA='0.1.0';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -1552,7 +1554,7 @@ setPanelCollapsed(build15PanelDefault(),{persist:false});build15BindControls();s
 // the user chooses to prepare this device; FACI remains in IndexedDB.
 const OFFLINE_CACHE_PREFIX='facilitymanager-offline-';
 const OFFLINE_CACHE_NAME=`${OFFLINE_CACHE_PREFIX}v${BUILD}`;
-const OFFLINE_CORE_FILES=['index.html', 'assets/js/faci/faci-core.js', 'assets/js/faci/faci-app.js', 'assets/js/faci/faci-workspace.js', 'assets/styles/faci-workspace.css', 'assets/js/plans/ppkg-core.js', 'assets/js/plans/ppkg-versions.js', 'assets/js/faci/faci-drawings.js', 'assets/js/faci/faci-drawing-review.js', 'assets/js/facilities/facilities.js', 'assets/js/facilities/facility-scene.js', 'assets/js/facilities/facility-ops.js', 'assets/js/facilities/facility-store.js', 'assets/js/facilities/facility-admin.js', 'assets/js/facilities/facility-table.js', 'assets/js/facilities/facility-workflows.js', 'assets/js/plans/ppkg-139.js', 'team.html', 'assets/styles/team.css', 'assets/js/team/team-engine.js', 'assets/js/team/team-ui.js', 'assets/js/facilities/facility-exchange.js', 'assets/js/facilities/facility-delivery.js', 'assets/js/inventory/register.js', 'assets/js/inventory/register-ui.js', 'assets/styles/registry.css', 'assets/js/start/launch.js', 'assets/images/campus.svg', 'assets/vendor/zxing.min.js', 'docs/licenses/ZXING_LICENSE.txt', 'assets/images/lecture.webp', 'assets/styles/welcome.css', 'assets/js/start/welcome.js', 'assets/js/team/drive-ui.js', 'assets/js/team/cloud-ui.js', 'assets/vendor/three.min.js', 'assets/vendor/polygon-clipping.min.js', 'assets/js/facilities/facility-render.js', 'assets/js/start/identity.js', 'assets/styles/identity.css', 'assets/images/feature-0.webp', 'assets/images/feature-1.webp', 'assets/images/feature-2.webp', 'assets/images/feature-3.webp', 'assets/images/feature-4.webp', 'assets/images/feature-5.webp', 'assets/js/facilities/facility-spatial.js', 'assets/styles/facility-ops.css', 'assets/js/plans/ppkg-render.js', 'assets/js/plans/ppkg-viewer.js', 'assets/styles/ppkg-viewer.css', 'manifest.webmanifest', 'site-config.json', 'icons/icon-32.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
+const OFFLINE_CORE_FILES=['index.html', 'assets/js/faci/faci-core.js', 'assets/js/faci/faci-app.js', 'assets/js/faci/faci-workspace.js', 'assets/styles/faci-workspace.css', 'assets/js/plans/ppkg-core.js', 'assets/js/plans/ppkg-versions.js', 'assets/js/faci/faci-drawings.js', 'assets/js/faci/faci-drawing-review.js', 'assets/js/facilities/facilities.js', 'assets/js/facilities/facility-scene.js', 'assets/js/facilities/facility-ops.js', 'assets/js/facilities/facility-store.js', 'assets/js/facilities/facility-admin.js', 'assets/js/facilities/facility-table.js', 'assets/js/facilities/facility-workflows.js', 'assets/js/plans/ppkg-139.js', 'team.html', 'assets/styles/team.css', 'assets/js/team/team-engine.js', 'assets/js/team/team-ui.js', 'assets/js/facilities/facility-exchange.js', 'assets/js/facilities/facility-delivery.js', 'assets/js/inventory/register.js', 'assets/js/inventory/register-ui.js', 'assets/styles/registry.css', 'assets/js/start/launch.js', 'assets/images/campus.svg', 'assets/vendor/zxing.min.js', 'docs/licenses/ZXING_LICENSE.txt', 'assets/images/lecture.webp', 'assets/styles/welcome.css', 'assets/js/start/welcome.js', 'assets/js/team/drive-ui.js', 'assets/js/team/cloud-ui.js', 'assets/vendor/three.min.js', 'assets/vendor/polygon-clipping.min.js', 'assets/js/facilities/facility-render.js', 'assets/js/start/campus.js', 'assets/styles/campus.css', 'assets/js/start/identity.js', 'assets/styles/identity.css', 'assets/images/feature-0.webp', 'assets/images/feature-1.webp', 'assets/images/feature-2.webp', 'assets/images/feature-3.webp', 'assets/images/feature-4.webp', 'assets/images/feature-5.webp', 'assets/js/facilities/facility-spatial.js', 'assets/styles/facility-ops.css', 'assets/js/plans/ppkg-render.js', 'assets/js/plans/ppkg-viewer.js', 'assets/styles/ppkg-viewer.css', 'manifest.webmanifest', 'site-config.json', 'icons/icon-32.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 let offlinePrepareBusy=false;
 function offlineFileUrls(){return OFFLINE_CORE_FILES.map(x=>new URL(x,location.href).href)}
 async function registerFacilityServiceWorker(){if(!('serviceWorker' in navigator)||!window.isSecureContext)return null;try{return await navigator.serviceWorker.register('./service-worker.js',{scope:'./'})}catch(e){console.warn('service worker registration failed',e);return null}}
@@ -1642,8 +1644,9 @@ applySidePanelTab(sidePanelTab,{persist:false});syncRoomLabelControls();
 <script src="assets/vendor/zxing.min.js"></script>
 <script src="assets/js/inventory/register-ui.js"></script>
 <script src="assets/js/facilities/facility-delivery.js"></script>
-<script src="assets/js/start/launch.js"></script>
 <script src="assets/js/start/identity.js"></script>
+<script src="assets/js/start/campus.js"></script>
+<script src="assets/js/start/launch.js"></script>
 <script src="assets/js/start/welcome.js"></script>
 </body>
 </html>
