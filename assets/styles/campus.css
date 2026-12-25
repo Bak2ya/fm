@@ -66,13 +66,7 @@ html[data-theme] body.teamApp,body.teamApp,.cmPrefs,#localHome{
 .cmSign svg{width:20px;height:20px}.cmInfo div+div{margin-top:16px}.cmInfo svg,.cmProfile .cmIcon{color:var(--accent)}
 .cmScene{position:sticky;top:68px;max-height:calc(100svh - 68px);align-self:center;isolation:isolate}
 .cmScene:before{content:"";position:absolute;inset:-16% 0;background-image:linear-gradient(color-mix(in srgb,var(--line) 48%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--line) 48%,transparent) 1px,transparent 1px);background-size:40px 40px;mask-image:radial-gradient(ellipse,#000,transparent 72%);z-index:-1}
-.cmScene img{width:100%;height:auto;max-height:calc(100svh - 80px);object-fit:contain;display:block;filter:drop-shadow(0 26px 24px #152d5524)}
-.cmFloat{position:absolute;top:1%;left:30%;width:19%;filter:drop-shadow(0 8px 12px #18171624)}
-.cmFloat svg{display:block;width:100%}.cmFloat use{fill:url(#cmCloud)}
-.cmScene #cmSilhouette{fill:inherit}.cmScene.phase2 .cmFloat{width:10%;left:42%;top:25%}
-.cmScene i{position:absolute;top:30%;left:40%;width:4%;height:7%;background:linear-gradient(125deg,#fff,var(--cm-soft));border-radius:4px;border:1px solid var(--line);box-shadow:0 3px 6px #201d1933;rotate:14deg}
-.cmScene i:nth-of-type(2){left:36%;top:24%;rotate:-12deg;animation-delay:.3s}
-.cmScene i:nth-of-type(3){left:43%;top:20%;rotate:24deg;animation-delay:.6s}
+.cmScene img{width:100%;height:auto;max-height:calc(100svh - 80px);object-fit:contain;display:block;filter:none}
 .cmForm details[open]{background:var(--bg);border-radius:12px;padding:10px 14px;border:none}
 .cmForm .cloudRow{margin:5px 0}.cmForm .cloudRow small{font-weight:400}
 #login:not(.directLogin){max-width:530px;box-shadow:0 18px 80px #183d7910}
@@ -159,13 +153,9 @@ body:not(.teamApp) :is(.modal,.rightPanel) :is(select,input[type=text],input[typ
 @media(prefers-reduced-motion:no-preference){
  .cmForm,.cmDash,.cmTask,.cmPrefs[open],.cmDash article{animation:cmEnter .32s ease-out both}
  .cmScene img{animation:cmEnter .54s ease-out}
- .cmScene i{animation:cmTransfer 2.1s ease-in-out 2 both}
- .cmFloat{animation:cmFloat 2.4s ease-in-out 2}
  .cmQuick img,.cmEmpty img,.cmOption,.cmQuick button,.cmEmpty button{transition:scale .24s,box-shadow .24s,border-color .24s}
  .cmQuick button:hover img,.cmEmpty button:hover img{scale:1.07}
  @keyframes cmEnter{from{opacity:0;translate:0 7px}}
- @keyframes cmFloat{0%,100%{translate:0 0}50%{translate:0 -8px}}
- @keyframes cmTransfer{0%{translate:0 38px;opacity:0}35%{opacity:1}100%{translate:0 -46px;opacity:0}}
 }
 @media(max-width:1160px){
  :root{--cm-rail:160px}.cmForm{width:88%}.cmDash{padding:24px}.cmDash article{padding:18px}.cmGrid{grid-template-columns:1.32fr 1fr;gap:14px}
@@ -213,7 +203,7 @@ body:not(.teamApp) :is(.modal,.rightPanel) :is(select,input[type=text],input[typ
 #cmHelp{color:var(--sub);background:none;border:none;display:flex;align-items:center;gap:6px;font-size:14px}
 .teamApp:has(#work:not([hidden])) #cmHelp{display:none}
 .cmSteps i{width:20px}
-.cmDash .cmArt{filter:drop-shadow(0 6px 6px #17386515);display:block}
+.cmDash .cmArt{filter:none;display:block}
 .cmQuick .cmArt{position:absolute;right:3%;width:min(40%,80px);top:50%;transform:translateY(-50%);z-index:0}
 .cmEmpty .cmArt{height:150px;margin:auto}
 #work #nav small.cmGroup{margin:18px 15px 4px;color:var(--sub);font-size:12px}
@@ -365,3 +355,63 @@ body:not(.teamApp) :is(.modal,.rightPanel) :is(select,input[type=text],input[typ
 .cmForm .cmOption span:not(.cmTile){min-width:0}
 .cmForm .cmOption :is(small,strong){display:block}
 .cmForm .cmOption small{line-height:1.5}
+
+/* Setup and task surfaces share the selected system palette. */
+.teamApp :is(input,textarea,select){background:var(--cm-raised);color:var(--cm-ink)}
+.teamApp :is(button,input,select,textarea,a,summary):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.teamApp #login.directLogin{background:var(--cm-bg)}
+.cmStage:has(.installBar){grid-template-columns:52% 48%;min-height:calc(100svh - 76px)}
+.cmStage:has(.installBar) .cmScene{padding-right:6%}
+.cmForm:has(.installBar){width:min(85%,560px);margin:24px auto}
+.cmForm:has(.installBar) h1{font-size:clamp(26px,2.6vw,38px);margin:20px 0 18px;text-wrap:balance}
+.installBar{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:0 0 22px;font-size:13px}
+.installBar span{border-top:3px solid var(--line);padding-top:7px}
+.installBar span.done{border-color:currentColor}
+.installBar [aria-current]{font-weight:800}
+.installMode{display:flex;gap:5px;padding:5px;border-radius:16px;background:var(--cm-secondary)}
+.installMode button{flex:1;min-height:46px;background:none;color:var(--sub);border:none;margin:0}
+.installMode [aria-pressed=true]{background:var(--cm-raised);color:var(--accent);font-weight:700;border-radius:12px}
+.installInfo{border-radius:18px;padding:18px 20px;margin:12px 0;background:var(--cm-card)}
+.installInfo p,.cmForm:has(.installBar)>p{font-size:15px;line-height:1.6;margin:10px 0 16px}
+.installInfo p:last-child{margin-bottom:0}
+.installInfo .cmLine{flex-wrap:wrap}
+.installInfo button{color:var(--accent);background:var(--cm-soft);border:none;min-height:44px;width:100%;margin:0}
+.installActions{display:flex;align-items:center;gap:16px;margin-top:20px}
+.installActions .primary{flex:1;box-shadow:none}
+.installActions .plain{flex:none}
+#installStatus{color:var(--accent)}
+#manualCopy{width:100%;height:96px}
+.cmTask:has(#editor){max-width:1060px;width:95%;padding:clamp(14px,2.4vw,34px);border:none}
+.cmTask #change{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:22px;margin:16px 0 0}
+.cmSummary{background:var(--cm-bg);padding:20px;border-radius:16px}
+.cmSummary>small{color:var(--accent);font-weight:650}
+.cmSummary h3{font-size:21px;margin:4px 0 10px;letter-spacing:-.035em}
+.cmSummary dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;margin:0 0 10px}
+.cmSummary dt{color:var(--sub)}.cmSummary dd{margin:0}
+.cmSummary .related{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;background:var(--cm-raised);border:0;margin:5px 0}
+.cmSummary .related small{flex:none;color:var(--accent)}
+.cmSummary details{margin:8px 0 0}.cmSummary summary{cursor:pointer;padding-block:8px}
+.cmEdit #submit{width:100%}
+@media(max-width:820px){
+ .cmStage:has(.installBar){display:block;min-height:0}
+ .cmStage:has(.installBar) .cmScene{display:none}
+ .cmForm:has(.installBar){width:min(100%,590px);margin:0 auto;padding:20px 16px}
+ .cmForm:has(.installBar) .cmLine{gap:8px}
+ .installBar{font-size:clamp(11px,2.8vw,13px);gap:3px}
+ .installMode button,.installInfo p,.cmForm:has(.installBar)>p{font-size:14px}
+ .installMode button{padding:6px}.installInfo{padding:14px}
+ .cmTask #change{grid-template-columns:1fr;gap:8px}
+ .cmTask:has(#editor){padding:12px 15px 24px;width:100%;margin-top:0;border-radius:0}
+ .cmTask:has(#editor) p{margin:6px 0 10px;font-size:14px}
+ .cmSummary{padding:14px}.cmSummary dl{font-size:14px;gap:4px 12px}
+ .cmSummary summary{min-height:44px}
+}
+
+.cmDash .cmFirst{margin-bottom:16px;background:var(--cm-soft);padding:20px}
+.cmDash .cmFirst small{color:var(--accent);font-weight:650}
+.cmDash .cmFirst h2{margin:6px 0;font-size:21px}
+.cmDash .cmFirst button.primary{color:var(--on);background:var(--accent);padding:12px 18px}
+.teamApp #login:not(.directLogin){border:0;box-shadow:none;background:var(--cm-card);padding:clamp(18px,3.6vw,32px)}
+.teamApp #login:not(.directLogin) h1{font-size:28px;letter-spacing:-.055em;margin:10px 0}
+.teamApp #login:not(.directLogin)>small{color:var(--accent);font-weight:650}
+@media(max-width:680px){.teamApp #login:not(.directLogin){margin:20px auto;width:calc(100% - 24px)}}

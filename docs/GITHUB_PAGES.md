@@ -1,4 +1,4 @@
-# FacilityManager v0.30.0 · Build 39
+# FacilityManager v0.31.0 · Build 40
 
 [앱 실행](https://bak2ya.github.io/fm/) · [처음 시작하기](GETTING_STARTED.md) · [제품 소개](../README.md)
 
@@ -9,6 +9,8 @@
 [공동 운영 체험](https://bak2ya.github.io/fm/team.html)은 탭 내 예시로 동작합니다. 기관 서버나 계정은 연결하지 않습니다. 서버 코드, 기관 내부 파일, 공동 목록, 결과, 보안 배포본과 개인 키는 게시 대상에서 제외하세요.
 
 공개 경로는 소문자 /fm/입니다. 기존 설치와 북마크를 새 주소로 갱신하세요. GitHub Pages 자체는 인증 서버가 아닙니다. 웹 앱 URL, 권한과 저장 공간은 기관에서 준비합니다. 구독이나 계정 없이 독립 FACI로 시작할 수도 있습니다.
+
+기관용 개설은 화면에서 [Apps Script 설치 순서](INSTALL.md#기관-공동-운영-연결)를 따릅니다. assets/setup/installer.json에는 초기 설정이 없는 Code.gs와 Team.html만 들어 있습니다. 이 파일에 기관 설정을 넣지 마세요.
 
 ## 내 Google 프로젝트로 연결하기
 

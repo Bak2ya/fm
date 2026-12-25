@@ -144,7 +144,7 @@ function draw(){
  '<div class="obRight"><div class="obRow"><h1 id="obTitle" tabindex="-1">'+steps[step]+'</h1><span id="obCount">'+['선택하면 다음 단계로 이동해요','여러 개 선택 가능','사용할 기능을 선택하세요','하나만 선택'][step]+'</span></div>'+
  '<div class="obGrid" role="group" aria-labelledby="obTitle">'+options.map(card).join('')+'</div>'+
  (step?'<div class="obFoot"><button id="setupPrev">←　이전</button><button id="setupNext">다음　→</button></div>':'')+
- (step===3?'<details id="obInstall" hidden><summary>내부망 설치 순서</summary><p>전산 담당자와 설치 서버 및 접근 범위를 정한 뒤 공개용 웹 파일을 배치하세요. 기관의 로그인·저장소 연동은 따로 준비하세요.</p><a href="docs/INSTALL.md" target="_blank" rel="noopener">설치 안내 열기 ↗</a></details>':'')+'</div></div>';
+ (step===3?'<details id="obInstall" hidden><summary>내부망 설치 순서</summary><p>전산 담당자와 설치 서버 및 접근 범위를 정한 뒤 공개용 웹 파일을 배치하세요. 기관의 로그인·저장소 연동은 따로 준비하세요.</p><ol><li>공개 저장소에서 Code → Download ZIP을 눌러 압축을 풀어요.</li><li>index.html과 assets 폴더가 함께 있는 경로를 내부 HTTPS 서버에 올리세요. 기존 설정과 자료는 별도 보관하세요.</li><li>내부 주소에서 가상 파일의 저장과 다시 열기를 확인하세요.</li></ol><a href="https://github.com/Bak2ya/fm" target="_blank" rel="noopener noreferrer">공개 배포 파일 찾기 ↗</a></details>':'')+'</div></div>';
  find('#obExit').onclick=()=>host.close();
  if(step){
   find('#setupPrev').onclick=()=>{step--;draw()};

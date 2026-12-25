@@ -344,8 +344,15 @@ function render(){
    if(heading){
     const group=document.createElement('section'),end=by('revoke').parentElement.nextElementSibling;
     for(let cur=heading;cur&&cur!==end;){const next=cur.nextElementSibling;group.append(cur);cur=next}
+    if(data.personal){
+     group.hidden=true;
+    }
     by('assignBox').before(group);
    }
+  }
+  if(data.personal){
+   by('publicSetup').hidden=true;
+   by('body').insertAdjacentHTML('afterbegin','<p>개인 시험 공간이에요. 구성원 초대와 업무 공유는 기관 전용 공간에서 설정하세요.</p>');
   }
   by('body').insertAdjacentHTML('afterbegin',C.prefButton);
   by('body').querySelector('.cmSetup').onclick=C.preferences;
@@ -391,13 +398,14 @@ function home(){
   const setup=entry.get('setup');
   if(setup&&!data.seq&&!trial&&!cloud?.direct){
    const ms=E.modules.filter((_,i)=>setup.split(',').includes(String(i)));
-   b.insertAdjacentHTML('afterbegin','<article>개설 기능 확인 · '+esc(ms.join(', '))+button('acceptModules','기관 설정 적용')+'</article>');
+   if(ms.length)b.insertAdjacentHTML('afterbegin','<article class="cmFirst"><small>'+(data.personal?'개인 시험 · 나만 사용':'최초 관리자')+'</small><h2>선택한 기능으로 시작할까요?</h2><p>'+esc(ms.join(' · '))+'</p>'+button('acceptModules','기관 설정 적용','primary')+'</article>');
    bind('acceptModules',()=>desk().send({op:'modules',modules:ms}));
   }
   const steps=[['예약','예약할 공간과 담당 지정','기관 설정'],['시설','공간·시설 등록','기관 설정'],['소방','시설 목록 준비','기관 설정'],['도면','FACI 또는 PPKG 열기','도면 조회'],['재물조사','기준 대장 등록','재물조사'],['신고','긴급전화와 공개 범위','기관 설정']].filter(([k])=>data.modules.includes(k));
+  if(data.personal)for(let i=steps.length-1;i>=0;i--)if(steps[i][0]==='신고')steps.splice(i,1);
   const key='fm.setup.'+launchKey+'.'+data.modules.join('-');
   let index=+(localStorage.getItem(key)||0);
-  if(steps.length){
+  if(steps.length&&!by('acceptModules')){
    const guide=document.createElement('div');b.prepend(guide);
    const draw=()=>{
     const step=steps[index];guide.innerHTML=step?'<article class="line"><strong>설정 '+(index+1)+' / '+steps.length+' · '+step[1]+'</strong><div>'+button('skipSetup','나중에 설정')+button('leaveSetup','업무 홈으로')+button('goSetup','설정하기','primary')+'</div></article>':button('resumeSetup','설정 다시 보기','plain');
@@ -436,7 +444,7 @@ function tasks(){
  b.innerHTML=(heading||'<h2>공간·시설</h2><p>대상을 찾고 처리할 업무를 선택하세요. 요청한 변경은 요청함에서 확인할 수 있어요.</p>')+field('find','이름 · 위치 · QR ID 검색')+'<div id="editor"></div>';
  resetTask();
  function draw(){
-  const results=list.filter(r=>[r.label,r.qr,describe(r)].join(' ').toLowerCase().includes(value('find').toLowerCase()));
+  const results=list.filter(r=>[r.label,r.qr,describe(r),r.field,record(r.location)?.label].join(' ').toLowerCase().includes(value('find').toLowerCase()));
   const ed=by('editor');
   if(!results.length){ed.innerHTML='<p>일치하는 대상이 없습니다.</p>';return}
   ed.innerHTML=select('target','업무 대상',results.map(r=>[r.id,r.label+' · '+(r.qr||r.id.slice(-8))]))+'<div id="change"></div>';
@@ -446,8 +454,19 @@ function tasks(){
    const kinds=r.kind==='asset'?['점검','상태','이동','교체','폐기']:r.kind==='room'?['배정','사용 여부','용도']:['도면'];
    const captions={'도면':'도면 변경 검토','상태':'상태 변경','이동':'이동 요청','폐기':'폐기 요청','교체':'교체 요청','배정':'부서 배정'};
    const recent=data.requests.filter(x=>x.target===r.id).slice(-3).reverse();
-   by('change').innerHTML='<article><strong>'+esc(r.label)+'</strong><p>'+esc([record(r.location)?.label,describe(r),r.field].filter(Boolean).join(' · '))+'</p>'+
-    (recent.length?'<details><summary>최근 업무 · '+esc(recent[0].type+' · '+recent[0].status)+'</summary>'+recent.map(q=>'<p>'+esc([date(q.at),q.type,q.status].join(' · '))+'</p>').join('')+'</details>':'')+'</article>'+select('type','업무',(special==='report'?['일반 신고','긴급 신고']:special?['점검']:data.canReport?kinds.concat('일반 신고','긴급 신고'):kinds).map(k=>[k,captions[k]||k]))+'<div id="request"></div>';
+   const room=r.kind==='room'?r:record(r.location);
+   const related=room?all.filter(x=>x.kind==='asset'&&x.location===room.id):[];
+   const links=room?[room,...related].filter(x=>x.id!==r.id&&list.includes(x)):[];
+   const jobs=data.jobs.filter(x=>x.target===r.id).slice(-3).reverse();
+   const facts=[['위치',room&&room.id!==r.id?room.label:''],['담당 분야',r.field],['관리 번호',r.qr],
+    ...(r.kind==='asset'?[['상태',r.status]]:r.kind==='room'?[['부서',r.department||'미배정'],['용도',r.usage],['사용 여부',r.used==null?'미지정':r.used?'사용':'미사용']]:[['도면',r.plan]])];
+   by('change').innerHTML='<section class="cmSummary"><small>'+({room:'공간',asset:'시설',drawing:'도면'}[r.kind]||'업무')+'</small><h3>'+esc(r.label)+'</h3><dl>'+
+    facts.filter(x=>x[1]).map(([k,v])=>'<dt>'+k+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl>'+
+    (links.length?'<details '+(links.length<=4?'open':'')+'><summary>연결된 공간·시설 · '+links.length+'</summary>'+links.map((x,i)=>'<button type="button" class="related" id="related'+i+'">'+esc(x.label)+'<small>'+esc(x.status||'공간')+' →</small></button>').join('')+'</details>':r.kind==='room'&&!related.length?'<p>연결된 시설이 없어요.</p>':'')+
+    (recent.length||jobs.length?'<details><summary>최근 업무 · '+esc(recent[0]?.type||jobs[0].category)+'</summary>'+[...recent,...jobs].sort((a,b)=>String(b.at).localeCompare(a.at)).map(q=>'<p>'+esc([date(q.at),q.type||q.category,q.status].join(' · '))+'</p>').join('')+'</details>':'<p>표시할 최근 업무가 없어요.</p>')+'</section><section class="cmEdit">'+select('type','업무',(special==='report'?['일반 신고','긴급 신고']:special?['점검']:data.canReport?kinds.concat('일반 신고','긴급 신고'):kinds).map(k=>[k,captions[k]||k]))+'<div id="request"></div></section>';
+   links.forEach((x,i)=>bind('related'+i,()=>{
+    selected=x.id;by('find').value='';draw();by('target').focus();
+   }));
    function form(){
     const type=value('type'),report=type.includes('신고');
     let opts=type==='사용 여부'?['사용','미사용']:report?['고장','누수','파손','화재 위험','기타']:type==='점검'?E.states.slice(0,3):type==='상태'?E.states:null;
@@ -650,7 +669,7 @@ if(!cloud&&googleHost&&window.google.script.url){
  by('connect').disabled=true;
  window.google.script.url.getLocation(x=>{for(const k of ['task','target','round','setup','qr'])if(x.parameter[k])entry.set(k,x.parameter[k]);by('connect').disabled=false});
 }
-by('where').textContent=googleHost?'기관 계정으로 연결합니다. 비밀을 입력하지 마세요. 미전송 일반 업무는 이 브라우저에 남아요. 공용 기기에서는 전송을 끝내세요.':local?'이 컴퓨터의 공동 서버에서 발급한 계정으로 연결합니다.':'공개 체험';
+by('where').textContent=googleHost?'배포한 Google 계정이나 초대받은 기관 계정으로 연결하세요. 전송하지 않은 업무는 이 브라우저에 남아요.':local?'이 컴퓨터의 공동 서버에서 발급한 계정으로 연결합니다.':'공개 체험';
 by('account').hidden=googleHost;by('account').querySelectorAll('input').forEach(x=>x.disabled=googleHost);
 by('try').hidden=googleHost||local;by('enter').hidden=!by('try').hidden;
 by('enter').onsubmit=e=>{e.preventDefault();run(connect)};

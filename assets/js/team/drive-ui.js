@@ -12,7 +12,7 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
  const fields='id,name,version,trashed,driveId,size,mimeType,parents,capabilities(canEdit,canAddChildren),appProperties';
  const validId=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{8,180}$/.test(s);
  const validClient=s=>typeof s==='string'&&/^\d{4,24}-[\w-]{5,150}\.apps\.googleusercontent\.com$/.test(s);
- const scriptURL=s=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]{10,250}\/exec$/.test(s);
+ const scriptURL=s=>/^https:\/\/script\.google\.com\/(?:a\/[a-zA-Z0-9.-]+\/)?macros\/(?:a\/[a-zA-Z0-9.-]+\/)?s\/[\w-]{10,250}\/exec$/.test(s);
  const validKey=s=>/^AIza[\w-]{35}$/.test(s);
  const profiles=()=>{try{return JSON.parse(localStorage.getItem(store)).filter(p=>p&&typeof p.label==='string'&&(validClient(p.client)||scriptURL(p.url)))}catch{return []}};
  let ui,box,profile,me,access='',until=0,openFile,base,original,timer,working=false,epoch=0;
@@ -346,8 +346,8 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
  }
  function setup(old={},importing=false){
   const {esc,button}=ui;
-  screen(creating&&!old.label?(institution?'기관 주소를 등록해요.':'개인 Drive를 연결해요.'):importing?'기관 설정 파일을 선택하세요.':old.label?'연결 설정 관리':'내 프로젝트로 연결해요.',
-   '<p>'+(institution?'기관에서 직접 배포한 주소를 등록하세요. 저장 후 기관 업무를 열어 최초 관리자 계정을 확인해요.':importing?'담당자가 준 연결 설정 파일을 선택한 뒤 이름과 연결 주소를 확인하세요.':'이 브라우저에서 한 번만 등록하면 돼요. 사용량은 연결한 Google 프로젝트에 집계돼요.')+'</p>'+
+  screen(creating&&!old.label?(institution?'웹 앱 주소를 등록해요.':'개인 Drive를 연결해요.'):importing?'기관 설정 파일을 선택하세요.':old.label?'연결 설정 관리':'내 프로젝트로 연결해요.',
+   '<p>'+(institution?'직접 배포한 주소에 알아보기 쉬운 이름을 붙여 주세요. 이 브라우저에만 기억해요.':importing?'담당자가 준 연결 설정 파일을 선택한 뒤 이름과 연결 주소를 확인하세요.':'이 브라우저에서 한 번만 등록하면 돼요. 사용량은 연결한 Google 프로젝트에 집계돼요.')+'</p>'+
    '<details id="importBox"><summary>기관 설정 파일 가져오기</summary><label>설정 파일<input id="importProfile" type="file" accept=".json"></label></details>'+
    '<div id="profileFields"><label>표시 이름<input id="profileLabel" maxlength="60" placeholder="내 시설관리" value="'+esc(old.label)+'"></label>'+
    '<label>연결 방식<select id="profileType"><option value="drive">Google Drive 직접 연결</option><option value="script">기관 Apps Script</option></select></label>'+
@@ -356,8 +356,8 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
    '<label><input type="checkbox" id="keepKey"> 개인 기기에 제한된 웹 키 기억</label>'+
    '<p>로그인 주소는 <strong>'+esc(location.origin)+'</strong>이에요. ID와 키는 같은 프로젝트에서 발급받으세요. 비밀번호나 OAuth 보안 비밀번호는 입력하지 마세요.</p>'+
    '<details><summary>Google 설정 방법</summary><ol><li>내 프로젝트에서 Drive API를 켜고 웹 OAuth 클라이언트의 승인된 JavaScript 원본에 위 주소를 추가하세요.</li><li>테스트 중에는 사용할 계정을 테스트 사용자로 등록하세요.</li><li>폴더 선택이 필요하면 Picker API를 켜고 해당 API와 위 주소/* 및 https://docs.google.com/*로 제한한 브라우저 키를 준비하세요.</li></ol><a target="_blank" rel="noopener noreferrer" href="https://console.cloud.google.com/auth/clients">Google Cloud에서 설정하기 ↗</a></details></div>'+
-   '<label id="scriptOptions" hidden>기관 웹앱 주소 · '+(institution?'배포한':'관리자에게 받은')+' /exec 주소를 입력하세요.<input type="url" id="scriptUrl" placeholder="https://script.google.com/macros/s/…/exec"'+attr+'><a href="docs/INSTALL.md" target="_blank" rel="noopener">기관 개설·설치 안내 ↗</a></label>'+
-   (institution?'<p>기관 내부 사용자로 접근을 제한했는지 확인하세요. 등록만으로 관리 권한이 생기지 않아요.</p>':'<p>키를 기억하면 같은 사이트의 다른 앱도 읽을 수 있어요. 설정 파일에는 키가 포함되지 않아요.</p>')+
+   '<label id="scriptOptions" hidden>웹 앱 주소 · '+(institution?'배포한':'관리자에게 받은')+' /exec 주소를 입력하세요.<input type="url" id="scriptUrl" placeholder="https://script.google.com/macros/s/…/exec"'+attr+'></label>'+
+   (institution?'<p>나만 또는 기관 내부로 접근을 제한해 주세요. 주소 등록은 권한을 변경하지 않아요.</p>':'<p>키를 기억하면 같은 사이트의 다른 앱도 읽을 수 있어요. 설정 파일에는 키가 포함되지 않아요.</p>')+
    button('saveProfile','저장하고 계속','primary')+(old.label?button('exportProfile','연결 설정 내보내기')+button('removeProfile','이 기기에서 설정 삭제','plain'):'')+'</div>'+back());
   el('importBox').open=importing;el('profileFields').hidden=importing;
   const guide=el('directOptions').querySelector('details');
@@ -387,7 +387,12 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
    need(data?.format==='FM-Connect-1'&&typeof data.label==='string'&&(data.url?scriptURL(data.url):validClient(data.client)),'시설관리 연결 설정 형식이 아니에요.');
    populate(data);el('profileFields').hidden=false;el('importBox').open=false;el('profileLabel').focus();ui.tell('주소와 이름을 확인한 뒤 저장하세요.');
   });
-  bind('driveBack',start);
+  if(institution&&!old.label){
+   installBar(4);
+   el('saveProfile').textContent='주소 저장하고 계속';
+   el('scriptOptions').insertAdjacentHTML('afterend','<p>저장 후 등록한 이름 아래의 <b>기관 업무 열기</b>를 누르세요. 첫 업무 홈에서 개설 기능을 확인하고 기관 설정을 적용하세요.</p>');
+  }
+  bind('driveBack',institution&&!old.label?()=>install(installStep):start);
   bind('saveProfile',()=>{
    const label=el('profileLabel').value.trim(),url=el('scriptUrl').value.trim(),client=el('clientId').value.trim(),k=el('pickerKey').value.trim();
    const direct=el('profileType').value==='drive';
@@ -416,19 +421,94 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='FacilityManager-connection.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
   });
  }
+ let installStep=0,plan='private',kit;
+ const installSteps=['계정','파일 복사','저장소','배포','주소 등록'];
+ function installBar(step){
+  const bar=box.querySelector('.cmSteps');
+  bar.classList.add('installBar');
+  bar.innerHTML=installSteps.map((s,i)=>'<span '+(i===step?'aria-current="step"':'')+' class="'+(i<=step?'done':'')+'">'+(i+1)+' '+s+'</span>').join('');
+ }
+ function install(step){
+  installStep=step;
+  const personal=plan==='private', {button}=ui;
+  const scope=personal?'나만':'내 기관의 사용자만';
+  const link=(url,name)=>'<a target="_blank" rel="noopener noreferrer" href="https://'+url+'">'+name+' ↗</a>';
+  const script=link('script.google.com/home','Apps Script 열기');
+  const pages=[
+   ['어떤 계정으로 준비할까요?',
+    '<div class="installMode">'+['개인 계정으로 시험','기관에서 함께 사용'].map((s,i)=>'<button id="plan'+i+'" aria-pressed="'+(personal===(i===0))+'">'+s+'</button>').join('')+'</div>'+
+    '<p>'+(personal?'내 계정만 들어올 수 있는 시험 공간이에요. 예시 자료로 먼저 확인해 보세요.':'기관 Workspace에서만 운영해요. 조직 내 배포가 허용되는지 전산 담당자에게 확인하세요.')+'</p>'+
+    '<div class="installInfo"><strong>두 창의 프로필이 같은지 확인하세요.</strong><p>Drive에서 파일을 만들 수 있고 Apps Script에서 새 프로젝트를 시작할 수 있어야 해요. 이 페이지는 열린 채로 두세요.</p><div class="cmLine">'+link('drive.google.com/drive/my-drive','Drive 열기')+script+'</div></div>',
+    '계정을 확인했어요 →'],
+   ['새 프로젝트에 두 파일을 넣어요',
+    '<p>'+script+'에서 <b>새 프로젝트</b>를 선택하고 이름을 <b>FacilityManager '+(personal?'개인 시험':'기관 업무')+'</b>로 바꾸세요. 기존 프로젝트는 그대로 두세요.</p>'+
+    '<div class="installInfo"><strong>1　Code.gs</strong><p>기본 코드 전체를 지우고 아래 내용을 붙여 넣으세요.</p>'+button('copyCode','Code.gs 복사')+'</div>'+
+    '<div class="installInfo"><strong>2　Team.html</strong><p>파일 옆 <b>＋ → HTML</b>에서 이름은 <b>Team</b>만 입력하세요. 기본 내용을 모두 바꾼 뒤 프로젝트를 저장하세요.</p>'+button('copyHTML','Team.html 복사')+'</div>'+
+    '<div id="installStatus" role="status"></div><textarea id="manualCopy" aria-label="복사할 전체 내용" readonly hidden></textarea>',
+    '두 파일을 저장했어요 →'],
+   ['저장소를 자동으로 준비해요',
+    '<p>Apps Script에서 <b>Code.gs</b>를 열고 상단 함수 목록에서 <b>prepareFacility</b>를 선택한 뒤 <b>실행</b>을 누르세요.</p>'+
+    '<div class="installInfo"><strong>Google에서 직접 승인해 주세요.</strong><p>계정과 프로젝트를 확인하세요. Drive 파일을 읽고 쓰는 권한을 요청해요. 신뢰하는 코드일 때만 승인하세요.</p></div>'+
+    '<p>내 Drive에 전용 폴더와 백업 폴더, 업무 파일을 만들고 다시 읽어 확인해요. 실행 로그에서 <b>저장소 준비 완료</b>를 확인하세요.</p>'+
+    '<details><summary>실행이 중단됐거나 기존 폴더가 있나요?</summary><p>승인을 마치고 같은 프로젝트에서 같은 함수를 다시 실행하세요. 이름이 같은 외부 폴더는 연결하지 않아요. 기존 설치가 있다면 원래 프로젝트에서 배포 주소를 확인하세요.</p></details>',
+    '준비 완료를 확인했어요 →'],
+   ['접근 범위를 제한해 배포해요',
+    '<p>Apps Script 오른쪽 위 <b>배포 → 새 배포</b>를 누르고 유형 선택의 톱니바퀴에서 <b>웹 앱</b>을 고르세요.</p>'+
+    '<div class="installInfo"><p>다음 사용자로 실행　<b>나 (소유자)</b></p><p>액세스 권한　<b>'+scope+'</b></p></div>'+
+    '<p>제한 옵션이 없으면 중단하세요. ‘모든 사용자’로 공개하지 마세요. 배포 후 <b>웹 앱 URL</b>에서 /exec로 끝나는 주소를 복사하세요.</p>'+
+    '<details><summary>이미 배포했어요</summary><p>배포 → 배포 관리에서 현재 웹 앱의 주소를 복사하세요. 테스트용 /dev 주소는 사용할 수 없어요.</p></details>',
+    '배포 주소를 복사했어요 →']
+  ];
+  const [title,body,next]=pages[step];
+  screen(title,body+'<div class="installActions">'+(step?button('installPrev','← 이전','plain'):'')+button('installNext',next,'primary')+'</div><div class="cmLine">'+button('prepareProfile','이미 배포한 주소 등록','plain')+home+'</div>');
+  installBar(step);
+  bind('prepareProfile',()=>setup());
+  bind('installPrev',()=>install(step-1));
+  bind('installNext',()=>step===3?setup():install(step+1));
+  if(!step){
+   ['private','workspace'].forEach((k,i)=>bind('plan'+i,()=>{plan=k;install(0);el('plan'+i).focus({preventScroll:true})}));
+  }
+  if(step!==1)return;
+  const output=el('installStatus'),manual=el('manualCopy');
+  const ids=['copyCode','copyHTML'];
+  const loadKit=async()=>{
+   ids.forEach(id=>el(id).disabled=true);
+   try{
+    if(!kit){
+     const res=await fetch('assets/setup/installer.json',{cache:'no-store'});
+     if(!res.ok)throw Error();
+     const payload=await res.json();
+     if(!payload.code?.includes("const FM_INSTALL_MODE = 'private';")||!payload.html?.includes('teamApp'))throw Error();
+     kit=payload;
+    }
+    if(output.isConnected)ids.forEach(id=>el(id).disabled=false);
+   }catch{
+    output.textContent='설치 파일을 읽지 못했어요. 인터넷 연결을 확인한 뒤 이전 단계에서 다시 시도하세요.';
+   }
+  };
+  loadKit();
+  ids.forEach((id,i)=>bind(id,async()=>{
+   const data=i?kit.html:kit.code.replace("const FM_INSTALL_MODE = 'private';","const FM_INSTALL_MODE = '"+plan+"';");
+   manual.hidden=true;manual.value='';
+   try{
+    await navigator.clipboard.writeText(data);
+    output.textContent=(i?'Team.html':'Code.gs')+'을 복사했어요. 해당 파일에 붙여 넣으세요.';
+   }catch{
+    output.textContent='자동 복사가 차단됐어요. 선택된 내용을 ⌘C 또는 Ctrl+C로 복사하세요.';
+    manual.value=data;manual.hidden=false;manual.focus();manual.select();
+   }
+  }));
+ }
  function preparation(){
-  const intro=institution?
-   '<p>첫 관리자가 기관 전용 저장소와 업무 앱을 준비해요. 설정을 마친 뒤 구성원을 초대하세요.</p>'+
-   '<ol class="cmPrepare"><li><strong>기관 계정 확인</strong>Drive와 <a target="_blank" rel="noopener noreferrer" href="https://script.google.com/home">Apps Script ↗</a>를 사용할 수 있는지 확인해요.</li>'+
-   '<li><strong>비공개 시험 공간 만들기</strong>전용 파일과 기관용 Google 패키지가 필요해요.<details><summary>저장소와 업무 앱 설정 방법</summary><p>Drive에 FM-EMPTY만 적은 새 일반 텍스트 파일을 올려요. 기관 전용 비공개 프로젝트에 GOOGLE 묶음의 Code.gs와 Team.html을 넣어요.</p><p>스크립트 속성 FM_FILE은 파일 ID, FM_DOMAIN은 기관 도메인, FM_OWNER는 최초 관리자 이메일로 설정해요. 도메인과 이메일은 소문자로 입력해요.</p></details></li>'+
-   '<li><strong>기관 내부에만 시험 배포</strong>소유자로 실행하고 기관 구성원만 접근하도록 설정해요. 이 제한이 가능할 때만 배포한 /exec 주소로 계속하세요.</li></ol>':
+  if(institution)return install(0);
+  const intro=
    '<p>Google 프로젝트를 한 번 설정하면 이 기기에서 내 계정으로 로그인할 수 있어요.</p>'+
    '<ol class="cmPrepare"><li><strong>내 프로젝트 준비</strong><a target="_blank" rel="noopener noreferrer" href="https://console.cloud.google.com/auth/clients">Google Cloud ↗</a>에서 프로젝트를 만들고 Drive API를 켜세요.</li>'+
    '<li><strong>로그인 설정</strong>앱 정보와 테스트 사용자를 등록하고 웹 클라이언트의 승인된 JavaScript 원본에 <strong>'+ui.esc(location.origin)+'</strong>을 추가해요.</li>'+
    '<li><strong>클라이언트 ID 복사</strong>다음 화면에는 웹 클라이언트 ID만 있으면 돼요. 기존 폴더를 고를 때만 별도 Picker 키가 필요해요.</li></ol>';
-  screen(institution?'기관에서 함께 쓸<br>공간을 준비해요.':'내 Drive에 저장할<br>준비를 해요.',intro+
-   ui.button('prepareProfile',institution?'배포한 주소 등록하기 →':'클라이언트 ID 등록하기 →','primary')+
-   '<div class="cmLine"><a class="cloudBack" href="docs/INSTALL.md" target="_blank" rel="noopener">설치 안내 ↗</a>'+home+'</div>');
+  screen('내 Drive에 저장할<br>준비를 해요.',intro+
+   ui.button('prepareProfile','클라이언트 ID 등록하기 →','primary')+
+   '<div class="cmLine">'+home+'</div>');
   bind('prepareProfile',()=>setup());
  }
  function start(){
@@ -441,7 +521,7 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
    (!creating?choice('importStart','FileInput','기관 설정 파일 사용','담당자에게 받은 연결 파일이 있어요.'):'')+
    (!ps.length?choice('addProfile','SlidersHorizontal','직접 설정하기','개인 Drive나 기관 웹앱 주소를 등록해요.'):'')+
    ps.map((p,i)=>'<div class="cmProfile"><div class="cmLine">'+C.icon('CircleCheck')+'<strong>'+esc(p.label)+'</strong><button class="plain" id="editProfile'+i+'" aria-label="'+esc(p.label)+' 설정">설정</button></div><button class="cmSign" id="profile'+i+'">'+(p.url?'기관 업무 열기':C.googleMark+'Google로 로그인')+'</button></div>').join('')+
-   (ps.length?button('addProfile','다른 연결 추가','plain'):'')+
+   (ps.length?button('addProfile',institution?'새 업무 공간 설치 또는 주소 추가':'다른 연결 추가','plain'):'')+
    (creating?home:'<details><summary>어떤 정보를 사용하나요?</summary><p>이메일과 계정 식별자로 본인을 확인해요. 부서별 접근 권한이 필요하면 기관에서 제공한 연결을 선택하세요. 비밀번호와 출입정보는 올리지 마세요.</p></details>'+
    '<div class="cmLine">'+button('workspaceDemo','예시로 체험','plain')+home+'</div>'));
   if(!creating)box.querySelector('.cmForm h1').insertAdjacentHTML('afterend','<details class="cmGuide" '+(!ps.length&&!params.has('setup')?'open':'')+'><summary>처음 참여하시나요?</summary><p>관리자에게 받은 기관 링크를 열거나 아래에 초대 코드 또는 기관 웹앱 주소를 입력하세요. 기관 계정으로 본인을 확인한 뒤 소속과 담당 업무를 신청해요.</p><label>기관 초대 코드 또는 주소<input id="joinCode" autocomplete="off"></label>'+button('openInvite','기관 확인하기')+'<p>코드가 없다면 관리자에게 연결 파일이나 초대 링크를 요청하세요.</p></details>');
@@ -553,8 +633,8 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
    d.innerHTML='<h2 id="connectHelp">Google 연결 도움말</h2><p>기관 설정 파일을 받았다면 파일을 등록하세요. 직접 설정하려면 Google Cloud의 웹 클라이언트 ID가 필요해요. 직접 설정 화면에서 발급 방법을 볼 수 있어요.</p><p>계정으로 로그인한 다음 Drive 권한을 확인하세요. 작업 공간을 만들거나 최근 작업을 열면 업무를 시작할 수 있어요.</p><p>기관에서 Google 연결을 허용하지 않는다면 처음 화면에서 오프라인으로 시작하세요.</p><form method="dialog" class="cmLine"><button class="cmMain">닫기</button></form>';
    if(creating){
     const lines=d.querySelectorAll('p');
-    lines[0].textContent=institution?'기관 관리자가 Drive 저장소와 기관 전용 Apps Script를 먼저 준비해요.':'개인 Google 프로젝트의 웹 클라이언트 ID를 등록하세요.';
-    lines[1].textContent=institution?'기관 내부에만 배포한 웹 앱을 열어 최초 관리자 계정을 확인하고, 시험 운영 후 구성원을 초대하세요.':'로그인과 Drive 접근을 따로 확인하고 새 작업 공간을 만들어요.';
+    lines[0].textContent=institution?'이 화면에서 새 프로젝트에 넣을 파일을 복사할 수 있어요. 개인 시험에는 나만 접근하도록 설정하세요.':'개인 Google 프로젝트의 웹 클라이언트 ID를 등록하세요.';
+    lines[1].textContent=institution?'준비한 주소를 등록하고 기관 업무 열기 → 연결하기를 선택하세요. 구성원 초대는 기관용 배포에서만 진행하세요.':'로그인과 Drive 접근을 따로 확인하고 새 작업 공간을 만들어요.';
     lines[2].textContent='Google을 사용하기 어려우면 시설관리 개설에서 인터넷 없이 사용을 선택하세요.';
    }
    d.onclose=()=>d.remove();document.body.append(d);d.showModal();

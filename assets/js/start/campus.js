@@ -184,9 +184,7 @@ function onboard(stage){
 }
 // Layered illustration sits outside the form and stays still while typing.
 function scene(stage){
- return '<div class="cmScene phase'+stage+'" aria-hidden="true">'+picture(0)+'<div class="cmFloat">'+
- (stage===2?'<svg viewBox="0 0 88 100"><path fill="#1240a2" d="M44 99C37 90 6 62 6 40a38 38 0 0 1 76 0C82 63 50 94 44 99"/><path fill="#3988ff" d="M40 96C31 83 4 55 4 37a36 36 0 0 1 72 0c0 20-29 51-36 59"/><circle cx="40" cy="37" r="22" fill="white"/><path fill="none" stroke="#2071f7" stroke-width="6" stroke-linecap="round" d="m29 37 8 8 14-17"/></svg>':
- '<svg viewBox="0 0 130 100"><defs><linearGradient id="cmCloud" x2="0.2" y2="1"><stop stop-color="white"/><stop offset="1" stop-color="#a9ccff"/></linearGradient></defs><g fill="#5595f1"><path id="cmSilhouette" d="M30 84a26 26 0 0 1-2-52 36 36 0 0 1 69 6 23 23 0 1 1 4 46Z" /></g><use href="#cmSilhouette" transform="translate(-3 -7)" style="fill:url(#cmCloud)"/><path d="'+(stage?'M62 67V32m-15 15 15-15 15 15':'M47 48l12 12 21-24')+'" fill="none" stroke="#1763db" stroke-linecap="round" stroke-linejoin="round" stroke-width="7"/></svg>')+'</div>'+(stage===1?'<i></i><i></i><i></i>':'')+'</div>';
+ return '<div class="cmScene phase'+stage+'" aria-hidden="true">'+picture(0)+'</div>';
 }
 window.FMCampus={taskArt,menu,unsent,icon,googleMark,picture,screen,remember,preferences,prefButton,today,activeRound,row,dashboard,empty,wire,onboard,scene};
 })();

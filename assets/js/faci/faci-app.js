@@ -216,7 +216,9 @@ function readOnlyDetail(room,content){
 }
 detailTabHtml=function(r){
  if(!active())return old.detailTabHtml(r);
- if(state.detailTab==='assets'&&window.Facilities)return (state.pub.operations?.assets||[]).filter(a=>a.position.spaceUuid===r.spaceUuid).map(a=>'<button class="btn opItem" data-room-asset="'+esc(a.id)+'">'+esc(a.name+' · '+a.status)+'</button>').join('')||'<p>연결된 자산이 없습니다.</p>';
+ const assets=r.spaceUuid?(state.pub.operations?.assets||[]).filter(a=>a.position.spaceUuid===r.spaceUuid):[];
+ const assetRow=a=>'<button class="btn opItem" data-room-asset="'+esc(a.id)+'"><span>'+esc(a.name)+'</span><small>'+esc(a.status)+' →</small></button>';
+ if(state.detailTab==='assets')return assets.map(assetRow).join('')||'<p>연결된 자산이 없습니다.</p>';
  if(state.detailTab==='equipment'&&currentFloor()?.operational) {
   const retained=Object.entries(state.pub.equipmentByDrawing).flatMap(([id,items])=>id===state.floorId?[]:
     items.filter(item=>item.roomId===r.id).map(item=>({item,drawing:V.model.drawings.get(id)})));
@@ -227,7 +229,10 @@ detailTabHtml=function(r){
  if(state.detailTab!=='basic')return old.detailTabHtml(r);
  const profile=window.PlanReview?.profile(state.pub.operations||{},r.spaceUuid);
  const values=[...(profile?Object.entries(PlanReview.labels).map(([k,l])=>[l,profile[k]]):[]),['학교 호실코드',r.roomCode],['실제 호실번호',r.no],['호실명',r.name],['호실약칭',r.shortName],['호실용도',r.usage],['시설구분',r.facilityClass],['관리부서',r.department],['수업사용부서',r.teachingDepartment],['배정',r.assignee],['수용인원',r.capacity],['학교 등록 면적',area(r.areaM2)],['등록 면적(평)',r.areaPyeong],['도면 제공 면적',area(r._ppkg?.object.areaM2)],['기하 계산 면적',area(P.polygonAreaM2(r._ppkg?.object.polygon))],['사용유무',r.inUse==null?'미입력':r.inUse?'사용':'미사용'],['비고',r.notes]];
- return `${r.ppkgReadOnly?'':'<button class="btn fullBtn" data-area-card="'+esc(r.spaceUuid)+'">공간 분류 · 계단 연결</button>'}<dl class="infoGrid">${values.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v==null||v===''?'—':v)}</dd>`).join('')}</dl><details class="ppkg-link-info"><summary>도면 공간 연결</summary>${esc(r.spaceUuid||'UUID 없음 · 업무 연결 불가')}</details>`;
+ const installed=assets.filter(a=>Facilities.active(a));
+ const linked=installed.length?'<section class="fmInstalled"><b>공간 내 시설 · '+installed.length+'</b>'+installed.slice(0,3).map(assetRow).join('')+
+   (installed.length>3?'<button class="btn fullBtn" data-more-assets>시설 전체 보기 →</button>':'')+'</section>':'';
+ return `${r.ppkgReadOnly?'':'<button class="btn fullBtn" data-area-card="'+esc(r.spaceUuid)+'">공간 분류 · 계단 연결</button>'}${linked}<dl class="infoGrid">${values.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v==null||v===''?'—':v)}</dd>`).join('')}</dl><details class="ppkg-link-info"><summary>도면 공간 연결</summary>${esc(r.spaceUuid||'UUID 없음 · 업무 연결 불가')}</details>`;
 };
 roomEditHtml=function(r){
  const html=old.roomEditHtml(r);if(!active()||state.detailTab!=='basic')return html;

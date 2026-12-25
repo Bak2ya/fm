@@ -38,6 +38,9 @@ let onPlane=null,camera=home(),mode='flat',focusId='',pick=null,drag=null,pair='
 const hidden=new Map(),layer=a=>db().layers.find(l=>l.id===a.layer);
 const visible=a=>hidden.get(a.layer)??layer(a)?.visible;
 document.addEventListener('click',e=>{
+ if(A.active&&!state.roomEditDraft&&e.target.closest('[data-more-assets]')){
+  state.detailTab='assets';renderDetails();return;
+ }
  const button=e.target.closest('[data-room-asset]');
  if(button&&A.active&&!state.roomEditDraft)assetDetail(button.dataset.roomAsset);
 });
@@ -369,7 +372,12 @@ function assetDetail(id){
  const d=[...V.model.drawings.values()].find(v=>v.operational&&X.belongs(a,v));
  const events=db().events.filter(e=>e.kind==='asset'&&e.target===id);
  const values=[a.type,a.number,a.qr,roomName(a.position.zoneId||a.position.spaceUuid),a.department,a.owner,a.status,a.purchaseRef&&'예산·구매 '+a.purchaseRef,a.file].filter(Boolean);
- dialog(a.name,note(values.join(' · '))+'<details><summary>자산 식별 정보</summary>'+note('자산 ID '+a.id)+'</details>'+note(d?X.collision(d,a.position,V.model)||'운영 위치 연결':'이전 위치 보존 · 재배치 검토')+
+ const room=a.position.spaceUuid&&state.pub.spaces.find(r=>r.spaceUuid===a.position.spaceUuid);
+ const peers=room?db().assets.filter(x=>x.id!==id&&X.active(x)&&x.position.spaceUuid===room.spaceUuid):[];
+ const context=room?'<section class="fmInstalled"><b>'+esc([room.no,room.name||roomName(room.spaceUuid)].filter(Boolean).join(' · '))+'</b>'+
+  note([room.department,room.usage,room.capacity&&room.capacity+'명'].filter(Boolean).join(' · '))+
+  (peers.length?'<details><summary>같은 공간의 시설 · '+peers.length+'</summary>'+peers.map(x=>'<button type="button" class="btn opItem" data-room-asset="'+esc(x.id)+'">'+esc(x.name)+'<small>'+esc(x.status)+' →</small></button>').join('')+'</details>':'')+'</section>':'';
+ dialog(a.name,context+note(values.join(' · '))+'<details><summary>자산 식별 정보</summary>'+note('자산 ID '+a.id)+'</details>'+note(d?X.collision(d,a.position,V.model)||'운영 위치 연결':'이전 위치 보존 · 재배치 검토')+
  (a.qr?note('QR 공개 항목 미리보기 · '+Object.values(X.qrView(a)).join(' · ')):'')+
  button('opFiles','첨부 자료 '+(db().files||[]).filter(f=>f.asset===id).length)+(d&&X.active(a)&&!X.collision(d,a.position,V.model)?button('opLocate','위치 보기'):'')+
  (a.successor||a.predecessor?button('opRelated','교체 관계 보기'):'')+

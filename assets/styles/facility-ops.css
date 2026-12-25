@@ -165,3 +165,9 @@ label[for=photo36]:has(+ input:focus-visible){outline:2px solid var(--accent)}
 .planPhotos .planZoom[aria-expanded=true] img{height:auto;max-height:62vh}
 .planZoom:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .opDialog:has(.planNote) :is(.planReason,.smallText,.planNote){overflow-wrap:anywhere}
+
+.fmInstalled{background:var(--cm-soft);color:var(--text);padding:12px;border-radius:14px;margin:10px 0;overflow-wrap:anywhere}
+.fmInstalled .opItem.btn{background:var(--cm-paper);color:var(--text);border:none;white-space:normal;min-height:44px;height:auto;padding:8px 12px}
+.fmInstalled .opItem small{color:var(--accent);font-size:13px}
+.fmInstalled summary{padding:10px 0;cursor:pointer}
+.fmInstalled p:empty{display:none}

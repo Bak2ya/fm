@@ -28,7 +28,7 @@
 .fmChoice strong{display:block;font-weight:800;line-height:1.25}
 .fmChoice small{display:block;font-size:.7em;margin-top:.25em;line-height:1.3;color:var(--tone);letter-spacing:-.028em}
 .fmChoice:after{content:"";width:1em;height:1em;background:var(--action);clip-path:polygon(0 46%,82% 46%,48% 12%,53% 7%,96% 50%,53% 93%,48% 88%,82% 54%,0 54%);transition:transform .25s}
-.fmModel{grid-area:1/2/3/3;position:relative;width:97.5%;margin:2% 0 0 1.4%;filter:drop-shadow(0 .86vw .65vw #07132830)}
+.fmModel{grid-area:1/2/3/3;position:relative;width:97.5%;margin:2% 0 0 1.4%;filter:none}
 .fmModel img{width:100%;height:auto;display:block}
 .fmModel i{position:absolute;top:54.5%;left:44.9%;border-radius:50%;width:4%;aspect-ratio:1;border:2px solid var(--accent);opacity:0;animation:fmSignal 2.6s 1s 2 ease-out}
 #fmRecent{display:flex;gap:8px;flex-wrap:wrap}
@@ -122,7 +122,7 @@
 #welcome .feature{display:flex;position:relative;overflow:hidden;flex-direction:column;text-align:left;min-height:clamp(270px,21vw,338px);padding:clamp(20px,2vw,33px);border:1px solid var(--line);border-radius:26px;background:linear-gradient(135deg,var(--cm-raised),var(--surface));transition:transform .32s,box-shadow .32s}
 .feature strong{font-size:clamp(20px,1.55vw,28px);letter-spacing:-.048em}
 .feature span{font-size:clamp(15px,1vw,18px);margin-top:9px;color:var(--tone);line-height:1.55;max-width:19em}
-.feature img{position:absolute;right:0;bottom:-4%;height:67%;max-width:78%;object-fit:contain;filter:drop-shadow(0 10px 10px #14326520);transition:transform .45s}
+.feature img{position:absolute;right:0;bottom:-4%;height:67%;max-width:78%;object-fit:contain;filter:none;transition:transform .45s}
 .feature i{position:absolute;bottom:10%;left:8%;font-size:24px;font-style:normal;color:var(--action)}
 @media(hover:hover){#welcome .feature:hover{transform:translateY(-4px);box-shadow:0 12px 34px #14275517}.feature:hover img{transform:translate(-3%,-4%) rotate(-3deg)}}
 .offlineWord{font-size:24px;margin-bottom:26px}
@@ -133,7 +133,7 @@
 #modalHost .fmTour .modalHead{display:none}
 #modalHost .fmTour .modalBody{padding:0 26px 8px}
 .tour{outline:none;padding:25px 0 0}
-.tour img{height:min(28dvh,238px);max-width:90%;object-fit:contain;filter:drop-shadow(0 12px 12px #21477a18)}
+.tour img{height:min(28dvh,238px);max-width:90%;object-fit:contain;filter:none}
 .tour h2{font-size:clamp(22px,3vw,27px);letter-spacing:-.04em;margin:8px 0 12px}
 .tour p{font-size:16px;line-height:1.65;color:var(--muted);margin:0}
 .steps{display:flex;justify-content:center;gap:7px;margin:20px 0 6px}
@@ -177,3 +177,73 @@
 .modal:has(#cmOfflineStep) .cmIntro{border:0;background:var(--cm-card);padding:18px;border-radius:18px}
 #stepOwner{min-height:46px;width:100%;margin-top:10px;border-radius:13px}
 @media(forced-colors:active){#welcome :is(#newOrg,.fmChoice,.feature),#offlinePane button.startCard{border-color:ButtonText}}
+
+/* One moving floor plan. Static, stacked equivalent for touch layouts and reduced motion. */
+#fmTrack{overflow:clip}
+#fmTrack.moving::after{content:"";display:block;height:100svh}
+.moving #fmFrame{display:grid;position:sticky;top:var(--head);isolation:isolate}
+.moving :is(.fmFold,#fmFlow){grid-area:1/1}
+.moving .fmFold{overflow:visible}
+.moving .fmModel img{transform-origin:0 0}
+.moving .fmModel{pointer-events:none;z-index:1}
+.moving .fmFold :is(.fmWords,.fmChoices,#fmMore){opacity:var(--first,1)}
+.moving #fmFlow{opacity:var(--second,0);position:relative}
+.moving #flowAnchor img{visibility:hidden}
+#fmFlow{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:calc(100svh - var(--head));padding:22px 5%;text-align:center}
+#fmFlow small,#fmExplain small{color:var(--action);font-size:15px;font-weight:700}
+#fmFlow h2,#fmStory h2{font-size:clamp(30px,min(3.6vw,6svh),64px);letter-spacing:-.055em;line-height:1.22;text-align:center;margin:8px auto 0}
+#fmFlow>p,#fmOwnership>p{font-size:clamp(16px,1.3vw,22px);line-height:1.55;margin:12px auto;color:var(--tone)}
+#fmDiagram{display:grid;grid-template-columns:22% 56% 22%;align-items:center;width:min(100%,1370px);margin:clamp(10px,2svh,34px) auto;position:relative}
+#flowAnchor{position:relative;width:83%;margin:auto;aspect-ratio:1.5}
+#flowAnchor img{display:block;width:100%}
+#flowLines{width:100%;height:100%;position:absolute;inset:0;pointer-events:none}
+#flowLines path{fill:none;stroke:var(--line);stroke-width:1.6;vector-effect:non-scaling-stroke}
+#flowLines path.on{stroke:var(--action);stroke-dasharray:5 6}
+@media(prefers-reduced-motion:no-preference){#flowLines path.on{animation:fmTravel 2s linear infinite}}
+@keyframes fmTravel{to{stroke-dashoffset:-44}}
+#flowFrom,#flowTo{display:grid;grid-auto-rows:1fr;gap:8px;position:relative;z-index:2}
+#welcome :is(#fmDiagram,#fmModes) button{display:flex;gap:clamp(6px,.95vw,16px);align-items:center;text-align:left;padding:9px;border-radius:18px;font-weight:700;font-size:clamp(15px,1.44vw,23px)}
+#welcome :is(#fmDiagram,#fmModes) button:hover{background:var(--cm-hover)}
+#welcome :is(#fmDiagram,#fmModes) button[aria-pressed=true]{background:var(--wash);color:var(--action)}
+:is(#flowFrom,#flowTo) :is(img,.cmArt){width:clamp(44px,min(5.6vw,8.6svh),87px);flex:none;aspect-ratio:1;object-fit:contain}
+#fmDiagram em{display:block;line-height:1.25;font-style:normal;font-size:.8em;color:var(--tone);margin-top:4px;font-weight:500}
+#flowCaption{display:flex;align-items:center;justify-content:center;gap:16px;min-height:64px;width:min(100%,980px);border-top:1px solid var(--line);padding:12px 0 0;font-size:16px;line-height:1.5}
+#flowCaption b,#flowCaption a,#welcome #fmFlow>button{color:var(--action);font-weight:650;flex:none}
+#fmStory{gap:20px}
+#welcome #fmOwnership:not([hidden]){width:min(100%,1100px);display:block;margin:0 auto;padding:0;border-radius:0;background:none;border:0}
+#fmOwnership>p{text-align:center;margin:0 auto}
+.fmStorage{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6%;margin:4vh auto}
+#fmModes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#welcome #fmModes button{flex-direction:column;justify-content:center;gap:4px;padding:14px;font-size:17px}
+#fmOwnership #fmModes :is(img,.cmArt){width:80px;height:80px;object-fit:contain;margin:0}
+#fmExplain h3{font-size:clamp(26px,2.45vw,40px);letter-spacing:-.05em;margin:8px 0 14px}
+#fmExplain p{font-size:17px;margin:0}
+.fmPrice{padding:20px 0;border-block:1px solid var(--line);display:flex;gap:5%;align-items:center}
+.fmPrice strong{font-size:clamp(22px,2vw,32px);letter-spacing:-.045em;flex:none}
+#fmOwnership .fmPrice p{font-size:15px;margin:0}
+@media(max-height:760px) and (min-width:900px){
+ #fmFlow{padding-block:10px}
+ #fmDiagram{width:min(100%,1080px);margin:6px auto}
+ #fmFlow h2{font-size:36px}
+ #flowAnchor{width:78%}
+ #fmFlow>p{margin:6px auto}
+}
+@media(max-width:899px),(max-aspect-ratio:1/1){
+ #fmFlow{padding:42px 5%;scroll-margin:65px}
+ #fmDiagram{grid-template-columns:1fr;gap:10px}
+ #flowLines{display:none}
+ #flowFrom{grid-template-columns:repeat(3,1fr)}
+ #flowTo{grid-template-columns:repeat(4,1fr)}
+ #flowAnchor{width:min(70%,440px)}
+ #welcome #fmDiagram button{flex-direction:column;text-align:center;gap:4px;padding:8px 3px;font-size:clamp(13px,3.1vw,17px);border-radius:12px}
+ #flowCaption{flex-direction:column;gap:6px;font-size:15px;min-height:122px}
+ .fmStorage{grid-template-columns:1fr;gap:24px}
+ .fmPrice{display:block}.fmPrice strong{display:block;margin-bottom:12px}
+ #fmStory{padding:40px 5%}
+ #welcome #fmModes button{padding:9px;font-size:15px}
+}
+@media(max-width:550px){
+ #fmDiagram em{display:none}#fmFlow h2,#fmStory h2{font-size:clamp(23px,6.7vw,32px)}
+ #fmFlow>p,#fmOwnership>p{font-size:15px}
+ #flowFrom,#flowTo{gap:2px}
+}
