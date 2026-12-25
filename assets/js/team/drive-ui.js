@@ -13,7 +13,7 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
  const scriptURL=s=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]{10,250}\/exec$/.test(s);
  const validKey=s=>/^AIza[\w-]{35}$/.test(s);
  const profiles=()=>{try{return JSON.parse(localStorage.getItem(store)).filter(p=>p&&typeof p.label==='string'&&(validClient(p.client)||scriptURL(p.url)))}catch{return []}};
- let ui,box,profile,me,access='',until=0,openFile,base,timer,working=false,epoch=0;
+ let ui,box,profile,me,access='',until=0,openFile,base,original,timer,working=false,epoch=0;
  const scripts=new Map(),keys=new Map();
  function load(src){
   if(!scripts.has(src))scripts.set(src,new Promise((resolve,reject)=>{
@@ -78,7 +78,8 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
  const getMeta=id=>{need(validId(id),'잘못된 Drive 파일 ID예요.');return api('/'+id,{fields})};
  const limit=8000000;
  function checkFile(m){
-  need(m&&!m.trashed&&m.mimeType==='application/json'&&m.appProperties?.fm===fileType&&validId(m.appProperties.workspace)&&Number(m.size)<=limit,'이 프로젝트에서 만든 8 MB 이하의 시설관리 업무 파일을 선택하세요.');
+  need(m&&validId(m.id)&&typeof m.version==='string'&&/^\d+$/.test(m.version),'Drive 파일 버전을 확인할 수 없어요.');
+  need(!m.trashed&&m.mimeType==='application/json'&&m.appProperties?.fm===fileType&&validId(m.appProperties.workspace)&&Number(m.size)<=limit,'이 프로젝트에서 만든 8 MB 이하의 시설관리 업무 파일을 선택하세요.');
   need(m.capabilities?.canEdit,'이 계정에 파일 편집 권한이 없어요.');
  }
  function validate(d,m){
@@ -89,15 +90,46 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
   need(d.users.every(u=>u.rank===3&&u.enabled&&u.epoch===1)&&!d.emergency,'기관용 원본을 직접 열 수 없어요.');
   const user=d.users.find(u=>u.id===me.email);
   if(user)need(user.sub===me.sub,'등록된 Google 사용자와 달라요.');
-  else d.users.push({id:me.email,name:me.email,sub:me.sub,rank:3,epoch:1,enabled:true});
+  else return {...d,users:[...d.users,{id:me.email,name:me.email,sub:me.sub,rank:3,epoch:1,enabled:true}]};
   return d;
  }
- async function read(m){
-  checkFile(m);
-  const doc=await api('/'+m.id,{alt:'media'});
-  const after=await getMeta(m.id);
-  need(m.version===after.version,'읽는 동안 파일이 바뀌었어요. 다시 열어 주세요.');
-  return validate(doc,after);
+ // Drive may advance version even when the JSON is unchanged. Re-read only
+ // the same file, and commit the final metadata and content as one snapshot.
+ function checkIdentity(meta,id,workspace){
+  checkFile(meta);
+  need(meta.id===id&&meta.appProperties.workspace===workspace,'작업 공간이 변경됐어요. 파일을 다시 확인하세요.');
+ }
+ const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ async function read(meta,id,workspace,expected){
+  const delays=[0,200,500,1000];
+  for(const wait of delays){
+   if(wait){
+    await new Promise(resolve=>setTimeout(resolve,wait));
+    meta=await getMeta(id);
+   }
+   checkIdentity(meta,id,workspace);
+   const source=await api('/'+id,{alt:'media'});
+   const after=await getMeta(id);
+   checkIdentity(after,id,workspace);
+   if(meta.version!==after.version)continue;
+   const doc=validate(source,after);
+   // Compare the file itself, before adding a first-time editor to the view.
+   if(expected)need(same(source,expected),'저장하려던 내용과 Drive 원본이 달라요. 다시 저장하기 전에 최신 원본과 버전 기록을 확인하세요.');
+   return {meta:after,doc,source};
+  }
+  throw Error('Drive 파일 버전이 계속 바뀌어 내용을 확인하지 못했어요. 잠시 후 최신 원본을 확인하세요.');
+ }
+ function useFile(file){
+  openFile=file.meta;base=file.doc;original=file.source;
+ }
+ async function verifyCurrent(){
+  const meta=await getMeta(openFile.id);
+  checkIdentity(meta,openFile.id,base.key);
+  if(meta.version!==openFile.version){
+   const fresh=await read(meta,openFile.id,base.key);
+   need(same(fresh.source,original),conflict);
+   openFile=fresh.meta;
+  }
  }
  function json(d){const b=new Blob([JSON.stringify(d)],{type:'application/json'});need(b.size<=limit,'작업 파일이 8 MB를 넘어요. 자료를 나눠 주세요.');return b}
  async function create(name,parent,allowOffline){
@@ -115,9 +147,25 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
   const sep='fm_'+crypto.randomUUID();
   const body=new Blob(['--'+sep+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(metadata),
    '\r\n--'+sep+'\r\nContent-Type: application/json\r\n\r\n',json(doc),'\r\n--'+sep+'--\r\n'],{type:'multipart/related; boundary='+sep});
-  const m=await api('',{uploadType:'multipart',fields},{method:'POST',body});
-  need(m.appProperties?.workspace===doc.key,'생성 결과를 확인하려면 목록에서 다시 열어 주세요.');
-  await open(m.id);
+  // Once the POST leaves the browser, never offer a second creation as a retry.
+  screen('작업 공간 만드는 중','<p role="status">Drive에 파일을 만들고 저장한 내용을 확인하고 있어요.</p>');
+  let created;
+  try{
+   created=await api('',{uploadType:'multipart',fields},{method:'POST',body});
+   checkIdentity(created,created?.id,doc.key);
+   await open(created.id,doc);
+  }catch(e){
+   if(e.expired)throw e;
+   const known=validId(created?.id)&&created.appProperties?.workspace===doc.key;
+   screen('작업 공간 확인','<p>'+ui.esc(name)+'</p><p>'+(known?
+    '파일은 만들어졌어요. 같은 파일을 다시 열어 내용을 확인하세요.':
+    '먼저 최근 작업에서 파일이 만들어졌는지 확인하세요. 다시 만들면 같은 이름의 파일이 생길 수 있어요.')+'</p>'+
+    (known?ui.button('reopenCreated','만든 파일 다시 열기','primary'):'')+
+    ui.button('toSpaces','최근 작업 보기',known?'plain':'primary'));
+   if(known)bind('reopenCreated',()=>open(created.id,doc));
+   bind('toSpaces',spaces);
+   throw e;
+  }
  }
  async function list(){
   let pageToken='',files=[];
@@ -128,10 +176,12 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
   }while(pageToken);
   return files;
  }
- async function open(id){
-  const meta=await getMeta(id),doc=await read(meta);
-  openFile=meta;base=doc;
-  try{await ui.connect()}catch(e){base=openFile=null;throw e}
+ async function open(id,expected){
+  const meta=await getMeta(id);
+  checkFile(meta);
+  const file=await read(meta,id,expected?.key??meta.appProperties.workspace,expected);
+  useFile(file);
+  try{await ui.connect()}catch(e){original=base=openFile=null;throw e}
  }
  const conflict='다른 곳에서 원본이 바뀌었어요. 덮어쓰지 않았어요. 새로고침 후 미전송과 요청함을 확인하세요.';
  async function rpc(message){
@@ -140,26 +190,28 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
   if(message.op==='backup')return {backup:JSON.stringify(base)};
   const snapshot=()=>({data:E.snapshot(base,me.email)});
   if(message.op==='read'){
-   const meta=await getMeta(id);checkFile(meta);
-   need(meta.appProperties.workspace===base.key,'작업 공간이 변경됐어요.');
-   if(meta.version!==current.version){
-    const fresh=await read(meta);
-    need(fresh.seq>=base.seq,'원본이 이전 버전이에요. 작업 공간을 다시 열어 주세요.');
-    base=fresh;openFile=meta;
+   const meta=await getMeta(id);
+   checkIdentity(meta,id,base.key);
+   const changed=meta.version!==current.version;
+   if(changed){
+    const fresh=await read(meta,id,base.key);
+    need(fresh.doc.seq>=base.seq,'원본이 이전 버전이에요. 작업 공간을 다시 열어 주세요.');
+    useFile(fresh);
    }
+   if(changed||el('driveStatus')?.classList.contains('danger'))status('Drive 연결됨');
    return snapshot();
   }
   need(['request','review','inventory','add'].includes(message.op)&&message.account===me.email,'직접 연결에서 지원하지 않는 작업이에요.');
   const next=E.command(base,me.email,message,new Date().toISOString());
   if(base.seq===next.seq)return snapshot();
-  const body=json(next),pre=await getMeta(id);
-  checkFile(pre);need(pre.version===current.version&&pre.appProperties.workspace===base.key,conflict);
+  const body=json(next);
+  await verifyCurrent();
   status('Drive에 저장 중…');
   try{
    const written=await api('/'+id,{uploadType:'media',fields},{method:'PATCH',body});
-   const saved=await read(written);
-   need(JSON.stringify(next)===JSON.stringify(saved),'다른 변경이 감지됐어요. Drive 버전 기록과 현재 원본을 비교하세요.');
-   openFile=written;base=saved;status('Drive 저장 확인 · r'+base.seq);
+   status('저장한 내용 확인 중…');
+   useFile(await read(written,id,base.key,next));
+   status('Drive 저장 확인 · r'+base.seq);
    return snapshot();
   }catch(e){status('저장 결과 확인 필요',true);throw e}
  }
@@ -320,7 +372,7 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
    (keys.get(profile.client)?button('folderPicker',me.domain?'폴더 선택 · 공유 드라이브 포함':'폴더 선택'):'')+
    '<p>이 위치에 일반 업무용 JSON 파일 하나를 만들어요. 파일을 볼 수 있는 사람은 모든 기록을 볼 수 있어요. '+(me.domain?'같은 기관의 편집자는 전체 관리자로 작업할 수 있어요.':'개인 작업은 본인만 앱에서 열 수 있어요.')+'</p>'+
    '<label><input type="checkbox" id="allowOffline"> 연결이 끊겨도 이 탭에서 임시 기록 허용</label>'+
-   button('createSpace','만들고 열기','primary')+back());
+   button('createSpace','Drive에 만들고 열기','primary')+back());
   el('spaceName').focus({preventScroll:true});
   bind('folderPicker',async()=>{
    const f=await pick(true);if(!f)return;
@@ -331,7 +383,7 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
  }
  function unsaved(){return ui.hasPending()||working}
  function stop(){
-  epoch++;clearTimeout(timer);me=profile=base=openFile=null;access='';until=0;
+  epoch++;clearTimeout(timer);me=profile=original=base=openFile=null;access='';until=0;
   ui.clearSession();
  }
  function logout(){
@@ -353,13 +405,13 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
    clearTimeout(timer);
    need(!ui.inSurvey(),'재물조사 화면의 동기화를 눌러 주세요.');
    if(ui.pending())await ui.flush();
-   else {const meta=await getMeta(openFile.id);checkFile(meta);need(meta.version===openFile.version,conflict)}
+   else await verifyCurrent();
    status('Drive 저장 확인 · r'+base.seq);
   });
   bind('renewDrive',async()=>{await authorize(true);el('renewDrive').hidden=true;status('다시 연결됐어요. 미전송을 확인하세요.')});
   bind('cloudSwitch',async()=>{
    need(!unsaved(),'먼저 미전송을 저장하고 재물조사를 동기화하세요.');
-   ui.clearSession();openFile=base=null;await spaces();
+   ui.clearSession();original=openFile=base=null;await spaces();
   });
  }
  function init(context){

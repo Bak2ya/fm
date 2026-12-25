@@ -1,4 +1,4 @@
-# FacilityManager v0.25.0 · Build 32
+# FacilityManager v0.25.1 · Build 33
 
 [앱 실행](https://bak2ya.github.io/fm/) · [사용 안내](../README.md)
 
@@ -18,6 +18,10 @@
 4. **새 작업 공간 만들기**에서 내 드라이브를 쓰거나 **최근 작업**에서 다시 엽니다. 다른 폴더 또는 파일을 직접 고르려면 같은 프로젝트에서 Google Picker API를 켜고 해당 API 전용 브라우저 키를 추가합니다. 웹사이트 제한은 실제 사용 사이트(예를 들어 `https://bak2ya.github.io/*`)와 선택 창 `https://docs.google.com/*`로 한정하세요. 공유 드라이브는 Workspace와 해당 폴더의 파일 추가 권한이 필요합니다.
 5. ID는 이 브라우저에 보관합니다. 선택 항목인 키는 기억을 켠 경우에만 기기에 남습니다. 같은 웹 원본의 다른 앱이 읽을 수 있으므로 신뢰하는 개인 기기에서만 사용하세요. 설정 내보내기에는 키가 빠집니다. 받은 설정의 출처와 Google 동의 화면에서 앱 이름을 확인하세요. 다른 프로젝트로 바꾸면 이전 파일이 목록에 보이지 않을 수 있습니다.
 6. 연결한 프로젝트 단위의 API 한도와 사용자별 제한 및 Drive 저장 용량이 각각 적용됩니다. 한 프로젝트를 함께 쓰는 사람은 그 프로젝트의 한도를 공유합니다. [Drive 한도](https://developers.google.com/workspace/drive/api/guides/quotas)와 [Picker 설정](https://developers.google.com/workspace/drive/picker/guides/web-picker)을 확인하세요. 공식 웹은 공통 ID와 키를 제공하지 않습니다.
+
+### 파일 생성과 저장 확인
+
+Drive에 만든 직후 확인이 지연되면 **만든 파일 다시 열기**를 누르세요. 이 버튼이 보이지 않으면 **최근 작업 보기**에서 먼저 확인하세요. 저장 중 다른 변경이 감지되면 미전송 내용을 보관하고 최신 원본과 비교하세요. 같은 파일을 다시 만들 필요는 없습니다.
 
 ### 어디까지 함께 사용할 수 있나요?
 
