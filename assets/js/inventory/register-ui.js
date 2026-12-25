@@ -102,7 +102,7 @@ function importer(host,accept,local){
 let reader;
 function stop(){reader?.reset();reader=null}
 function open(host,ctx){
- const admin=ctx.me.rank===3,local=ctx.local;
+ const admin=ctx.me.rank===3,local=ctx.local,memory=ctx.trial||ctx.memory;
  let roundId=ctx.round,dept='',r,pending=[],storageKey,locked=false;
  const obs=new MutationObserver(()=>{if(!host.isConnected||!panel.isConnected){if(!document.getElementById('regVideo'))stop();obs.disconnect()}});
  host.innerHTML='<div class="registry" id="regMain"></div><p role="alert" id="regError"></p>';obs.observe(document.body,{childList:true,subtree:true});
@@ -120,7 +120,7 @@ function open(host,ctx){
   $('regBody').innerHTML='<p>'+esc(r.start+' – '+r.end)+' · '+r.rows.length+'건'+(r.closed?' · 마감':'')+'</p>'+
   (!admin&&!r.closed?'<details '+(!dept?'open':'')+'><summary>담당자 신청 · '+esc(ctx.me.id)+'</summary>'+field('regApplicant','이름',ctx.me.name)+field('regDept','학과·부서명')+btn('regApply','재물조사 담당자 신청')+r.members.map(x=>'<p>'+esc(x.dept+' · '+x.state)+'</p>').join('')+'</details>':'')+
   (admin?'<details><summary>본부 취합 · 제출 '+r.submissions.filter(x=>!x.reopened).length+' / '+depts.length+'</summary>'+
-   (!local&&!ctx.trial?btn('regLink','공통 참여 링크'):'')+
+   (!local&&!ctx.trial&&!ctx.direct?btn('regLink','공통 참여 링크'):'')+
    depts.map(d=>'<p>'+esc(d)+' · '+r.rows.filter(x=>x.dept===d&&r.scans.some(s=>s.dept===d&&s.code===x.code)).length+' / '+r.rows.filter(x=>x.dept===d).length+(r.submissions.some(x=>x.dept===d&&!x.reopened)?' · 제출':'')+'</p>').join('')+
    r.members.map((x,i)=>'<p>'+esc([x.name,x.id,x.dept,x.state].join(' · '))+(!r.closed&&x.state!=='반려'?(x.state==='대기'?btn('yes'+i,'승인'):'')+btn('no'+i,'반려'):'')+'</p>').join('')+
    btn('regCSV','대조표 CSV')+btn('regRaw','스캔 원장 CSV')+(!r.closed?btn('regClose','회차 마감'):'')+'</details>':'')+
@@ -144,7 +144,7 @@ function open(host,ctx){
    const place=action==='sync'?[val('siteBuilding'),val('siteRoom'),val('site')]:null;
    if(place){
     const synced=new Set(payload.events.map(e=>e.id));
-    const all=ctx.trial?pending:JSON.parse(localStorage.getItem(storageKey)||'[]');
+    const all=memory?pending:JSON.parse(localStorage.getItem(storageKey)||'[]');
     persist(all.filter(e=>!synced.has(e.id)));
    }
    if(action==='create')roundId=payload.round;
@@ -153,24 +153,24 @@ function open(host,ctx){
   }finally{locked=false}
  }
  function setup(rows){
-  $('regBody').innerHTML='<h3>기준 대장 '+rows.length+'건</h3>'+field('roundTitle','조사명')+'<div class="regGrid">'+field('roundStart','시작일',today(),'date')+field('roundEnd','종료일',today(),'date')+'</div><p>한국 시간 기준 · 번호, 품명, 소속, 건물, 장소, 수량만 등록합니다. '+(local?'FACI 일반 영역에 기록합니다.':'기관 공동 저장소에 전송합니다.')+'</p>'+btn('roundCreate','회차 개설',true);
+  $('regBody').innerHTML='<h3>기준 대장 '+rows.length+'건</h3>'+field('roundTitle','조사명')+'<div class="regGrid">'+field('roundStart','시작일',today(),'date')+field('roundEnd','종료일',today(),'date')+'</div><p>한국 시간 기준 · 번호, 품명, 소속, 건물, 장소, 수량만 등록합니다. '+(local?'FACI 일반 영역에 기록합니다.':ctx.direct?'선택한 Drive 파일에 전송합니다.':'기관 공동 저장소에 전송합니다.')+'</p>'+btn('roundCreate','회차 개설',true);
   on('roundCreate',()=>act('create',{round:uuid(),rows,title:val('roundTitle'),start:val('roundStart'),end:val('roundEnd')}));
  }
  function persist(xs){
-  if(!ctx.trial){if(xs.length)localStorage.setItem(storageKey,JSON.stringify(xs));else localStorage.removeItem(storageKey)}
-  pending=xs;if(ctx.trial)ctx.buffer[storageKey]=xs;
+  if(!memory){if(xs.length)localStorage.setItem(storageKey,JSON.stringify(xs));else localStorage.removeItem(storageKey)}
+  pending=xs;if(memory)ctx.buffer[storageKey]=xs;
  }
  function fieldView(){
   const rows=r.rows.filter(x=>x.dept===dept),locations=uniq(rows.map(x=>JSON.stringify([x.building,x.room])));
   const submitted=r.submissions.some(x=>x.dept===dept&&!x.reopened);
   storageKey=JSON.stringify(['fm.pending',ctx.key,ctx.me.id,ctx.me.epoch,r.id,dept]);
-  pending=ctx.trial?ctx.buffer[storageKey]||[]:JSON.parse(localStorage.getItem(storageKey)||'[]');
+  pending=memory?ctx.buffer[storageKey]||[]:JSON.parse(localStorage.getItem(storageKey)||'[]');
   const active=!r.closed&&!submitted;
   const pendingMessage=(!active&&pending.length)?'<p role="alert">제출 전에 전송되지 않은 기록이 있습니다. 기기 기록을 저장하고 관리자에게 문의하세요.</p>':'';
   $('regField').innerHTML=pendingMessage+(active?pick('site','현재 공간',[['','직접 입력'],...locations.map((v,i)=>[i,JSON.parse(v).filter(Boolean).join(' · ')||'미지정'])])+
    '<div class="regGrid">'+field('siteBuilding','건물')+field('siteRoom','방·복도 등 현장 위치')+'</div>'+
    '<video id="regVideo" playsinline muted hidden></video><div class="regLine">'+btn('regCam','카메라 켜기')+field('barcode','바코드 · 직접 입력')+btn('regAdd','기록')+'</div>'+
-   '<p>카메라는 대장 번호를 연속 두 번 읽으면 기록합니다. 대장 외 번호는 직접 확인하세요. 묶음은 총수량을 한 사람이 확인합니다. 다른 수량은 충돌로 남습니다. 미전송 번호와 위치는 이 브라우저에 남습니다.</p>':'<p>제출 완료</p>')+
+   '<p>카메라는 대장 번호를 연속 두 번 읽으면 기록합니다. 대장 외 번호는 직접 확인하세요. 묶음은 총수량을 한 사람이 확인합니다. 다른 수량은 충돌로 남습니다. 미전송 번호와 위치는 '+(memory?'이 탭에서만 유지됩니다. 닫기 전에 동기화하세요.':'이 브라우저에 남습니다.')+'</p>':'<p>제출 완료</p>')+
    '<div id="scanStatus" role="status"></div><div class="regLine">'+(active?btn('regSync',local?'FACI에 반영':'동기화',true)+btn('regSubmit','부서 제출'):admin&&!r.closed?btn('reopen','제출 취소'):'')+btn('regQueue','기기 기록 CSV')+'</div><div id="regResults"></div>';
   const byCode=new Map(rows.map(x=>[x.code,x])),item=code=>byCode.get(code),view=()=>({...r,scans:[...r.scans.filter(x=>x.dept===dept),...pending]});
   function results(message=''){
@@ -188,6 +188,7 @@ function open(host,ctx){
    }));
   }
   function scan(raw){
+   ok(!ctx.direct||ctx.allowOffline||navigator.onLine,'이 작업 공간은 인터넷 연결 후 기록할 수 있어요.');
    if(!val('siteRoom'))throw Error('현재 위치를 입력하세요.');
    if(/^https?:/.test(raw))throw Error('시설 QR입니다. 재산 스티커의 바코드를 읽어 주세요.');
    const code=raw.trim(),building=val('siteBuilding'),room=val('siteRoom');
@@ -199,8 +200,8 @@ function open(host,ctx){
    ok(Number.isSafeInteger(count)&&count>0,'양의 정수를 입력하세요.');
    ok(code.length<=100&&!/[\x00-\x1f]/.test(code)&&building.length<=100&&room.length<=140,'번호와 위치 길이를 확인하세요.');
    const event={id:uuid(),dept,code,room,building,count,observed:new Date().toISOString()};
-   if(!ctx.trial)pending=JSON.parse(localStorage.getItem(storageKey)||'[]');
-   persist([...pending,event]);if(ctx.trial)ctx.buffer[storageKey]=pending;
+   if(!memory)pending=JSON.parse(localStorage.getItem(storageKey)||'[]');
+   persist([...pending,event]);if(memory)ctx.buffer[storageKey]=pending;
    $('barcode').value='';results(code+' · '+(row?R.status(view(),row).result:'대장 외'));
   }
   on('site',()=>{const [b,a]=val('site')?JSON.parse(locations[+val('site')]):['',''];$('siteBuilding').value=b;$('siteRoom').value=a},'onchange');

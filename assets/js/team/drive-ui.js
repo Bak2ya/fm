@@ -1,0 +1,383 @@
+/* Direct Drive uses Google's file permissions. Only trusted full-file editors
+   belong here. A scoped participant must use the institution host instead. */
+if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!window.google?.script?.run){
+ window.FMCloud=(()=>{
+ 'use strict';
+ const el=id=>document.getElementById(id),E=teamEngine_(),params=new URLSearchParams(location.search);
+ const need=(v,m)=>{if(!v)throw Error(m)};
+ const store='fm.drive.profiles.v1',scope='https://www.googleapis.com/auth/drive.file';
+ const fileType='FM-Drive-1',folderMime='application/vnd.google-apps.folder';
+ const fields='id,name,version,trashed,driveId,size,mimeType,parents,capabilities(canEdit,canAddChildren),appProperties';
+ const validId=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{8,180}$/.test(s);
+ const validClient=s=>typeof s==='string'&&/^\d{4,24}-[\w-]{5,150}\.apps\.googleusercontent\.com$/.test(s);
+ const scriptURL=s=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]{10,250}\/exec$/.test(s);
+ const validKey=s=>/^AIza[\w-]{35}$/.test(s);
+ const profiles=()=>{try{return JSON.parse(localStorage.getItem(store)).filter(p=>p&&typeof p.label==='string'&&(validClient(p.client)||scriptURL(p.url)))}catch{return []}};
+ let ui,box,profile,me,access='',until=0,openFile,base,timer,working=false,epoch=0;
+ const scripts=new Map(),keys=new Map();
+ function load(src){
+  if(!scripts.has(src))scripts.set(src,new Promise((resolve,reject)=>{
+   const node=document.createElement('script'),fail=()=>{scripts.delete(src);node.remove();reject(Error('Google 모듈을 불러오지 못했어요. 인터넷 연결과 기관의 차단 설정을 확인하세요.'))};
+   const timeout=setTimeout(fail,18000);
+   node.onload=()=>{clearTimeout(timeout);resolve()};node.onerror=()=>{clearTimeout(timeout);fail()};
+   node.src=src;node.async=true;document.head.append(node);
+  }));
+  return scripts.get(src);
+ }
+ const gis=()=>load('https://accounts.google.com/gsi/client');
+ function status(t,bad=false){
+  const n=el('driveStatus');if(n){n.textContent=t;n.classList.toggle('danger',bad)}
+ }
+ function expired(){
+  access='';until=0;
+  if(el('renewDrive'))el('renewDrive').hidden=false;else if(me)consent();
+  status('연결 만료 · 다시 연결해 주세요.',true);
+  return Object.assign(Error('Google 연결이 만료됐어요. 이 탭에서 같은 계정으로 다시 연결하세요.'),{expired:true});
+ }
+ function token(){if(!access||Date.now()>=until)throw expired();return access}
+ async function identity(bearer){
+  const res=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+bearer},cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(15000)});
+  need(res.ok,'Google 계정을 확인하지 못했어요. 다시 로그인하세요.');
+  const u=await res.json();
+  need(u.email_verified===true&&u.email&&u.sub,'인증된 Google 계정이 필요해요.');
+  return {email:u.email.toLowerCase(),sub:u.sub,domain:u.hd||''};
+ }
+ async function authorize(drive){
+  const marker=epoch;
+  if(!window.google?.accounts?.oauth2){await gis();throw Error('로그인 준비를 마쳤어요. 다시 눌러 주세요.')}
+  const response=await new Promise((resolve,reject)=>{
+   const fail=e=>reject(Error(e.type==='popup_failed_to_open'?'브라우저에서 이 사이트의 팝업을 허용하세요.':'연결을 취소했거나 기관에서 허용하지 않았어요. 다시 시도할 수 있어요.'));
+   const client=google.accounts.oauth2.initTokenClient({client_id:profile.client,
+    scope:'openid email'+(drive?' '+scope:''),include_granted_scopes:false,
+    ...(drive?{login_hint:me.sub,prompt:''}:{prompt:'select_account'}),
+    callback:r=>r.error?fail(r):resolve(r),error_callback:fail});
+   client.requestAccessToken();
+  });
+  const u=await identity(response.access_token);
+  need(marker===epoch,'연결을 다시 시작하세요.');
+  if(!drive){me=u;return}
+  need(u.sub===me.sub&&u.email===me.email&&u.domain===me.domain,'처음 로그인한 계정과 같은 계정을 선택하세요.');
+  need(response.scope?.split(' ').includes(scope),'파일 연결 권한이 필요해요. Drive 연결을 다시 눌러 주세요.');
+  access=response.access_token;until=Date.now()+Math.max(0,Number(response.expires_in||3600)-30)*1000;
+ }
+ async function api(path,query={},opts={}){
+  const write=!!opts.body;
+  const url='https://www.googleapis.com/'+(write?'upload/':'')+'drive/v3/files'+path+'?'+new URLSearchParams({supportsAllDrives:true,...query});
+  let res;
+  try{
+   const bearer=token();
+   res=await fetch(url,{...opts,headers:{...opts.headers,Authorization:'Bearer '+bearer},redirect:'error',cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(30000)});
+   need(bearer===access,'다시 로그인하세요.');
+  }catch(e){if(e.expired)throw e;throw Error(write?'저장 결과를 확인할 수 없어요. 새로고침으로 원본부터 확인하세요.':'Drive에 연결할 수 없어요. 인터넷 연결을 확인하세요.')}
+  if(res.status===401)throw expired();
+  if(res.status===403||res.status===429)throw Error('Drive 권한이나 사용 한도를 확인하세요. 선택한 계정에 편집 권한이 필요해요.');
+  if(res.status===404)throw Error('파일을 찾을 수 없어요. Google 선택창에서 다시 선택하거나 접근 권한을 확인하세요.');
+  need(res.ok,'Drive 요청 실패 ('+res.status+') · 다시 열어 결과를 확인하세요.');
+  return res.json();
+ }
+ const getMeta=id=>{need(validId(id),'잘못된 Drive 파일 ID예요.');return api('/'+id,{fields})};
+ const limit=8000000;
+ function checkFile(m){
+  need(m&&!m.trashed&&m.mimeType==='application/json'&&m.appProperties?.fm===fileType&&validId(m.appProperties.workspace)&&Number(m.size)<=limit,'이 프로젝트에서 만든 8 MB 이하의 시설관리 업무 파일을 선택하세요.');
+  need(m.capabilities?.canEdit,'이 계정에 파일 편집 권한이 없어요.');
+ }
+ function validate(d,m){
+  checkFile(m);
+  need(d?.format===fileType&&d.version===1&&d.key===m.appProperties.workspace&&typeof d.name==='string'&&Number.isSafeInteger(d.seq)&&d.seq>=0&&
+   ['users','records','journal','requests'].every(k=>Array.isArray(d[k]))&&Array.isArray(d.rounds||[])&&typeof d.allowOffline==='boolean','시설관리 업무 파일이 손상됐거나 형식이 달라요.');
+  need(d.domain?me.domain&&d.domain===me.domain:me.sub===d.owner,'개인 작업은 개설자만, 기관 작업은 같은 Workspace의 담당자만 열 수 있어요.');
+  need(d.users.every(u=>u.rank===3&&u.enabled&&u.epoch===1)&&!d.emergency,'기관용 원본을 직접 열 수 없어요.');
+  const user=d.users.find(u=>u.id===me.email);
+  if(user)need(user.sub===me.sub,'등록된 Google 사용자와 달라요.');
+  else d.users.push({id:me.email,name:me.email,sub:me.sub,rank:3,epoch:1,enabled:true});
+  return d;
+ }
+ async function read(m){
+  checkFile(m);
+  const doc=await api('/'+m.id,{alt:'media'});
+  const after=await getMeta(m.id);
+  need(m.version===after.version,'읽는 동안 파일이 바뀌었어요. 다시 열어 주세요.');
+  return validate(doc,after);
+ }
+ function json(d){const b=new Blob([JSON.stringify(d)],{type:'application/json'});need(b.size<=limit,'작업 파일이 8 MB를 넘어요. 자료를 나눠 주세요.');return b}
+ async function create(name,parent,allowOffline){
+  need(name&&name.length<=80,'작업 공간 이름을 입력하세요.');
+  const doc=E.create(crypto.randomUUID(),name,me.email,me.email);
+  doc.users[0].sub=me.sub;
+  Object.assign(doc,{format:fileType,owner:me.sub,domain:me.domain,self:true,allowOffline});
+  const metadata={name:'FM · '+name+'.json',mimeType:'application/json',appProperties:{fm:fileType,workspace:doc.key}};
+  if(parent){
+   const f=await getMeta(parent.id);
+   need(!f.trashed&&f.mimeType===folderMime&&f.capabilities?.canAddChildren,'이 폴더에 파일을 만들 수 없어요.');
+   need(me.domain||!f.driveId,'개인 계정은 내 드라이브를 사용하세요.');
+   metadata.parents=[f.id];
+  }
+  const sep='fm_'+crypto.randomUUID();
+  const body=new Blob(['--'+sep+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(metadata),
+   '\r\n--'+sep+'\r\nContent-Type: application/json\r\n\r\n',json(doc),'\r\n--'+sep+'--\r\n'],{type:'multipart/related; boundary='+sep});
+  const m=await api('',{uploadType:'multipart',fields},{method:'POST',body});
+  need(m.appProperties?.workspace===doc.key,'생성 결과를 확인하려면 목록에서 다시 열어 주세요.');
+  await open(m.id);
+ }
+ async function list(){
+  let pageToken='',files=[];
+  do{
+   const r=await api('',{q:"trashed = false and appProperties has { key='fm' and value='FM-Drive-1' }",fields:'nextPageToken,incompleteSearch,files('+fields+')',pageSize:100,spaces:'drive',orderBy:'modifiedTime desc',includeItemsFromAllDrives:true,...(pageToken?{pageToken}:{})});
+   files.push(...r.files);pageToken=r.nextPageToken;
+   need(!r.incompleteSearch&&files.length<=2000,'목록을 모두 가져올 수 없어요. 파일을 직접 선택하세요.');
+  }while(pageToken);
+  return files;
+ }
+ async function open(id){
+  const meta=await getMeta(id),doc=await read(meta);
+  openFile=meta;base=doc;
+  try{await ui.connect()}catch(e){base=openFile=null;throw e}
+ }
+ const conflict='다른 곳에서 원본이 바뀌었어요. 덮어쓰지 않았어요. 새로고침 후 미전송과 요청함을 확인하세요.';
+ async function rpc(message){
+  need(base&&openFile,'작업 공간을 다시 열어 주세요.');
+  const current=openFile,id=current.id;
+  if(message.op==='backup')return {backup:JSON.stringify(base)};
+  const snapshot=()=>({data:E.snapshot(base,me.email)});
+  if(message.op==='read'){
+   const meta=await getMeta(id);checkFile(meta);
+   need(meta.appProperties.workspace===base.key,'작업 공간이 변경됐어요.');
+   if(meta.version!==current.version){
+    const fresh=await read(meta);
+    need(fresh.seq>=base.seq,'원본이 이전 버전이에요. 작업 공간을 다시 열어 주세요.');
+    base=fresh;openFile=meta;
+   }
+   return snapshot();
+  }
+  need(['request','review','inventory','add'].includes(message.op)&&message.account===me.email,'직접 연결에서 지원하지 않는 작업이에요.');
+  const next=E.command(base,me.email,message,new Date().toISOString());
+  if(base.seq===next.seq)return snapshot();
+  const body=json(next),pre=await getMeta(id);
+  checkFile(pre);need(pre.version===current.version&&pre.appProperties.workspace===base.key,conflict);
+  status('Drive에 저장 중…');
+  try{
+   const written=await api('/'+id,{uploadType:'media',fields},{method:'PATCH',body});
+   const saved=await read(written);
+   need(JSON.stringify(next)===JSON.stringify(saved),'다른 변경이 감지됐어요. Drive 버전 기록과 현재 원본을 비교하세요.');
+   openFile=written;base=saved;status('Drive 저장 확인 · r'+base.seq);
+   return snapshot();
+  }catch(e){status('저장 결과 확인 필요',true);throw e}
+ }
+ async function pick(folder){
+  const key=keys.get(profile.client);
+  need(key,'Google 연결 설정에서 이 프로젝트의 Picker 키를 입력하세요.');
+  await load('https://apis.google.com/js/api.js');
+  await new Promise((resolve,reject)=>gapi.load('picker',{callback:resolve,onerror:()=>reject(Error('Google 파일 선택창을 불러오지 못했어요.')),timeout:15000,ontimeout:()=>reject(Error('파일 선택창이 응답하지 않아요.'))}));
+  const p=google.picker;
+  const view=shared=>{
+   const v=new p.DocsView(p.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(folder).setMimeTypes(folder?folderMime:'application/json');
+   if(shared)v.setEnableDrives(true);
+   return v.setLabel(shared?'공유 드라이브':'내 드라이브');
+  };
+  return new Promise((resolve,reject)=>{
+   const builder=new p.PickerBuilder().setAppId(profile.client.split('-')[0]).setDeveloperKey(key).setOAuthToken(token()).setLocale('ko').addView(view(false));
+   if(me.domain)builder.addView(view(true));
+   const picker=builder.setCallback(result=>{
+    if(result.action==='picked'||result.action==='cancel'){picker.dispose();resolve(result.docs?.[0])}
+    else if(result.action==='error'){picker.dispose();reject(Error('선택창 오류 · Picker 키와 제한 주소를 확인하세요.'))}
+   }).build();picker.setVisible(true);
+  });
+ }
+ function linkFor(p){
+  const u=new URL(p.url);
+  for(const k of ['task','round','target'])if(params.has(k))u.searchParams.set(k,params.get(k));
+  return u.href;
+ }
+ const keyName=c=>'fm.picker.'+c;
+ const attr=' autocomplete="off" autocapitalize="none" spellcheck="false"';
+ const home='<a class="cloudBack" href="./">처음으로</a>';
+ const back=()=>ui.button('driveBack','이전','plain');
+ function screen(title,html){
+  box.innerHTML='<small>FacilityManager · '+ui.esc(me?.email||'Google 연결')+'</small><h1 tabindex="-1">'+title+'</h1>'+html;
+  box.querySelector('h1').focus({preventScroll:true});
+  window.scrollTo(0,0);
+  el('contextTitle').textContent='Google 연결';
+  el('logout').hidden=!me;el('logout').textContent='로그아웃';
+ }
+ function bind(id,fn){
+  ui.bind(id,async()=>{
+   const b=el(id);b.disabled=true;b.setAttribute('aria-busy','true');
+   try{await fn()}finally{b.disabled=false;b.removeAttribute('aria-busy')}
+  });
+ }
+ function setup(old={}){
+  const {esc,button}=ui;
+  screen('연결 설정','<p>기관이 준 설정을 가져오거나 자체 프로젝트를 등록하세요. 설정은 이 주소와 브라우저에서만 사용해요.</p>'+
+   '<details id="importBox"><summary>기관 설정 파일 가져오기</summary><label>설정 파일<input id="importProfile" type="file" accept=".json"></label></details>'+
+   '<label>표시 이름<input id="profileLabel" maxlength="60" placeholder="내 시설관리" value="'+esc(old.label)+'"></label>'+
+   '<label>연결 방식<select id="profileType"><option value="drive">Google Drive 직접 연결</option><option value="script">기관 Apps Script</option></select></label>'+
+   '<div id="directOptions"><label>웹 OAuth 클라이언트 ID<input id="clientId"'+attr+' placeholder="…apps.googleusercontent.com"></label>'+
+   '<label>Picker 웹 키 · 선택<input id="pickerKey" type="password"'+attr+' placeholder="폴더를 직접 고를 때만 필요"></label>'+
+   '<label><input type="checkbox" id="keepKey"> 개인 기기에 제한된 웹 키 기억</label>'+
+   '<p>로그인 주소는 <strong>'+esc(location.origin)+'</strong>이에요. ID와 키는 같은 프로젝트에서 발급받으세요. 비밀번호나 OAuth 보안 비밀번호는 입력하지 마세요.</p>'+
+   '<details><summary>Google 설정 방법</summary><ol><li>내 프로젝트에서 Drive API를 켜고 웹 OAuth 클라이언트의 승인된 JavaScript 원본에 위 주소를 추가하세요.</li><li>테스트 중에는 사용할 계정을 테스트 사용자로 등록하세요.</li><li>폴더 선택이 필요하면 Picker API를 켜고 해당 API와 위 주소/* 및 https://docs.google.com/*로 제한한 브라우저 키를 준비하세요.</li></ol><a target="_blank" rel="noopener noreferrer" href="https://console.cloud.google.com/auth/clients">Google Cloud에서 설정하기 ↗</a></details></div>'+
+   '<label id="scriptOptions" hidden>기관 웹앱 주소<input type="url" id="scriptUrl" placeholder="https://script.google.com/macros/s/…/exec"'+attr+'></label>'+
+   '<p>신뢰하는 기관 설정만 등록하세요. 키 기억은 같은 사이트의 다른 앱도 읽을 수 있어요. 설정 파일에는 키가 포함되지 않아요.</p>'+
+   button('saveProfile','저장하고 계속','primary')+(old.label?button('exportProfile','연결 설정 내보내기')+button('removeProfile','이 기기에서 설정 삭제','plain'):'')+back());
+  function toggle(){
+   el('directOptions').hidden=el('profileType').value==='script';
+   el('scriptOptions').hidden=!el('directOptions').hidden;
+  }
+  function populate(p){
+   el('profileLabel').value=p.label||'';el('profileType').value=p.url?'script':'drive';toggle();
+   el('scriptUrl').value=p.url||'';el('clientId').value=p.client||'';
+   el('pickerKey').value=keys.get(p.client)||localStorage.getItem(keyName(p.client))||'';
+   el('keepKey').checked=!!localStorage.getItem(keyName(p.client));
+  }
+  populate(old);el('profileType').onchange=toggle;
+  box.oninput=()=>{if(el('clientId'))ui.tell('')};
+  el('importProfile').onchange=()=>ui.run(async()=>{
+   const file=el('importProfile').files[0];need(file&&file.size<3000,'시설관리 연결 설정 파일을 선택하세요.');
+   let data;try{data=JSON.parse(await file.text())}catch{}
+   need(data?.format==='FM-Connect-1'&&typeof data.label==='string'&&(data.url?scriptURL(data.url):validClient(data.client)),'시설관리 연결 설정 형식이 아니에요.');
+   populate(data);el('importBox').open=false;ui.tell('주소와 이름을 확인한 뒤 저장하세요.');
+  });
+  bind('driveBack',start);
+  bind('saveProfile',()=>{
+   const label=el('profileLabel').value.trim(),url=el('scriptUrl').value.trim(),client=el('clientId').value.trim(),k=el('pickerKey').value.trim();
+   const direct=el('profileType').value==='drive';
+   need(label&&label.length<=60,'표시 이름을 입력하세요.');
+   need(direct?validClient(client)&&(!k||validKey(k)):scriptURL(url),'웹 클라이언트 ID, Picker 키 또는 기관용 /exec 주소를 확인하세요.');
+   const p=direct?{label,client}:{label,url};
+   const rest=profiles().filter(x=>x.label!==old.label);
+   need(!rest.some(x=>x.label===label||(direct?x.client===client:x.url===url)),'이미 등록된 이름이나 연결이에요.');
+   localStorage.setItem(store,JSON.stringify([...rest,p]));
+   if(old.client&&old.client!==p.client){keys.delete(old.client);localStorage.removeItem(keyName(old.client))}
+   if(direct){
+    keys.set(client,k);
+    if(k&&el('keepKey').checked)localStorage.setItem(keyName(client),k);
+    else localStorage.removeItem(keyName(client));
+   }
+   start();
+  });
+  bind('removeProfile',()=>{
+   if(!confirm('이 기기의 연결 설정만 삭제할까요? Drive 파일과 Google 접근 승인은 유지돼요.'))return;
+   localStorage.setItem(store,JSON.stringify(profiles().filter(x=>x.label!==old.label)));
+   if(old.client){keys.delete(old.client);localStorage.removeItem(keyName(old.client))}
+   start();
+  });
+  bind('exportProfile',()=>{
+   const data={format:'FM-Connect-1',label:old.label,client:old.client,url:old.url};
+   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.download='FacilityManager-connection.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  });
+ }
+ function start(){
+  const ps=profiles(),{button,esc}=ui;
+  screen(ps.length?'연결할 곳을 선택하세요':'Google로 시작하기',
+   (ps.length?'<p>Drive 직접 연결은 일반 업무용이에요. 부서별 권한이 필요하면 기관에서 제공한 연결을 선택하세요.</p>':
+   '<p>내 Google 프로젝트나 기관에서 받은 설정을 한 번 등록하세요. 사용량은 연결한 프로젝트에 집계돼요.</p>')+
+   ps.map((p,i)=>'<div class="drivePair"><button id="profile'+i+'"><strong>'+esc(p.label)+'</strong><small>'+(p.url?'기관 업무 열기':'Google로 로그인')+'</small></button><button id="editProfile'+i+'" aria-label="'+esc(p.label)+' 설정">설정</button></div>').join('')+
+   button('addProfile',ps.length?'다른 연결 추가':'연결 설정하기',ps.length?'plain':'primary')+
+   '<details><summary>어떤 정보를 사용하나요?</summary><p>이메일과 계정 식별자로 본인을 확인해요. Drive 연결은 다음 단계에서 선택해요. 기관용 웹앱은 해당 기관의 Google 정책을 따라요. 비밀번호와 출입정보는 올리지 마세요.</p></details>'+
+   button('workspaceDemo','예시로 체험','plain')+home);
+  bind('workspaceDemo',()=>{const u=new URL(location.href);u.searchParams.delete('drive');u.searchParams.set('demo','');location.assign(u)});
+  bind('addProfile',()=>setup());
+  ps.forEach((p,i)=>{
+   bind('editProfile'+i,()=>setup(p));
+   bind('profile'+i,async()=>{
+    if(p.url){location.assign(linkFor(p));return}
+    profile=p;
+    if(!keys.has(p.client))keys.set(p.client,localStorage.getItem(keyName(p.client))||'');
+    await authorize(false);consent();
+   });
+  });
+  if(ps.some(p=>p.client)){
+   const buttons=ps.flatMap((p,i)=>p.client?[el('profile'+i)]:[]);
+   buttons.forEach(b=>b.disabled=true);
+   gis().catch(()=>ui.tell('Google 로그인 준비에 실패했어요. 인터넷 연결을 확인하세요.',true)).finally(()=>buttons.forEach(b=>b.disabled=false));
+  }
+ }
+ function consent(){
+  screen('Drive에 연결할까요?','<p>이 앱이 만든 파일과 직접 선택한 파일만 읽고 저장해요. FACI·도면 원본과 보안 자료는 자동으로 전송하지 않아요.</p><p>일반 업무 목록과 재물조사 기록, 작성 계정은 선택한 Drive에 저장돼요. 공유 폴더에서는 열람 범위를 먼저 확인하세요.</p>'+ui.button('authorizeDrive','Drive 연결하기','primary')+ui.button('otherLogin','다른 계정 선택','plain'));
+  bind('authorizeDrive',async()=>{await authorize(true);await spaces()});
+  bind('otherLogin',logout);
+ }
+ async function spaces(){
+  const {button,esc}=ui;
+  screen('작업 공간','<p role="status">최근 작업 공간을 불러오고 있어요…</p>');
+  let files=[];
+  try{files=await list()}catch(e){consent();throw e}
+  const key=keys.get(profile.client);
+  screen('작업 공간','<p>'+esc(profile.label)+' · '+(me.domain?'Workspace':'개인 계정')+'</p>'+
+   button('newSpace','새 작업 공간 만들기','primary')+
+   (key?button('pickFile','Drive에서 파일 선택'):'<p>폴더 선택은 연결 설정에 Picker 웹 키를 추가하면 쓸 수 있어요.</p>')+
+   '<h2>최근 작업</h2>'+(files.length?files.map((f,i)=>'<button class="cloudRow" id="space'+i+'">'+esc(f.name)+'<small>'+(f.driveId?'공유 드라이브':'내 드라이브 또는 공유 파일')+' · '+esc(f.id.slice(-6))+'</small></button>').join(''):'<p>아직 이 앱으로 만든 업무 파일이 없어요.</p>')+
+   button('reloadSpaces','목록 새로고침','plain')+home);
+  files.forEach((f,i)=>bind('space'+i,()=>open(f.id)));
+  bind('newSpace',createForm);bind('reloadSpaces',spaces);
+  bind('pickFile',async()=>{const file=await pick(false);if(file)await open(file.id)});
+ }
+ function createForm(){
+  let parent;
+  const {button}=ui;
+  screen('새 작업 공간','<label>작업 공간 이름<input id="spaceName" maxlength="80" placeholder="예시 기관 시설관리"></label>'+
+   '<h2>저장 위치</h2><p id="folderLabel">내 드라이브</p>'+
+   (keys.get(profile.client)?button('folderPicker',me.domain?'폴더 선택 · 공유 드라이브 포함':'폴더 선택'):'')+
+   '<p>이 위치에 일반 업무용 JSON 파일 하나를 만들어요. 파일을 볼 수 있는 사람은 모든 기록을 볼 수 있어요. '+(me.domain?'같은 기관의 편집자는 전체 관리자로 작업할 수 있어요.':'개인 작업은 본인만 앱에서 열 수 있어요.')+'</p>'+
+   '<label><input type="checkbox" id="allowOffline"> 연결이 끊겨도 이 탭에서 임시 기록 허용</label>'+
+   button('createSpace','만들고 열기','primary')+back());
+  el('spaceName').focus({preventScroll:true});
+  bind('folderPicker',async()=>{
+   const f=await pick(true);if(!f)return;
+   parent=f;el('folderLabel').textContent=f.name;
+  });
+  bind('createSpace',()=>create(el('spaceName').value.trim(),parent,el('allowOffline').checked));
+  bind('driveBack',spaces);
+ }
+ function unsaved(){return ui.hasPending()||working}
+ function stop(){
+  epoch++;clearTimeout(timer);me=profile=base=openFile=null;access='';until=0;
+  ui.clearSession();
+ }
+ function logout(){
+  if(unsaved()){ui.tell('미전송 기록이 있어요. 먼저 저장하거나 동기화한 뒤 로그아웃하세요.',true);return}
+  stop();start();ui.tell('이 탭에서 로그아웃했어요.');
+ }
+ function scheduleQueue(){
+  clearTimeout(timer);status('저장 대기 중');
+  timer=setTimeout(()=>{if(!ui.pending()||!navigator.onLine)return;if(ui.isBusy())return scheduleQueue();if(ui.inSurvey()){status('일반 업무 미전송 · 조사 후 Drive 저장');return}el('saveDrive')?.click()},1800);
+ }
+ function tools(){
+  const {button}=ui;
+  const row=document.createElement('div');row.id='cloudTools';el('work').prepend(row);
+  row.innerHTML=button('cloudSwitch','작업 공간')+button('saveDrive','Drive 저장','primary')+button('renewDrive','다시 연결')+'<span id="driveStatus" role="status"></span><small></small>';
+  row.querySelector('small').textContent=(base.allowOffline?'탭 내 임시 작업 허용':'온라인 전용')+' · 한 번에 한 명씩 편집하세요.';
+  el('renewDrive').hidden=true;
+  status('Drive 연결됨');
+  bind('saveDrive',async()=>{
+   clearTimeout(timer);
+   need(!ui.inSurvey(),'재물조사 화면의 동기화를 눌러 주세요.');
+   if(ui.pending())await ui.flush();
+   else {const meta=await getMeta(openFile.id);checkFile(meta);need(meta.version===openFile.version,conflict)}
+   status('Drive 저장 확인 · r'+base.seq);
+  });
+  bind('renewDrive',async()=>{await authorize(true);el('renewDrive').hidden=true;status('다시 연결됐어요. 미전송을 확인하세요.')});
+  bind('cloudSwitch',async()=>{
+   need(!unsaved(),'먼저 미전송을 저장하고 재물조사를 동기화하세요.');
+   ui.clearSession();openFile=base=null;await spaces();
+  });
+ }
+ function init(context){
+  ui=context;box=document.createElement('div');
+  const login=el('login');login.className='cloudLogin directLogin';
+  for(const child of login.children)child.hidden=true;
+  login.append(box);start();
+  window.addEventListener('pagehide',()=>{epoch++;access='';until=0;clearTimeout(timer)});
+  window.addEventListener('pageshow',e=>{if(e.persisted&&me){if(base)expired();else consent()}});
+ }
+ return {direct:true,init,logout,tools,scheduleQueue,unsaved,get allowOffline(){return !!base?.allowOffline},
+  async rpc(m){
+   if(m.op==='backup')return rpc(m);
+   need(!working,'다른 작업이 끝난 뒤 시도하세요.');
+   working=true;
+   try{return await rpc(m)}
+   catch(e){if(m.op!=='read'&&!e.expired)status('저장 확인 필요',true);throw e}
+   finally{working=false}
+  }};
+ })();
+}

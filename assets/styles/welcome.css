@@ -157,3 +157,7 @@ html:is([data-theme=dark],[data-theme=black]) #modalHost .modal.fmTour{--accent:
 html[data-theme=black] #modalHost .modal.fmTour{background:#000}
 #modalHost .fmTour .modalBody{background:transparent}
 #modalHost .fmTour #nextSlide{color:#fff;background:#145bff}
+.fmCredits{display:flex;align-items:center;justify-content:center;gap:0 20px;flex-wrap:wrap;padding-top:14px;border-top:1px solid color-mix(in srgb,var(--tone) 18%,transparent);font-size:14px;color:var(--tone)}
+.fmCredits a{color:inherit;text-decoration:none;padding-block:12px}
+.fmCredits a:hover,#welcome .fmCredits button:hover{color:var(--blue);text-decoration:underline}
+.fmPolicy p{line-height:1.65;word-break:keep-all}

@@ -15,7 +15,7 @@ let special=['report','fire'].includes(entry.get('task'))?entry.get('task'):'';
 const titles={report:'시설 이상 신고',fire:'소방시설 점검',inventory:'재물조사'};
 by('contextTitle').textContent=titles[entry.get('task')]||'공동 운영';
 const local=!googleHost&&location.hostname==='127.0.0.1'&&location.port!=='8765'&&!new URLSearchParams(location.search).has('demo');
-const provider=cloud?'Google Drive':googleHost?'Google Workspace':local?'이 컴퓨터의 공동 서버':'예시 · 저장 안 됨';
+const provider=cloud?.direct?'전체 편집':cloud?'Google Drive':googleHost?'Google Workspace':local?'이 컴퓨터의 공동 서버':'예시 · 저장 안 됨';
 let data,account,secret,trial,when,offline=false,auto=true,queue=[],tab='업무',busy=false,cacheKey,cacheName,selected,toastTimer;
 try{document.documentElement.dataset.theme=localStorage.getItem('facilitymanager.theme')||'system'}catch{}
 function tell(msg,err=false){
@@ -27,12 +27,15 @@ async function run(fn,quiet=false){
  if(busy)return;
  busy=true;if(!quiet)tell('');
  try{await fn()}catch(e){
+
+  if(cloud?.direct&&e.expired){tell(e.message,true);return}
   if(cloud&&e.expired){
    if(queue.length){tell('로그인이 만료됐어요. 미전송 기록을 유지하려면 이 탭을 열어 두고 새 탭에서 같은 계정으로 로그인한 뒤 다시 보내세요.',true);return}
    clearSession();location.replace('/api/login'+location.search);return
   }
   if(data&&/접근이 해제|권한이 변경|접속 키를 확인|기관 계정 확인 불가/.test(e.message))clearSession();
-  tell(e.message||'작업을 마치지 못했습니다.',true)
+  tell(e.message||'작업을 마치지 못했습니다.',true);
+  if(cloud?.direct&&!by('login').hidden)by('error').scrollIntoView({block:'nearest'})
  }
  finally{
   busy=false;
@@ -142,20 +145,26 @@ const show=v=>typeof v==='boolean'?(v?'사용':'미사용'):String(v);
 const describe=(r,v=E.display(r))=>r.kind==='asset'?v.replace(/ · (.+)$/,(_,id)=>' · '+title(record(id))):v;
 const pending=q=>['대기','보류','접수'].includes(q.status);
 function indicator(){
- by('user').textContent=(cloud?data.name+' · ':'')+[...new Set([data.me.name,E.roles[data.me.rank]||"조사 신청자"])].join(' · ');
+ by('user').textContent=cloud?.direct?data.name+' · '+data.me.id:(cloud?data.name+' · ':'')+[...new Set([data.me.name,E.roles[data.me.rank]||"조사 신청자"])].join(' · ');
  by('stamp').textContent='r'+data.seq+' · '+date(when);
  const urgent=data.requests.filter(q=>q.status==='접수'&&q.type==='긴급 신고').length;
  by('urgent').textContent=urgent?'긴급 신고 '+urgent+'건 · 요청함에서 확인하세요.':'';
  by('network').textContent=(offline?'오프라인 사본':'마지막 연결 성공')+' · 미전송 '+queue.reduce((n,x)=>n+x.length,0)+'건'+(offline&&googleHost?' · 이 탭에서만 보관':'');
 }
 async function flush(){
+ const keep=cloud?.direct&&tab!=='미전송';
  check(navigator.onLine,'연결 후 다시 시도하세요.');
  await rpc({op:'read'});offline=false;
  while(queue.length){
   const items=queue[0];
   await cmd({op:'request',items});queue.shift();await save();
  }
- await save();render();tell('최신 원본 확인 완료 · 요청 결과를 확인하세요.');
+ await save();
+ if(keep){
+  indicator();
+  if(by('tab1'))by('tab1').textContent='요청함'+(data.requests.some(pending)?' · 확인':'');
+  tell(data.requests.some(q=>q.status==='충돌')?'충돌이 있어요. 요청함에서 확인하세요.':'저장했어요. 다음 작업 전 새로고침으로 최신 값을 확인하세요.');
+ }else{render();tell('최신 원본 확인 완료 · 요청 결과를 확인하세요.')}
 }
 async function refresh(){
  if(auto&&queue.length)return flush();
@@ -172,12 +181,13 @@ function render(){
  const tabs=data.me.rank<0?[]:['업무','요청함','미전송'];if(data.me.rank===3)tabs.push('기관 설정');
  tabs.push('재물조사');if(data.designated)tabs.push('비상 이양');
  const tabId=(t,i)=>t==='재물조사'?'tabInventory':t==='비상 이양'?'tabEmergency':'tab'+i;
- by('nav').innerHTML=tabs.map((t,i)=>button(tabId(t,i),t+(t==='요청함'&&n?' '+n:''))).join('');
+ by('nav').innerHTML=tabs.map((t,i)=>button(tabId(t,i),(cloud?.direct&&t==='기관 설정'?'작업 설정':t)+(t==='요청함'&&n?' '+n:''))).join('');
  tabs.forEach((t,i)=>{by(tabId(t,i)).setAttribute('aria-current',tab===t?'page':'false');bind(tabId(t,i),()=>{tab=t;render()})});
- by('contextTitle').textContent=tab==='업무'?(titles[special]||'공동 운영'):tab;
+ if(cloud?.direct)by('saveDrive').hidden=tab==='재물조사';
+ by('contextTitle').textContent=tab==='업무'?(titles[special]||'공동 운영'):cloud?.direct&&tab==='기관 설정'?'작업 설정':tab;
  if(tab==='재물조사'){
   const session=data.me,org=data.key;
-  FMRegister.open(by('body'),{me:session,key:org,trial:!!trial,buffer:rehearsal,link:async()=>cloud?cloud.address():googleHost?new Promise((ok,bad)=>google.script.run.withSuccessHandler(ok).withFailureHandler(bad).teamAddress()):location.origin+location.pathname,read:()=>data.rounds,round:entry.get('round')||location.hash.split('/')[2],send:async m=>{
+  FMRegister.open(by('body'),{me:session,key:org,trial:!!trial,allowOffline:cloud?.allowOffline,memory:!!cloud?.direct,direct:!!cloud?.direct,buffer:rehearsal,link:async()=>cloud?cloud.address():googleHost?new Promise((ok,bad)=>google.script.run.withSuccessHandler(ok).withFailureHandler(bad).teamAddress()):location.origin+location.pathname,read:()=>data.rounds,round:entry.get('round')||location.hash.split('/')[2],send:async m=>{
    check(!busy&&data?.key===org&&data.me.id===session.id,'계정과 연결을 확인하세요.');
    busy=true;try{await cmd(m);offline=false;indicator();await save()}catch(e){
     if(/접근이 해제|권한이 변경|접속 키를 확인|기관 계정 확인 불가/.test(e.message))clearSession();throw e
@@ -199,6 +209,7 @@ function tasks(){
  const heading=special?'<div class="taskHeading"><img src="assets/images/feature-'+(special==='fire'?2:0)+'.webp" alt=""><div><h2>'+titles[special]+'</h2><p>'+(special==='fire'?'설비를 선택하고 현장 점검 결과를 기록하세요.':'위치와 대상을 확인하세요. 긴급 상황은 즉시 현장 담당자에게 직접 연락하세요.')+'</p>'+button('allTasks','전체 업무 보기')+'</div></div>':'';
  const resetTask=()=>bind('allTasks',()=>{special='';selected=null;render()});
  if(!list.length&&special){b.innerHTML=heading+'<p>공유된 대상이 없습니다. 기관 관리자에게 문의하세요.</p>';resetTask();return}
+ if(!list.length&&cloud?.direct){b.innerHTML='<h2>첫 업무를 시작하세요</h2><p>시설관리에서 내보낸 일반 업무 목록을 추가하거나, 재물조사에서 대장을 등록하세요. FACI 파일은 이곳에 업로드하지 않아요.</p><div class="actions">'+button('firstImport','업무 목록 추가','primary')+button('firstSurvey','재물조사 열기')+'</div>';bind('firstImport',()=>{tab='기관 설정';render()});bind('firstSurvey',()=>{tab='재물조사';render()});return}
  if(!list.length){b.innerHTML='<h2>공유 대상이 없습니다</h2><p>시스템 관리자가 기관 설정에서 FACI의 공동 업무 목록을 추가하면 시작할 수 있습니다.</p>';return}
  b.innerHTML=heading+field('find','이름 · 위치 · QR ID 검색')+'<div id="editor"></div>';
  resetTask();
@@ -240,14 +251,18 @@ function tasks(){
 }
 const item=(r,type,value)=>({id:crypto.randomUUID(),target:r.id,revision:r.rev,base:E.display(r),type,value,offline:offline||!navigator.onLine||!!(!auto&&queue.length)});
 async function submit(items){
+ check(!cloud?.direct||cloud.allowOffline||navigator.onLine&&!offline,'이 작업 공간은 온라인에서만 기록할 수 있어요.');
  check(items.length&&items.length<=200,'1~200건을 선택하세요.');
  check(!queue.flat().some(q=>items.some(i=>i.target===q.target)),'이 대상의 미전송 요청을 먼저 확인하세요.');
  queue.push(items);
  try{await save()}catch(e){queue.pop();throw e}
+ if(cloud?.direct&&navigator.onLine&&!offline&&auto&&!items.some(x=>x.type.includes('신고'))){
+  indicator();cloud.scheduleQueue();tell('변경을 잠시 보관했어요. 곧 Drive에 저장해요.');return;
+ }
  tab='미전송';render();
  if(!auto&&queue.length>1){tell('이전 요청과 함께 보관했습니다. 미전송에서 직접 제출하세요.');return}
  if(offline||!navigator.onLine){tell('미전송에 보관했습니다. 긴급 시 별도로 현장에 연락하세요. 연결 후 제출 결과를 확인하세요.');return}
- tab='요청함';await flush();
+ tab=cloud?.direct?'미전송':'요청함';await flush();
 }
 function row(q){
  const r=record(q.target);
@@ -310,11 +325,11 @@ function settings(){
  by('body').innerHTML='<h2>공동 업무 목록</h2><p>FACI 설정에서 내보낸 목록에서 새 대상만 추가합니다. 기존 기록과 누락 항목은 그대로 유지합니다.</p>'+
  (trial||offline?'<p>체험 또는 오프라인에서는 변경할 수 없습니다.</p>':
  '<label>공동 업무 목록 파일<input id="listFile" type="file" accept=".json"></label>'+button('add','목록 확인 후 추가')+button('returnFile','FACI 검토용 결과 저장')+
- (googleHost?'<h2>공동 원본 백업</h2><p>기관의 승인된 비공개 공간에만 보관하세요. 계정, 조사와 이력이 포함됩니다.</p>'+button('downloadTeam','사본 내려받기')+button('autoTeam','폴더에 10분마다 백업')+button('stopTeam','중지')+'<p id="teamBackupState"></p>':'')+'<h2>사용자와 역할</h2>'+select('person','변경 대상',[['','새 사용자'],...people.map(u=>[u.id,u.name+' · '+(E.roles[u.rank]||'조사 신청자')+(u.enabled?'':' · 해제됨')])])+
+ (googleHost?'<h2>공동 원본 백업</h2><p>기관의 승인된 비공개 공간에만 보관하세요. 계정, 조사와 이력이 포함됩니다.</p>'+button('downloadTeam','사본 내려받기')+button('autoTeam','폴더에 10분마다 백업')+button('stopTeam','중지')+'<p id="teamBackupState"></p>':'')+(cloud?.direct?'<p>직접 연결은 전체 편집 담당자 전용이에요. Drive에서 권한을 관리하세요. 자기 요청은 직접 검토할 수 있어요. 부서별 제한은 기관 연결을 사용하세요.</p>':'<h2>사용자와 역할</h2>'+select('person','변경 대상',[['','새 사용자'],...people.map(u=>[u.id,u.name+' · '+(E.roles[u.rank]||'조사 신청자')+(u.enabled?'':' · 해제됨')])])+
  field('uid',googleHost?'기관 이메일':'개인 ID · 영문 소문자, 숫자 등 2자 이상',150)+field('name','표시 이름',60)+select('rank','역할',E.roles.slice(0,3).map((r,i)=>[i,r]))+
  '<div class="actions">'+button('grant',googleHost?'등록 · 권한 변경':'저장 · 새 접속 키 발급','primary')+button('revoke','접근 해제')+'</div>'+
  '<details><summary>승인 정책과 관리자 이양</summary><label><input type="checkbox" id="self" '+(data.self?'checked':'')+'>자기 요청 승인 허용</label>'+button('policy','승인 정책 저장')+
- (leads.length?select('next','새 시스템 관리자',leads.map(u=>[u.id,u.name+' · '+u.id]))+button('transfer','권한 이양')+button('designate','비상 이양 지정 · 기관 복구키 발급')+'<p>지정자 '+esc(data.lead||'없음')+' · 재발급 시 이전 키는 무효입니다. 기관에서 별도 보관하세요.</p>':'<p>이양하려면 활성 관리 책임자가 필요합니다.</p>')+'</details>')+
+ (leads.length?select('next','새 시스템 관리자',leads.map(u=>[u.id,u.name+' · '+u.id]))+button('transfer','권한 이양')+button('designate','비상 이양 지정 · 기관 복구키 발급')+'<p>지정자 '+esc(data.lead||'없음')+' · 재발급 시 이전 키는 무효입니다. 기관에서 별도 보관하세요.</p>':'<p>이양하려면 활성 관리 책임자가 필요합니다.</p>')+'</details>'))+
  '<details><summary>운영 이력 · 최근 100건</summary>'+data.journal.slice(-100).reverse().map(j=>'<p>'+esc([date(j.at),j.actor,j.action,JSON.stringify(j.detail)].join(' · '))+'</p>').join('')+'</details>';
  if(trial||offline)return;
  if(by('teamBackupState'))by('teamBackupState').textContent=driveStatus;
@@ -325,7 +340,7 @@ function settings(){
   await driveCopy();driveTimer=setInterval(()=>driveCopy().catch(()=>tell('공동 백업 실패 · 위치와 권한을 확인하세요.',true)),600000);
  });
  bind('stopTeam',()=>{stopDrive();by('teamBackupState').textContent=driveStatus});
- by('person').onchange=()=>{
+ if(by('person'))by('person').onchange=()=>{
   const u=people.find(x=>x.id===value('person'));by('uid').value=u?.id||'';by('uid').disabled=!!u;by('name').value=u?.name||'';by('rank').value=Math.max(0,u?.rank||0);
  };
  bind('returnFile',()=>{
@@ -374,11 +389,14 @@ by('where').textContent=googleHost?'기관 계정으로 연결합니다. 비밀�
 by('account').hidden=googleHost;by('account').querySelectorAll('input').forEach(x=>x.disabled=googleHost);
 by('try').hidden=googleHost||local;by('enter').hidden=!by('try').hidden;
 by('enter').onsubmit=e=>{e.preventDefault();run(connect)};
-bind('demo',example);bind('logout',()=>{if(!queue.length||confirm('미전송 요청이 남았습니다. 나갈까요?'))return exit()});bind('refresh',refresh);
-cloud?.init({connect,run,esc,button,bind,tell});
-window.addEventListener('offline',()=>{if(!data||trial)return;offline=true;indicator();tell('오프라인 · 변경은 미전송으로 보관합니다. 긴급 신고는 직접 연락하세요.',true)});
+bind('demo',example);bind('logout',()=>{if(cloud?.direct)return cloud.logout();if(!queue.length||confirm('미전송 요청이 남았습니다. 나갈까요?'))return exit()});bind('refresh',()=>cloud?.direct&&tab==='재물조사'?runSurveyRefresh():refresh());
+function runSurveyRefresh(){return rpc({op:'read'}).then(()=>{offline=false;render();tell('재물조사를 다시 열었어요. 미전송은 동기화로 보내세요.')})}
+cloud?.init({connect,run,esc,button,bind,tell,stopDrive,
+  hasPending:()=>!!queue.length||Object.values(rehearsal).some(rows=>rows?.length),
+  flush, clearSession, pending:()=>queue.length, isBusy:()=>busy, inSurvey:()=>tab==='재물조사'});
+window.addEventListener('offline',()=>{if(!data||trial)return;offline=true;indicator();tell(cloud?.direct&&!cloud.allowOffline?'오프라인 · 이 작업 공간은 연결 후 기록할 수 있어요.':'오프라인 · 변경은 미전송으로 보관합니다. 긴급 신고는 직접 연락하세요.',true)});
 window.addEventListener('online',()=>{if(busy)reconnectPending=true;else if(data&&!trial)run(reconnect)});
-window.addEventListener('beforeunload',e=>{if(queue.length&&(googleHost||trial)){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if((queue.length&&(googleHost||trial))||cloud?.unsaved?.()){e.preventDefault();e.returnValue=''}});
 // Never overwrite a form under the user's cursor. Requests keep their original revision.
 async function reconnect(){
  if(tab==="재물조사"){tell("연결 후 동기화로 기기 기록을 보내세요.");return}
@@ -390,7 +408,7 @@ async function reconnect(){
  offline=false;indicator();tell('다시 연결했습니다.'+(changed?' 새 기록이 있습니다. 입력을 마치고 새로고침하세요.':''),changed);
 }
 setInterval(()=>{
- if(!data||busy||trial||tab==="재물조사"||!navigator.onLine||document.hidden)return;
+ if(cloud?.direct||!data||busy||trial||tab==="재물조사"||!navigator.onLine||document.hidden)return;
  run(async()=>{
   if(offline||queue.length&&auto)return reconnect();
   const old=data;

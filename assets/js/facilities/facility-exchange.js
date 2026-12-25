@@ -119,11 +119,11 @@ function open(){
  const cloud=state.siteConfig?.googleService;
  const here=location.hostname==='127.0.0.1'&&location.port==='8768';
  const owner=admin()&&state.identity?.id===state.container.crypto.ownerId;
- dialog('공동 운영',note(cloud?'Google 계정으로 공동 업무를 엽니다.':here?'이 컴퓨터에서 실행 중인 공동 서버로 연결합니다.':'이 주소에서는 예시로 체험할 수 있습니다. 실제 업무는 기관에서 제공한 주소를 사용하세요.')+
- button('launchTeam',cloud?'Google로 시작하기':here?'공동 서버 화면 열기':'공동 운영 체험',true)+
+ dialog('공동 운영',note(cloud?'Google 계정으로 공동 업무를 엽니다.':here?'이 컴퓨터에서 실행 중인 공동 서버로 연결합니다.':'내 Drive에는 직접 고른 업무 목록만 저장합니다. 부서별 권한이 필요하면 기관의 연결 주소를 이용하세요.')+
+ button('launchTeam',cloud?'Google로 시작하기':here?'공동 서버 화면 열기':'Google로 시작하기',true)+(!cloud&&!here?button('launchDemo','예시로 체험'):'')+
  (owner?'<h3>독립 FACI와 교환</h3>'+note('기관의 공유 대상과 파일 수령자를 먼저 확인하세요. 업무 목록은 일반 정보이며 자동 전송되지 않습니다.')+button('publishList','공동 업무 목록 만들기')+
  '<h3>공동 업무 결과</h3><label class="opField">공동 결과 파일<input id="resultFile" type="file" accept=".json"></label>'+button('resultLoad','결과 비교'):''));
- bind('launchTeam',()=>window.open(cloud?new URL('/api/login',cloud).href:here?'team.html':'team.html?demo','_blank','noopener'));bind('publishList',exportUI);bind('resultLoad',review);
+ bind('launchTeam',()=>window.open(cloud?new URL('/api/login',cloud).href:here?'team.html':'team.html?drive=1','_blank','noopener'));bind('launchDemo',()=>window.open('team.html?demo','_blank','noopener'));bind('publishList',exportUI);bind('resultLoad',review);
 }
 bind('teamOpen',open);bind('teamStart',open);
 window.FacilityExchange={rooms,checked,roomsForShare,list,results};

@@ -40,3 +40,49 @@ body:has(.cloudLogin) header strong span{font-size:14px}
 .taskHeading button{font-size:14px}
 .fmTeam .utility #fmThemes{background:var(--paper)}
 body:has(.cloudLogin) .fmTeam [data-brand] span{font-size:inherit;color:inherit}
+.directLogin .drivePair{display:grid;grid-template-columns:1fr auto;gap:8px}
+.directLogin .drivePair button:first-child{text-align:left;background:color-mix(in srgb,var(--accent) 6%,var(--paper));border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.directLogin h1:focus{outline:none}
+.directLogin small{display:block;letter-spacing:-.02em}
+.directLogin button.plain{color:var(--accent);border:0;background:transparent}
+.directLogin summary,.directLogin a{color:var(--accent);padding:9px 0}
+.directLogin li{margin-bottom:10px}
+.directLogin details{font-size:14px;padding:6px 0;margin-block:10px}
+.directLogin label{margin:14px 0}
+.directLogin input[type=checkbox]{width:18px;min-height:18px;margin:0 7px 0 0}
+.directLogin #folderLabel{font-weight:600;color:var(--text)}
+.directLogin button[aria-busy=true]{cursor:progress}
+#cloudTools small{flex-basis:100%;line-height:1.6}
+#driveStatus{align-self:center;font-size:14px}
+#driveStatus:not(.danger){color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+body:has(.directLogin){--accent:#1758df;--on:white}
+:root[data-theme=dark] body:has(.directLogin),:root[data-theme=black] body:has(.directLogin){--accent:#91bcff;--on:#091535}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) body:has(.directLogin){--accent:#91bcff;--on:#091535}}
+.directLogin .cloudRow{position:relative;padding-right:38px}
+.directLogin .cloudRow:after{position:absolute;inset:50% 14px auto auto;transform:translateY(-50%)}
+.directLogin input:not([type=checkbox]){min-height:44px;padding:9px 12px}
+.directLogin .drivePair button:first-child small{margin-top:3px}
+.directLogin .drivePair button:first-child strong{color:var(--accent)}
+body:has(.directLogin) #work{word-break:keep-all}
+body:has(.directLogin) #cloudTools{align-items:center;margin:10px 0 4px}
+body:has(.directLogin) #user{overflow-wrap:anywhere}
+body:has(.directLogin) #work>.line:has(#user){order:-1}
+body:has(.directLogin) #work:not([hidden]){display:flex;flex-direction:column}
+body:has(.directLogin) #work>.line:has(#stamp){font-size:14px}
+body:has(.directLogin) #work #refresh{padding:4px 8px;border-color:transparent;color:var(--accent)}
+body:has(.directLogin) #work #network{font-size:13px}
+body:has(.directLogin) main{padding-bottom:32px}
+body:has(.directLogin:not([hidden])) #error:not(:empty){position:static;margin:12px 0;line-height:1.5}
+body:has(.directLogin) #work nav{display:flex;flex-wrap:wrap;gap:4px;padding-block:8px}
+body:has(.directLogin) nav button{font-size:14px;padding:6px;flex:1 0 auto}
+@media(max-width:540px){
+ #login.directLogin{padding:18px;margin-top:18px}
+ .directLogin h1{margin-block:8px 12px}
+ .directLogin p{font-size:14px;line-height:1.55}
+ .directLogin label{margin-block:10px}
+ body:has(.directLogin) .fmTeam{position:static}
+ body:has(.directLogin:not([hidden])) #contextTitle{display:none}
+ body:has(.directLogin) #work{padding:12px}
+ body:has(.directLogin) #provider{font-size:13px}
+}

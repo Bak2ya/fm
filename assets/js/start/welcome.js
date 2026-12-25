@@ -21,6 +21,8 @@ function jump(el,top=false){
  const smooth=!matchMedia('(prefers-reduced-motion:reduce)').matches;
  el.focus({preventScroll:true});overlay.scrollTo({top:top?0:get('fmStory').offsetTop-62,behavior:smooth?'smooth':'instant'});
 }
+get('fmTerms').onclick=()=>FacilityOps.dialog('이용 및 데이터 안내',
+ '<div class="fmPolicy"><h3>내 기기와 Google Drive</h3><p>도면과 FACI, 출입정보는 기기에서 관리해요. Drive에 연결하면 Google 계정 식별 정보로 사용자를 확인하고, 앱이 만들거나 직접 선택한 작업 파일만 읽고 저장해요. 업무 목록과 조사 기록에 비밀을 입력하지 마세요.</p><p>로그아웃하면 이 탭의 인증 정보가 사라져요. 연결 설정은 이 브라우저에서 지울 수 있어요. 파일 삭제와 공유 권한은 Drive에서, 앱 접근 해제는 Google 계정에서 관리해요.</p><h3>이용 범위</h3><p>개인과 기관, 기업의 자체 사용·수정과 설치·유지보수 대행은 무료예요. 제품이나 수정본의 유료 판매·납품, 유료 서비스 제공은 제작자의 사전 허가가 필요해요. 외부 구성 요소는 각각의 이용 조건을 따라 주세요.</p></div>');
 get('fmMore').onclick=()=>jump(get('fmStory').querySelector('h2'));
 get('fmTop').onclick=()=>jump(choice,true);
 get('brandTop').onclick=()=>{if(task||route)location.assign('./');else jump(choice,true)};
@@ -51,6 +53,10 @@ async function online(action=task){
  if(action&&action!=='work')params.set('task',action);
  if(action==='inventory'&&inv?.[2])params.set('round',inv[2]);
  if(service()&&navigator.onLine){location.assign(service()+'/api/login?'+params);return}
+ if(navigator.onLine&&!service()){
+  params.set('drive','1');
+  location.assign('team.html?'+params);return;
+ }
  FacilityOps.dialog(tasks[action]?.[0]||'Google로 시작하기',
  '<div class="registry fmNotice"><img src="assets/images/feature-'+(tasks[action]?.[2]??3)+'.webp" alt=""><h3>'+(navigator.onLine?'아직 Google 연결이 설정되지 않았어요.':'지금은 오프라인이에요.')+'</h3><p>'+(navigator.onLine?'기관의 초대 링크가 있다면 그 링크를 열어 주세요. 예시에서는 실제 계정이나 Drive를 사용하지 않아요.':'Google 로그인은 인터넷 연결이 필요해요. 이 기기의 FACI 파일은 계속 사용할 수 있어요.')+'</p></div>',
  btn('offlineInstead','오프라인 사용')+btn('workspaceDemo','예시로 체험',true));
@@ -92,7 +98,7 @@ function show(){
   if(role<0&&role!=null){main.textContent='재물조사 이어가기';choice.onclick=()=>online('inventory')}
  }else{
   title.innerHTML='공간을 한눈에,<br>관리는 더 쉽게.';desc.innerHTML='도면부터 시설 점검, 재물조사까지<br>우리 기관의 공간을 함께 관리하세요.';
-  main.textContent='Google로 시작하기';sub.textContent='Google Drive로 함께 관리해요';
+  main.textContent='Google로 시작하기';sub.textContent='내 계정 또는 기관에 연결해요';
  }
  const shortcuts=session&&role!=null;
  account.textContent=session?'내 계정':'로그인';
