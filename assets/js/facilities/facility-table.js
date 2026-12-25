@@ -17,7 +17,7 @@ function csv(text){
    row.push(value.trim());value='';assert(row.length<=256,'열이 너무 많습니다.');
    if(c!==separator){if(row.some(Boolean))rows.push(row);row=[];if(c==='\r'&&text[i+1]==='\n')i++}
   }else value+=c;
-  assert(rows.length<=10000,'한 번에 10,000행까지 읽습니다.');
+  assert(rows.length<=100001,'한 번에 100,001행까지 읽습니다.');
  }
  assert(!quoted,'CSV 따옴표가 닫히지 않았습니다.');return rows;
 }
@@ -37,7 +37,7 @@ function archive(bytes){
  return async name=>{
   const item=entries.get(name);if(!item)return null;
   const {method,length,size,at,crc}=item;
-  assert([0,8].includes(method)&&u32(at)===0x04034b50&&(total+=size)<=16*1024*1024,'Excel 압축 형식 또는 크기를 확인하세요.');
+  assert([0,8].includes(method)&&u32(at)===0x04034b50&&(total+=size)<=64*1024*1024,'Excel 압축 형식 또는 크기를 확인하세요.');
   const start=at+30+u16(at+26)+u16(at+28),raw=bytes.subarray(start,start+length);
   let stream=new Blob([raw]).stream();
   if(method===8)stream=stream.pipeThrough(new DecompressionStream('deflate-raw'));
@@ -75,7 +75,7 @@ async function read(file){
     if(v==null&&type!=='inlineStr'&&!nodes(c,'f').length)continue;
     assert(!nodes(c,'f').length&&type!=='e',ref+' 수식이나 오류를 확인한 후 값만 복사해 주세요.');
     const col=[...ref.match(/^[A-Z]+/)[0]].reduce((a,b)=>a*26+b.charCodeAt(0)-64,0)-1;
-    assert(col<256&&rows.length<10000,'시트는 256열, 10,000행까지 지원합니다.');
+    assert(col<256&&rows.length<100001,'시트는 256열, 100,001행까지 지원합니다.');
     const value=type==='s'?strings[Number(v)]:type==='inlineStr'?nodes(c,'t').map(t=>t.textContent).join(''):v;
     assert(value!=null,'공유 문자열 오류');row[col]=value.trim();
    }
@@ -124,5 +124,47 @@ function parse(rows,qr=false){
  }
  assert(result.length,'반영할 행이 없습니다.');return result;
 }
-window.FacilityTable={read,parse,csv,labels};
+// Workbook with explicit inline strings. A management code is always text.
+// ZIP32 headers use UTF-8 filenames, known sizes and no data descriptors.
+async function workbook(rows){
+ const encode=s=>new TextEncoder().encode(s);
+ const xml=s=>String(s??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/_x[\da-f]{4}_/gi,m=>'_x005F'+m).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+ const relationships=(type,target)=>'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/'+type+'" Target="'+target+'"/></Relationships>';
+ const sheet=['<worksheet xmlns="'+main+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="12" width="21" customWidth="1"/></cols><sheetData>'];
+ let batch='';
+ rows.forEach((line,i)=>{
+  batch+='<row r="'+(i+1)+'">'+line.map((v,j)=>{
+   const addr=String.fromCharCode(65+j)+(i+1);
+   return typeof v==='number'&&Number.isFinite(v)?'<c r="'+addr+'"><v>'+v+'</v></c>':'<c r="'+addr+'" t="inlineStr"><is><t xml:space="preserve">'+xml(v)+'</t></is></c>';
+  }).join('')+'</row>';
+  if(i%500===499){sheet.push(batch);batch=''}
+ });
+ sheet.push(batch+'</sheetData><autoFilter ref="A1:K'+rows.length+'"/></worksheet>');
+ const files=[
+  ['[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],
+  ['_rels/.rels',relationships('officeDocument','xl/workbook.xml')],
+  ['xl/workbook.xml','<workbook xmlns="'+main+'" xmlns:r="'+rel+'"><sheets><sheet name="재물조사" sheetId="1" r:id="rId1"/></sheets></workbook>'],
+  ['xl/_rels/workbook.xml.rels',relationships('worksheet','worksheets/sheet1.xml')],
+  ['xl/worksheets/sheet1.xml',sheet]
+ ];
+ const zip=[],directory=[],crcTable=Uint32Array.from({length:256},(_,c)=>{for(let i=0;i<8;i++)c=c&1?(c>>>1)^0xedb88320:c>>>1;return c});
+ const short=n=>[n&255,(n>>>8)&255],long=n=>[...short(n),...short(n>>>16)];
+ let pos=0;
+ for(const [path,body] of files){
+  const blob=new Blob(Array.isArray(body)?body:[body]),name=encode(path),raw=new Uint8Array(await blob.arrayBuffer());
+  let crc=-1;for(const b of raw)crc=(crc>>>8)^crcTable[(crc^b)&255];
+  let bytes=raw,method=0;
+  if(typeof CompressionStream==='function')try{
+   bytes=new Uint8Array(await new Response(blob.stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());method=8;
+  }catch{/* Stored ZIP entries work in older engines. */}
+  const fields=[...short(20),...short(2048),...short(method),...short(0),...short(33),...long(~crc),...long(bytes.length),...long(raw.length),...short(name.length),0,0];
+  const header=Uint8Array.from([...long(0x04034b50),...fields,...name]);
+  directory.push(Uint8Array.from([...long(0x02014b50),...short(20),...fields,0,0,0,0,0,0,0,0,0,0,...long(pos),...name]));
+  zip.push(header,bytes);pos+=header.length+bytes.length;
+ }
+ const count=short(files.length),size=directory.reduce((n,x)=>n+x.length,0);
+ return new Blob([...zip,...directory,Uint8Array.from([...long(0x06054b50),0,0,0,0,...count,...count,...long(size),...long(pos),0,0])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+}
+window.FacilityTable={workbook,read,parse,csv,labels};
 })();

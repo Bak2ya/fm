@@ -93,7 +93,7 @@ function importer(host,accept,local){
    const sum=candidate.reduce((n,x)=>n+x.qty,0);
    $('regPreviewBox').innerHTML='<h3>'+candidate.length+'건 · 수량 '+sum+'</h3><p>제외한 제목·집계 등 '+ignored.length+'행 '+(totals.length?' · 원표 총계 '+esc(totals.join(', ')):'')+'</p>'+
     verify+(totals.some(x=>+x!==sum)?'<strong>총계가 다릅니다. 일부 페이지만 있는지 확인하세요.</strong>':'')+
-    '<div class="regList">'+candidate.map(x=>'<p>'+esc([x.code,x.name,x.dept,x.building,x.room,x.qty].join(' · '))+'</p>').join('')+'</div>'+
+    (candidate.length>200?'<p>앞 200건 미리보기</p>':'')+'<div class="regList">'+candidate.slice(0,200).map(x=>'<p>'+esc([x.code,x.name,x.dept,x.building,x.room,x.qty].join(' · '))+'</p>').join('')+'</div>'+
     '<label><input type="checkbox" id="regScope"> 이 목록만 이번 회차의 기준으로 사용합니다. 기존 대장은 유지합니다.</label>'+btn('regUse','조사 기간 설정',true);
    on('regUse',()=>{ok($('regScope').checked,'조사 범위를 먼저 확인하세요.');accept(candidate)});
   });
@@ -116,14 +116,19 @@ function open(host,ctx){
   if(!r)return;
   on('regRounds',()=>{roundId=val('regRounds');dept='';draw()},'onchange');
   const depts=uniq(r.rows.map(x=>x.dept));
+  const lookup=R.index(r),seen=new Map(),total=new Map();
+  for(const x of r.rows){
+   total.set(x.dept,(total.get(x.dept)||0)+1);
+   if(lookup(x).last)seen.set(x.dept,(seen.get(x.dept)||0)+1);
+  }
   if(!depts.includes(dept))dept=depts[0];
   $('regBody').innerHTML='<p>'+esc(r.start+' – '+r.end)+' · '+r.rows.length+'건'+(r.closed?' · 마감':'')+'</p>'+
   (!admin&&!r.closed?'<details '+(!dept?'open':'')+'><summary>담당자 신청 · '+esc(ctx.me.id)+'</summary>'+field('regApplicant','이름',ctx.me.name)+field('regDept','학과·부서명')+btn('regApply','재물조사 담당자 신청')+r.members.map(x=>'<p>'+esc(x.dept+' · '+x.state)+'</p>').join('')+'</details>':'')+
   (admin?'<details><summary>본부 취합 · 제출 '+r.submissions.filter(x=>!x.reopened).length+' / '+depts.length+'</summary>'+
    (!local&&!ctx.trial&&!ctx.direct?btn('regLink','공통 참여 링크'):'')+
-   depts.map(d=>'<p>'+esc(d)+' · '+r.rows.filter(x=>x.dept===d&&r.scans.some(s=>s.dept===d&&s.code===x.code)).length+' / '+r.rows.filter(x=>x.dept===d).length+(r.submissions.some(x=>x.dept===d&&!x.reopened)?' · 제출':'')+'</p>').join('')+
+   depts.map(d=>'<p>'+esc(d)+' · '+(seen.get(d)||0)+' / '+total.get(d)+(r.submissions.some(x=>x.dept===d&&!x.reopened)?' · 제출':'')+'</p>').join('')+
    r.members.map((x,i)=>'<p>'+esc([x.name,x.id,x.dept,x.state].join(' · '))+(!r.closed&&x.state!=='반려'?(x.state==='대기'?btn('yes'+i,'승인'):'')+btn('no'+i,'반려'):'')+'</p>').join('')+
-   btn('regCSV','대조표 CSV')+btn('regRaw','스캔 원장 CSV')+(!r.closed?btn('regClose','회차 마감'):'')+'</details>':'')+
+   btn('regExcel','대조표 Excel')+btn('regCSV','대조표 CSV')+btn('regRaw','스캔 원장 CSV')+(!r.closed?btn('regClose','회차 마감'):btn('unlockRound','마감 해제'))+'</details>':'')+
    (dept?pick('regDepartment','조사 부서',depts,dept)+'<div id="regField"></div>':'');
   on('regLink',async()=>{
    const base=await ctx.link();ok(base,'배포 주소가 없습니다.');
@@ -132,10 +137,21 @@ function open(host,ctx){
   on('regApply',()=>act('apply',{dept:val('regDept'),name:val('regApplicant')}));
   r.members.forEach((x,index)=>['yes','no'].forEach(k=>on(k+index,()=>act('approve',{index,state:k==='yes'?'승인':'반려'}))));
   on('regDepartment',()=>{dept=val('regDepartment');draw()},'onchange');
-  on('regClose',()=>{if(confirm('모든 기기의 전송과 예외 검토를 마쳤나요? 마감 후 수정할 수 없습니다.'))return act('close')});
-  on('regCSV',()=>csv('재물조사',[['관리번호','품명','부서','건물','예정 장소','수량','확인 수량','판정','최근 건물','최근 장소','검토'],...r.rows.map(x=>{const s=R.status(r,x);return [x.code,x.name,x.dept,x.building,x.room,x.qty,s.count,s.result,s.last?.building,s.last?.room,s.review?.note]})]));
+  on('unlockRound',()=>{const reason=prompt('회차를 다시 여는 사유를 남겨 주세요. 부서별 제출 취소는 별도입니다.');if(reason)return act('resume',{reason})});
+  on('regClose',()=>{if(confirm('모든 기기의 전송과 예외 검토를 마쳤나요? 다시 열 때 관리자 사유가 필요합니다.'))return act('close')});
+  const comparison=()=>[['관리번호','품명','부서','건물','예정 장소','수량','확인 수량','판정','최근 건물','최근 장소','검토'],...r.rows.map(x=>{const s=lookup(x);return [x.code,x.name,x.dept,x.building,x.room,x.qty,s.count,s.result,s.last?.building,s.last?.room,s.review?.note]})];
+  on('regCSV',()=>csv('재물조사',comparison()));
+  on('regExcel',async()=>{
+   const panel=$('regExcel'),book=await FacilityTable.workbook(comparison());
+   ok(panel.isConnected,'해당 회차를 다시 선택하세요.');
+   const a=document.createElement('a');a.href=URL.createObjectURL(book);a.download='재물조사-대조표.xlsx';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+  });
   on('regRaw',()=>csv('관측기록',[['번호','부서','건물','장소','수량','확인자','기기 시각','접수','ID'],...r.scans.map(x=>[x.code,x.dept,x.building,x.room,x.count,x.actor,x.observed,x.at,x.id])]));
-  if(dept)fieldView();
+  if(dept){
+   fieldView();
+   if(admin&&!r.closed)FMRoundtrip.office($('regField'),ctx,r,dept,act);
+   if(ctx.packet)ctx.packet($('regField'),()=>pending);
+  }
  }
  async function act(action,payload={}){
   ok(!locked,'동기화가 끝나면 다시 시도하세요.');locked=true;stop();
@@ -174,20 +190,34 @@ function open(host,ctx){
    '<progress id="regProgress" aria-label="대장 확인 진행률"></progress><div id="scanStatus" role="status"></div><div class="regLine">'+(active?btn('regSync',local?'FACI에 반영':'동기화',true)+btn('regSubmit','부서 제출'):admin&&!r.closed?btn('reopen','제출 취소'):'')+btn('regQueue','기기 기록 CSV')+'</div><div id="regResults"></div>';
   const byCode=new Map(rows.map(x=>[x.code,x])),item=code=>byCode.get(code),view=()=>({...r,scans:[...r.scans.filter(x=>x.dept===dept),...pending]});
   function results(message=''){
-   const current=view(),groups=new Map();
-   for(const e of current.scans){if(!groups.has(e.code))groups.set(e.code,[]);groups.get(e.code).push(e)}
-   const lines=rows.map(x=>[x,R.status({scans:groups.get(x.code)||[],reviews:r.reviews},x)]);
+   const current=view();
+   const get=R.index(current);
+   const unknown=[...new Set(current.scans.filter(s=>!item(s.code)).map(s=>s.code))].map(code=>({dept,code,name:'대장 외',outside:true}));
+   const lines=rows.map(x=>[x,get(x)]);
    const checked=lines.filter(([,s])=>s.last).length;
+   for(const x of unknown)lines.push([x,{...get(x),result:'대장 외'}]);
    $('regProgress').max=rows.length;$('regProgress').value=checked;
    $('scanStatus').textContent=[message,'확인 '+checked+' / '+rows.length,'기기 미전송 '+pending.length+'건'].filter(Boolean).join(' · ');
-   $('regResults').innerHTML='<div class="regList">'+current.scans.filter(x=>!item(x.code)).map(x=>'<p>대장 외 · '+esc(x.code+' · '+x.room)+'</p>').join('')+
-    lines.sort((a,b)=>Number(!!b[1].last)-Number(!!a[1].last)).map(([x,s],i)=>'<p>'+esc([x.code,x.name,'예정 '+x.room,s.result,s.count+'/'+x.qty,s.last?.room,s.review?.note].filter(Boolean).join(' · '))+
-    (admin&&s.last&&!r.closed&&s.result!=='일치'?btn('review'+i,'검토'):'')+'</p>').join('')+'</div>';
-   lines.forEach(([x,s],i)=>on('review'+i,()=>{
+   let page=0;
+   const openOnly=!!$('exceptionsOnly')?.checked;
+   $('regResults').innerHTML='<label><input id="exceptionsOnly" type="checkbox" '+(openOnly?'checked':'')+'>예외만 보기</label><div id="scanPage"></div>';
+   const priority=s=>s.review?3:s.result==='일치'?2:s.last?0:1;
+   lines.sort((a,b)=>priority(a[1])-priority(b[1]));
+   function show(){
+   const filtered=$('exceptionsOnly').checked?lines.filter(([,s])=>priority(s)<2):lines;
+   const visible=filtered.slice(page*100,page*100+100);
+   $('scanPage').innerHTML='<div class="regLine">'+btn('prevPage','이전')+'<span>'+(page+1)+' / '+Math.max(1,Math.ceil(filtered.length/100))+' · '+filtered.length+'건</span>'+btn('nextPage','다음')+'</div>'+'<div class="regList">' +
+    visible.map(([x,s],i)=>'<p>'+esc([x.code,x.name,x.outside?'':('예정 '+x.room),x.outside?'':s.result,x.outside?s.count:s.count+'/'+x.qty,s.last?.room,s.review?.note].filter(Boolean).join(' · '))+
+    (admin&&!r.closed&&s.result!=='일치'?btn('review'+i,'검토'):'')+'</p>').join('')+'</div>';
+   visible.forEach(([x,s],i)=>on('review'+i,()=>{
     ok(!pending.length,'먼저 동기화하세요.');
-    const note=prompt(r.scans.filter(z=>z.code===x.code).map(z=>[z.actor,z.building,z.room,z.count].join(' · ')).join('\n')+'\n검토 사유');
-    if(!note)return;const count=prompt('최종 수량',String(s.last.count));if(count)return act('review',{code:x.code,note,count:+count});
+    const note=prompt(r.scans.filter(z=>z.dept===dept&&z.code===x.code).map(z=>[z.actor,z.building,z.room,z.count].join(' · ')).join('\n')+'\n검토 사유');
+    if(!note)return;const count=prompt('최종 수량',String(s.last?.count??0));if(count)return act('review',{code:x.code,note,count:+count});
    }));
+   $('prevPage').disabled=!page;$('nextPage').disabled=(page+1)*100>=filtered.length;
+   on('prevPage',()=>{page--;show()});on('nextPage',()=>{page++;show()});
+   }
+   on('exceptionsOnly',()=>{page=0;show()},'onchange');show();
   }
   function scan(raw){
    ok(!ctx.direct||ctx.allowOffline||navigator.onLine,'이 작업 공간은 인터넷 연결 후 기록할 수 있어요.');
@@ -233,11 +263,11 @@ function open(host,ctx){
    }catch{stop();video.hidden=true;throw Error('카메라 권한과 HTTPS 연결을 확인하거나 번호를 입력하세요.')}
   });
   on('regSync',async()=>{
-   await act('sync',{events:pending.slice(0,500)});$('scanStatus').textContent+=' · 동기화 완료';
+   await act('sync',{events:pending.slice(0,500)});$('scanStatus').textContent+=pending.length?' · 남은 기록을 다시 동기화하세요.':' · 동기화 완료';
   });
   on('regSubmit',()=>{
    ok(!pending.length,'기기 기록을 먼저 동기화하세요.');
-   const missing=rows.filter(x=>!view().scans.some(y=>y.code===x.code)).length;
+   const codes=new Set(view().scans.map(y=>y.code)),missing=rows.filter(x=>!codes.has(x.code)).length;
    if(confirm('미확인 '+missing+'건입니다. 다른 담당자도 모두 동기화했나요? 부서 전체를 제출합니다.'))return act('submit');
   });
   on('reopen',()=>act('reopen'));results();

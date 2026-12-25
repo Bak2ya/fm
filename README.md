@@ -1,4 +1,4 @@
-<!-- FacilityManager v0.27.0 · Build 36 -->
+<!-- FacilityManager v0.28.0 · Build 37 -->
 <p align="center">
   <a href="https://bak2ya.github.io/fm/">
     <picture>
@@ -12,7 +12,7 @@
 
 **[웹앱 실행 ↗](https://bak2ya.github.io/fm/)** · [체험하기](https://bak2ya.github.io/fm/team.html?demo) · [처음 시작하기](docs/GETTING_STARTED.md)
 
-`v0.27.0 · Build 36` `실사용 검토판` `오프라인 지원`
+`v0.28.0 · Build 37` `실사용 검토판` `오프라인 지원`
 
 </div>
 
@@ -22,7 +22,7 @@
 
 ## 업무 홈에서 현장까지
 
-업무 홈에서 확인할 일과 재물조사 진행 상황을 살펴보세요. 현장에서는 휴대폰으로 설비의 QR을 읽거나 이름을 검색해 점검 결과를 남길 수 있습니다.
+업무 홈에서 확인할 일과 재물조사 진행 상황을 살펴보세요. **홈 구성**에서 담당 업무에 맞게 순서를 바꾸고, **시설 예약**에서 사용 시간과 준비 상태를 확인하세요. 현장에서는 휴대폰으로 설비의 QR을 읽거나 이름을 검색해 점검 결과를 남길 수 있습니다.
 
 <p align="center">
   <img width="72%" src="assets/images/readme/home.jpg" alt="체험 기관의 업무 홈과 재물조사 현황">
@@ -57,7 +57,7 @@
 
 [첫 문서 만들기](docs/GETTING_STARTED.md) · [도면과 자산 관리](docs/USER_GUIDE.md) · [재물조사와 QR 점검](docs/INVENTORY.md) · [보안 자료와 백업](docs/SECURITY.md) · [기관 설정과 배포](docs/GITHUB_PAGES.md)
 
-**[Build 36 변경 이력](CHANGELOG.md)** · [공간 · 계단 검토](docs/USER_GUIDE.md#공간과-계단-검토하기)에서 외부계단과 계단참을 미리 보고 도면 수정을 요청할 수 있습니다. 오프라인 사용 기기는 업데이트 후 **설정 → 오프라인 사용 준비**를 다시 실행하세요.
+**[Build 37 변경 이력](CHANGELOG.md)** · [기관 설치와 공동 운영](docs/INSTALL.md) · [오프라인 조사](docs/INVENTORY.md#오프라인-배정과-회수) · [공간 · 계단 검토](docs/USER_GUIDE.md#공간과-계단-검토하기)에서 외부계단과 계단참을 미리 보고 도면 수정을 요청할 수 있습니다. 오프라인 사용 기기는 업데이트 후 **설정 → 오프라인 사용 준비**를 다시 실행하세요.
 
 ## 이용 조건
 

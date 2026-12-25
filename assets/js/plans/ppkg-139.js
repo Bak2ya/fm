@@ -119,7 +119,8 @@
 'use strict';
 const M=globalThis.PieniPlanModules ||= {}, capability='plan.spatial.v1';
 const own=(o,k)=>Object.hasOwn(o,k), finite=n=>Number.isFinite(n)&&Math.abs(n)<=1e10;
-const required=s=>s.floors?.some(f=>own(f,'spatial'))||s.objects?.some(o=>own(o,'stairLink'));
+const hasLanding=objects=>(objects||[]).some(o=>own(o,'architecturalRole')||o.stairLink&&own(o.stairLink,'landingSpaceUuid'));
+const required=s=>hasLanding(s.objects)||s.floors?.some(f=>own(f,'spatial'))||s.objects?.some(o=>own(o,'stairLink'));
 function validate(s,caps){
  const bad=k=>{throw Error('plan-spatial:'+k);};
  if(!required(s))return;
@@ -161,7 +162,7 @@ function validate(s,caps){
  }
  for(const o of s.objects)if(own(o,'stairLink')){
   const l=o.stairLink,f=floors.get(o.floorId);
-  shape(l,'version physicalId location fromLevelId toLevelId startZ endZ risers going nextId landing travel');
+  shape(l,'version physicalId location fromLevelId toLevelId startZ endZ risers going nextId landing travel landingSpaceUuid');
   if(!f||!f.buildingId||o.type!=='stair'||l.version!==1||!id(l.physicalId)||!['inside','outside','unknown'].includes(l.location)||!['up','down'].includes(l.travel))bad('flight');
   for(const key of ['fromLevelId','toLevelId'])if(own(l,key)&&levels.get(l[key])!==f.buildingId)bad(key);
   if(own(l,'nextId')&&(!id(l.nextId)||l.nextId===l.physicalId))bad('next');
@@ -169,6 +170,37 @@ function validate(s,caps){
   if(own(l,'risers')&&(!Number.isInteger(l.risers)||l.risers>10000))bad('risers');
   if(finite(l.startZ)&&finite(l.endZ)&&(l.endZ-l.startZ)*(l.travel==='up'?1:-1)<=0)bad('height-direction');
  }
+
+ if(hasLanding(s.objects)){
+  if(!caps.includes('plan.landing.v1'))bad('landing-capability');
+  for(const o of s.objects){
+   if(own(o,'architecturalRole')&&(o.type!=='space'||o.architecturalRole!=='landing'||!id(o.spaceUuid)))bad('landing-role');
+   const l=o.stairLink;if(!l||!own(l,'landingSpaceUuid'))continue;
+   const same=s.objects.filter(x=>x.floorId===o.floorId);
+   const room=same.filter(x=>x.type==='space'&&x.spaceUuid===l.landingSpaceUuid);
+   const next=same.filter(x=>x.type==='stair'&&x.stairLink?.physicalId===l.nextId);
+   if(!id(l.landingSpaceUuid)||!id(l.nextId)||room.length!==1||room[0].architecturalRole!=='landing'||next.length!==1||next[0]===o||l.travel!=='up'||next[0].stairLink.travel!=='up'||same.filter(x=>x.stairLink?.physicalId===l.physicalId).length!==1)bad('landing-reference');
+   if(l.toLevelId||next[0].stairLink.fromLevelId||same.filter(x=>x.stairLink?.nextId===l.nextId).length!==1)bad('landing-conflict');
+   if(!touch(o,room[0],true)||!touch(next[0],room[0],false))bad('landing-distance');
+   if(finite(l.endZ)&&finite(next[0].stairLink.startZ)&&Math.abs(l.endZ-next[0].stairLink.startZ)>1)bad('landing-elevation');
+   const chain=new Set();let cur=l;
+   while(cur?.nextId){if(chain.has(cur.physicalId))bad('landing-cycle');chain.add(cur.physicalId);cur=same.find(x=>x.stairLink?.physicalId===cur.nextId)?.stairLink;}
+  }
+ }
+}
+// Test actual UP edge midpoint against the space in drawing-local millimetres.
+function touch(stair,room,upper){
+ const p=stair.polygon,q=room.polygon;
+ if(p?.length!==4||!q||q.length<3||room.invalid)return false;
+ const high=upper===((stair.upDirection??1)===1),a=p[high?3:0],b=p[high?2:1],x=(a.x+b.x)/2,y=(a.y+b.y)/2;
+ let inside=false;
+ for(let i=0;i<q.length;i++){
+  const a=q[i],b=q[(i+1)%q.length],dx=b.x-a.x,dy=b.y-a.y;
+  const u=Math.min(1,Math.max(0,((x-a.x)*dx+(y-a.y)*dy)/(dx*dx+dy*dy||1)));
+  if(Math.hypot(x-a.x-dx*u,y-a.y-dy*u)<=300)return true;
+  if((a.y>y)!==(b.y>y)&&x<a.x+(y-a.y)*dx/dy)inside=!inside;
+ }
+ return inside;
 }
 function explicitHeight(b,f){
  const h=M.planArchitecture.resolve('floorHeight',b,f);
@@ -226,7 +258,7 @@ function inspect(b,floors,objects,versions){
  }
  return warnings;
 }
-M.planSpatial=Object.freeze({required,validate,capability,explicitHeight,inspect});
+M.planSpatial=Object.freeze({hasLanding,touch,required,validate,capability,explicitHeight,inspect});
 })();
 ;
 /* Local, bounded raster line extraction and authoring-only provenance. No network or model mutation. */

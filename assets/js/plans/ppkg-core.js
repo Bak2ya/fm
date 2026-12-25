@@ -34,7 +34,8 @@ function validate(pkg) {
   if (!str(pkg.packageId)) fail('PPKG packageId가 없습니다.');
   if (pkg.requiredCapabilities != null && !Array.isArray(pkg.requiredCapabilities)) fail('requiredCapabilities 배열이 올바르지 않습니다.');
   const caps=new Set(pkg.requiredCapabilities||[]);
-  if(version===1&&pkg.buildings?.some?.(b=>b.drawings?.some?.(d=>d.spatial||d.objects?.some?.(o=>o.stairLink))))fail('공간 정렬은 PPKG2로 내보내세요.');
+  if(version===1&&pkg.buildings?.some?.(b=>b.drawings?.some?.(d=>d.spatial||d.objects?.some?.(o=>o.stairLink||o&&Object.hasOwn(o,'architecturalRole')))))fail('공간 정렬은 PPKG2로 내보내세요.');
+  if(caps.has('plan.landing.v1')&&(!caps.has('plan.spatial.v1')||!caps.has('plan.versions.v1')))fail('계단참에는 공간 정렬과 버전 선언이 필요합니다.');
   for (const c of caps) {
     const added=V?.CAPABILITIES.includes(c) && (version===2||!V.V2_ONLY.includes(c));
     if (!(added||CAPABILITIES.has(c))) fail('미지원 필수 기능: ' + String(c));

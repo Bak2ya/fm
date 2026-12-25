@@ -37,6 +37,7 @@ function preview(db,d,t){
  ok(t.source===d.id&&a&&['entrance','landing'].includes(t.kind),'계단과 도면을 다시 확인하세요.');
  const top=edge(a,true),n=count(a),height=X.layout(db,d).height;
  const check=o=>{
+  ok(!o.stairLink?.landingSpaceUuid&&!list.some(v=>v.stairLink?.landingSpaceUuid&&v.stairLink.nextId===o.stairLink?.physicalId),'원본에 계단참 연결이 있습니다. 수정 요청을 이용하세요.');
   ok(!(o.stairLink?.startZ!=null&&o.stairLink.endZ!=null&&o.stairLink.risers),'원본에 높이 연결이 있습니다. 수정 요청을 이용하세요.');
   ok(count(o)==null||Number.isInteger(count(o))&&count(o)>0&&count(o)<=512,'단수는 1~512 범위에서만 미리 볼 수 있습니다.');
  };
@@ -64,6 +65,31 @@ function projection(db,d){
   if(item.area){
    ok(!heights.has(item.area.id),'다른 구간이 사용하는 계단참입니다.');
    heights.set(item.area.id,item.high);landings.set(item.area.id,item.area);
+  }
+ }
+ // Project the source only in its own drawing. Estimated dimensions never enter the document.
+ const list=stairs(d),{height,z}=X.layout(db,d),byFlight=new Map(list.map(o=>[o.stairLink?.physicalId,o]));
+ const localZ=v=>v!=null&&z!=null?v-z:null;
+ const add=(o,low,high,area,ground)=>{
+  const n=count(o)||V.stair(o)?.count;
+  if(!flights.has(o)&&n>0&&n<=512&&high>low)flights.set(o,{o,low,high,n,area,ground,authored:true});
+ };
+ for(const a of list){
+  const l=a.stairLink;
+  if(!l||flights.has(a))continue;
+  if(l.landingSpaceUuid){
+   const b=byFlight.get(l.nextId),area=areas(db,d).find(v=>v.object?.architecturalRole==='landing'&&v.id===l.landingSpaceUuid);
+   if(!b||!area||flights.has(b))continue;
+   const m=b.stairLink,start=localZ(l.startZ)??0,end=localZ(m.endZ)??height;
+   const mid=localZ(l.endZ??m.startZ)??(start+end)/2;
+   if(!(start<mid&&mid<end))continue;
+   add(a,start,mid,area);add(b,mid,end);
+   heights.set(area.id,mid);landings.set(area.id,area);
+  }else if(l.location==='outside'&&l.travel==='up'&&l.toLevelId&&!l.fromLevelId&&count(a)&&[1,-1].includes(a.upDirection)&&
+   !list.some(x=>x.stairLink?.nextId===l.physicalId)&&!(l.startZ!=null&&l.endZ!=null&&l.risers)){
+   const f=V.stair(a);if(!f)continue;
+   const e=a.upDirection===1?0:f.length,g=e-a.upDirection*1000;
+   add(a,localZ(l.startZ)??-count(a)*160,localZ(l.endZ)??0,null,[f.point(-200,e),f.point(f.width+200,e),f.point(f.width+200,g),f.point(-200,g)]);
   }
  }
  // Height is relative to the local tread or landing, never a new storey.

@@ -1,4 +1,4 @@
-# FacilityManager v0.27.0 · Build 36
+# FacilityManager v0.28.0 · Build 37
 
 [앱 실행](https://bak2ya.github.io/fm/) · [처음 시작하기](GETTING_STARTED.md) · [제품 소개](../README.md)
 

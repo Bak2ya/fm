@@ -201,7 +201,7 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
    if(changed||el('driveStatus')?.classList.contains('danger'))status('Drive 연결됨');
    return snapshot();
   }
-  need(['request','review','inventory','add'].includes(message.op)&&message.account===me.email,'직접 연결에서 지원하지 않는 작업이에요.');
+  need(['request','review','inventory','add','assign','roomSetup','booking','preferences','readAlerts','fieldMap'].includes(message.op)&&message.account===me.email,'직접 연결에서 지원하지 않는 작업이에요.');
   const next=E.command(base,me.email,message,new Date().toISOString());
   if(base.seq===next.seq)return snapshot();
   const body=json(next);
@@ -332,7 +332,7 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
    '<label><input type="checkbox" id="keepKey"> 개인 기기에 제한된 웹 키 기억</label>'+
    '<p>로그인 주소는 <strong>'+esc(location.origin)+'</strong>이에요. ID와 키는 같은 프로젝트에서 발급받으세요. 비밀번호나 OAuth 보안 비밀번호는 입력하지 마세요.</p>'+
    '<details><summary>Google 설정 방법</summary><ol><li>내 프로젝트에서 Drive API를 켜고 웹 OAuth 클라이언트의 승인된 JavaScript 원본에 위 주소를 추가하세요.</li><li>테스트 중에는 사용할 계정을 테스트 사용자로 등록하세요.</li><li>폴더 선택이 필요하면 Picker API를 켜고 해당 API와 위 주소/* 및 https://docs.google.com/*로 제한한 브라우저 키를 준비하세요.</li></ol><a target="_blank" rel="noopener noreferrer" href="https://console.cloud.google.com/auth/clients">Google Cloud에서 설정하기 ↗</a></details></div>'+
-   '<label id="scriptOptions" hidden>기관 웹앱 주소<input type="url" id="scriptUrl" placeholder="https://script.google.com/macros/s/…/exec"'+attr+'></label>'+
+   '<label id="scriptOptions" hidden>기관 웹앱 주소 · 관리자에게 받은 /exec 주소를 입력하세요.<input type="url" id="scriptUrl" placeholder="https://script.google.com/macros/s/…/exec"'+attr+'><a href="docs/INSTALL.md" target="_blank" rel="noopener">기관 개설·설치 안내 ↗</a></label>'+
    '<p>신뢰하는 기관 설정만 등록하세요. 키 기억은 같은 사이트의 다른 앱도 읽을 수 있어요. 설정 파일에는 키가 포함되지 않아요.</p>'+
    button('saveProfile','저장하고 계속','primary')+(old.label?button('exportProfile','연결 설정 내보내기')+button('removeProfile','이 기기에서 설정 삭제','plain'):'')+'</div>'+back());
   el('importBox').open=importing;el('profileFields').hidden=importing;

@@ -14,15 +14,15 @@ const SUBSET_CAP = 'plan.versions.subset.v1';
 const REVIEW_CAP = 'plan.recognition.review.v1';
 const RASTER_CAP = 'plan.recognition.reference.v1';
 const STAIR_LABEL_CAP = 'plan.stair.label-size.v1';
-const CAPABILITIES = ['plan.spatial.v1',VERSION_CAP, HISTORY_CAP, STAIR_CAP, 'plan.door.face.v1', SHUTTER_CAP, NATURE_CAP, ANNOTATION_CAP, ARCH_CAP, SUBSET_CAP, REVIEW_CAP, RASTER_CAP, STAIR_LABEL_CAP];
-const V2_ONLY = ['plan.spatial.v1',VERSION_CAP, HISTORY_CAP, ANNOTATION_CAP, ARCH_CAP, SUBSET_CAP];
+const CAPABILITIES = ['plan.landing.v1','plan.spatial.v1',VERSION_CAP, HISTORY_CAP, STAIR_CAP, 'plan.door.face.v1', SHUTTER_CAP, NATURE_CAP, ANNOTATION_CAP, ARCH_CAP, SUBSET_CAP, REVIEW_CAP, RASTER_CAP, STAIR_LABEL_CAP];
+const V2_ONLY = ['plan.landing.v1','plan.spatial.v1',VERSION_CAP, HISTORY_CAP, ANNOTATION_CAP, ARCH_CAP, SUBSET_CAP];
 const HASH = /^[a-f0-9]{64}$/;
 const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
 const id = value => typeof value === 'string' && value.length > 0 && value.length <= 255 && !/[\x00-\x1f]/.test(value) && !['__proto__','constructor','prototype'].includes(value);
 const forbidden = /^(?:passwords?|credentials?|auth(?:entication|orization)?|accessTokens?|secretKeys?|encryptionKeys?|facilityData|facilityAssets|assetMaintenance|departmentAssignments|repairHistory|constructionCosts|inspectionHistory|userAccounts|faci)$/i;
 const topFields = 'format fileType schemaVersion requiredCapabilities packageId packageRevision createdAt app buildings drawingModel scope omissions planObjectStyles activeDrawingId';
 const modelFields = 'version packageId levels versions records lineage spaceRegistry applicationHistory102 exchangeSubset';
-const objectFields = 'id type floorId layerId cadLayer planRole planGeometry planNature architecture axisProvenance a b center radius startAngle sweep point p1 p2 polygon points seed width height thickness depth rotation scaleX scaleY wallType geometry constraints attachments wallId wallIds t t1 t2 offset axis axisBounds mirrorX mirrorY hinge swing swingSide swingDirection doorType elementKind fireProtection fireRating stairLink slideDirection slideFace firstLeafRatio doubleLeafSplit openingDirection name text mtext alignment verticalAlignment lineSpacing textStyle textOverrides spaceUuid spaceType areaM2 areaMode invalid managedAreaM2 managedAreaSource manualAreaM2 sourceRegionId sourceObjectIds recognitionSourceIds recognitionBaselineSignature recognitionConfidence recognizedFromCad recognitionReviewState recognitionReference110 stairType treadCount upDirection direction102 label106 assetId assetVersion componentDefinition doorModel93 color strokeColor fillColor lineStyle lineWidth lineWeight lineweight linetype opacity planLineAppearance vertices closed curveFit recognitionExactBaseline';
+const objectFields = 'id type floorId layerId cadLayer planRole planGeometry planNature architecture axisProvenance a b center radius startAngle sweep point p1 p2 polygon points seed width height thickness depth rotation scaleX scaleY wallType geometry constraints attachments wallId wallIds t t1 t2 offset axis axisBounds mirrorX mirrorY hinge swing swingSide swingDirection doorType elementKind fireProtection fireRating stairLink slideDirection slideFace firstLeafRatio doubleLeafSplit openingDirection name text mtext alignment verticalAlignment lineSpacing textStyle textOverrides spaceUuid architecturalRole spaceType areaM2 areaMode invalid managedAreaM2 managedAreaSource manualAreaM2 sourceRegionId sourceObjectIds recognitionSourceIds recognitionBaselineSignature recognitionConfidence recognizedFromCad recognitionReviewState recognitionReference110 stairType treadCount upDirection direction102 label106 assetId assetVersion componentDefinition doorModel93 color strokeColor fillColor lineStyle lineWidth lineWeight lineweight linetype opacity planLineAppearance vertices closed curveFit recognitionExactBaseline';
 const rowFields = 'drawingId levelId name description modifiedDate appliedDate planned current sourceDrawingId sourceFingerprint createdAt updatedAt layers assignments origins excluded activeLayerId activeLayerExplicit sealedFingerprint';
 const timestamp = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT/.test(value) && Number.isFinite(Date.parse(value));
 const same = (a,b) => P.canonical(a) === P.canonical(b);
@@ -168,7 +168,7 @@ function validateVersionPackage(pkg,drawings,buildings,caps) {
     }
     if (needed.size!==rows.size) fail('부분 범위를 벗어난 도면');
   }
-  if(pkg.requiredCapabilities.includes('plan.spatial.v1')||[...drawings.values()].some(d=>Object.hasOwn(d,'spatial')||d.objects.some(o=>Object.hasOwn(o,'stairLink')))){
+  if(pkg.requiredCapabilities.includes('plan.spatial.v1')||[...drawings.values()].some(d=>Object.hasOwn(d,'spatial')||d.objects.some(o=>Object.hasOwn(o,'stairLink')||Object.hasOwn(o,'architecturalRole')))){
     const floors=pkg.buildings.flatMap(b=>b.drawings.map(d=>({...d,buildingId:b.id})));
     root.PieniPlanModules.planSpatial.validate({drawingModel:m,floors,objects:floors.flatMap(d=>d.objects.map(o=>({...o,floorId:d.id})))},pkg.requiredCapabilities);
   }

@@ -42,7 +42,7 @@ O.bind('opRegister',()=>{
  const preset=pendingSurvey;pendingSurvey=null;
  FMRegister.open($('localReg'),{local:true,me,key:id,department:preset?.dept,round:preset?.id||FMCampus.activeRound(state.pub.rounds)?.id,read:()=>state.pub.rounds,send:async m=>{
   const live=FacilityWorkflows.context();live();need(A.documentId===id&&state.identity.id===me.id,'계정이 변경되었습니다.');
-  if(['create','close','submit'].includes(m.action))await backup('before');
+  if(['create','close','submit','resume','return'].includes(m.action))await backup('before');
   live();const rounds=registerEngine_().change(state.pub.rounds,me,m,new Date().toISOString());
   state.pub.rounds=rounds;logChange('재물조사',m.action);setDirty();
   need(await A.save({silent:true}),'저장 실패 · 현재 문서를 닫지 말고 다시 저장하세요.');

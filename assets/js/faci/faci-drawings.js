@@ -102,7 +102,7 @@ function compare(doc,model,d) {
     const a=before.get(uuid),b=after.get(uuid);
     const nameChanged=Boolean(a&&b&&a.name!==b.name);
     const geometryChanged=Boolean(a&&b&&!equal(coordinates(a,leftFrame),coordinates(b,rightFrame)));
-    const attributesChanged=Boolean(a&&b&&['spaceType','areaM2','manualAreaM2','managedAreaM2','invalid'].some(field=>!equal(a[field],b[field])));
+    const attributesChanged=Boolean(a&&b&&['architecturalRole','spaceType','areaM2','manualAreaM2','managedAreaM2','invalid'].some(field=>!equal(a[field],b[field])));
     const status=!a&&!b?'lineage':!a?'added':!b?'absent':nameChanged||geometryChanged||attributesChanged?'changed':'same';
     const record=records.get(uuid);
     changes.push({uuid,status,before:a?.name||null,after:b?.name||null,nameChanged,geometryChanged,attributesChanged,related:related.has(uuid),

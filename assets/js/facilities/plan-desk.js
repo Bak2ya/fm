@@ -41,6 +41,8 @@ function desk(){
   if(t)return t.kind==='entrance'?'외부 지면 · 높이 추정':'계단참 연결 · 높이 추정';
   const l=o.stairLink;
   if(!l)return '연결 미지정';
+  if(l.landingSpaceUuid||stairs.some(a=>a.stairLink?.landingSpaceUuid&&a.stairLink.nextId===l.physicalId))return '원본 계단참 연결';
+  if(l.location==='outside'&&l.toLevelId&&l.startZ==null)return '원본 외부 진입 · 높이 추정';
   return l.startZ!=null&&l.endZ!=null&&l.risers&&X.layout(db(),d).z!=null?'원본 연결':'원본 정보 확인 필요';
  };
  const counts=areas.filter(a=>R.profile(db(),a.id)?.use==='공용').length;
@@ -148,9 +150,10 @@ function flight(d,o){
  ok(o,'계단을 다시 선택하세요.');
  const t=preview(d,o.id),ready=edit(d),link=o.stairLink,z=R.zones(db(),d).find(a=>a.stairId===o.id);
  const complete=link?.startZ!=null&&link.endZ!=null&&link.risers;
- const status=t?t.kind==='entrance'?'외부 지면 → 현재 층 · 높이 추정':'아래 구간 → 계단참 → 위 구간 · 높이 추정':complete?'원본 연결 · '+link.startZ+' → '+link.endZ+' mm':'연결 확인 필요';
+ const projected=R.projection(db(),d).flights.get(o);
+ const status=projected?.authored?'원본 '+(projected.ground?'외부 진입':'계단참 연결')+(complete?'':' · 높이 추정'):t?t.kind==='entrance'?'외부 지면 → 현재 층 · 높이 추정':'아래 구간 → 계단참 → 위 구간 · 높이 추정':complete?'원본 연결 · '+link.startZ+' → '+link.endZ+' mm':'연결 확인 필요';
  dialog(flightName(d,o),hint(status)+note(explain(d)||([1,-1].includes(o.upDirection)?'UP 방향으로 올라가요. 외부 진입은 UP 끝을 현재 층에 맞춰요.':'오름 방향이 없어 원본 확인이 필요해요.'))+
-  (ready&&!complete&&!t?(link?.location!=='inside'?row('ground','외부 지면에서 진입','단수로 계단 아래의 지면만 표시'):'')+row('landing','계단참으로 연결','두 구간과 중간 공간 선택'):'')+
+  (ready&&!complete&&!t&&!projected?.authored?(link?.location!=='inside'?row('ground','외부 지면에서 진입','단수로 계단 아래의 지면만 표시'):'')+row('landing','계단참으로 연결','두 구간과 중간 공간 선택'):'')+
   (ready&&t?button('disconnect','미리보기 해제'):'')+
   (z||ready?row('stairZone',z?.name||'계단 관리 구역 등록','자산 · 공사 이력'):'')+
   (t?.area?button('seeArea','연결된 계단참'):'')+note('원본 객체 · '+o.id),goBack()+button('reportStep',ready?'수정 요청':'현장 신고',true));
