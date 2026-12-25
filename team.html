@@ -5,9 +5,11 @@
 <meta name="robots" content="noindex,nofollow"><title>공동 운영 · FacilityManager</title>
 <link rel="stylesheet" href="team.css">
 <link rel="stylesheet" href="registry.css">
+<link rel="stylesheet" href="identity.css">
 </head>
 <body>
-<header><strong>FacilityManager <span>공동 운영</span></strong><button id="logout" hidden>나가기</button></header>
+<header class="fmTeam"><a data-brand href="./" aria-label="FacilityManager 처음으로"></a><span id="contextTitle">공동 운영</span>
+<div class="utility"><button id="logout" hidden>나가기</button><button id="fmTheme" aria-haspopup="menu" aria-expanded="false" aria-controls="fmThemes"></button><div id="fmThemes" role="menu" aria-label="테마" hidden></div></div></header>
 <main>
 <section id="login">
 <small>기관 작업 공간</small>
@@ -40,5 +42,6 @@
 <script src="facility-table.js"></script>
 <script src="team-engine.js"></script>
 <script src="cloud-ui.js"></script>
+<script src="identity.js"></script>
 <script src="team-ui.js"></script>
 </body></html>

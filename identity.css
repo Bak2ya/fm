@@ -1,0 +1,17 @@
+[data-brand]{display:inline-flex;align-items:center;gap:.32em;font-weight:800;letter-spacing:-.04em;text-decoration:none;color:inherit;white-space:nowrap}
+[data-brand] .fmGlyph{display:block;width:1.53em;height:1.53em;color:inherit;flex:none}
+#fmTheme{height:42px;width:42px;display:inline-grid;place-items:center;border:0;padding:0;background:transparent}
+#fmTheme svg,#fmThemes svg{stroke:currentColor;stroke-width:1.9;fill:none;stroke-linecap:round;stroke-linejoin:round;width:25px;height:25px;flex:none}
+#fmThemes,#accountMenu{position:absolute;right:0;top:calc(100% + 7px);z-index:50;border:1px solid var(--line);background:var(--surface,var(--paper));color:var(--ink,var(--text));border-radius:16px;padding:6px;box-shadow:0 12px 46px #0a1e4026;width:198px;font-size:15px;letter-spacing:-.015em}
+#fmThemes[hidden],#accountMenu[hidden]{display:none!important}
+#fmThemes button,#welcome #fmThemes button,#welcome #accountMenu button{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;font-size:15px;line-height:1.4;font-weight:500;padding:6px 12px;text-align:left;border:0;border-radius:10px;background:transparent}
+#fmThemes button:hover,#welcome #fmThemes button:hover,#welcome #accountMenu button:hover,#fmThemes button[aria-checked=true],#welcome #fmThemes button[aria-checked=true]{background:color-mix(in srgb,var(--blue,var(--accent)) 10%,transparent);color:var(--blue,var(--accent))}
+#fmThemes [aria-checked=true]:after{content:"✓";margin-left:auto;font-weight:800}
+#fmThemes svg{width:20px}
+header.fmTeam{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(18px);border-bottom:1px solid var(--line);width:100%;padding:10px max(16px,(100% - 960px)/2);gap:8px}
+.fmTeam [data-brand]{font-size:22px}
+.fmTeam [data-brand] span{font:inherit;color:inherit;margin:0}
+.fmTeam .utility{position:relative;display:flex;align-items:center;gap:6px;margin-left:auto}
+#contextTitle{font-size:14px;color:var(--sub);font-weight:600}
+@media(max-width:650px){#contextTitle{order:3;width:100%}.fmTeam [data-brand]{font-size:clamp(15px,4.8vw,20px)}.fmTeam #logout{font-size:14px;padding-inline:8px}}
+@media(max-width:355px){.fmTeam [data-brand]{font-size:14px}.fmTeam .utility{gap:0}}

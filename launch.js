@@ -3,24 +3,6 @@
 'use strict';
 const O=FacilityOps,A=FacilityFaci,{esc,field,btn,pick,on,val}=FMRegister,$=id=>document.getElementById(id);
 const need=(ok,msg)=>{if(!ok)throw Error(msg)};
-const guide=[
- ['공간을 중심으로 관리해요','PieniPlan','도면','시설관리','PieniPlan에서 만든 도면을 열고, 공간에 사람과 시설 정보를 연결합니다. 도면이 없어도 대장으로 조사할 수 있어요.'],
- ['어디에 보관할까요?','이 기기','FACI','백업','혼자 쓸 때는 FACI 파일로 시작하세요. 일반 정보는 파일에서 읽을 수 있고 출입정보는 암호화됩니다.'],
- ['함께 일하는 방법','Google','기관 Drive','팀','기관 개설자의 드라이브에 공동 업무를 둡니다. 운영자가 연결한 주소에서 로그인하고 승인된 범위로 참여하세요.'],
- ['현장에서 바로 확인해요','공간 QR','자산','점검','QR로 대상을 찾고 점검과 신고를 남기세요. 보안 자료는 관리자가 따로 배포합니다.'],
- ['종이 대장 없이 조사해요','대장','바코드','동기화','부서를 신청하고 승인받은 뒤 공간을 선택하세요. 연속 인식한 기록을 동기화하고 누락과 위치 차이를 검토합니다.']
-];
-function intro(i=0){
- const [title,...a]=guide[i];
- O.dialog('시설관리 시작하기 · '+(i+1)+' / '+guide.length,'<div class="fmSlide" tabindex="0" id="fmPage"><div class="fmFlow">'+a.slice(0,3).map(s=>'<span>'+s+'</span>').join(' → ')+'</div><h2>'+title+'</h2><p>'+a[3]+'</p></div>',
- (i?btn('backSlide','이전'):'')+btn('nextSlide',i===4?'시작 화면으로':'다음',true));
- $('opClose').textContent='건너뛰기';const el=$('fmPage');let start;
- el.focus();const next=()=>i===4?closeModal():intro(i+1),prev=()=>i&&intro(i-1);
- on('backSlide',prev);on('nextSlide',next);
- el.closest('.modal').addEventListener('keydown',e=>{if(e.key==='ArrowRight')next();if(e.key==='ArrowLeft')prev()});
- el.ontouchstart=e=>start=e.touches[0].clientX;el.ontouchend=e=>{const x=e.changedTouches[0].clientX-start;if(Math.abs(x)>45)x<0?next():prev()};
-}
-on('startGuide',()=>intro());
 let folder,docId,last='',status='꺼짐',running=false;
 function resetTarget(){if(folder&&docId!==A.documentId){folder=null;notify('문서 전환으로 중지됨')}}
 function notify(t){status=t;if($('backupState'))$('backupState').textContent=t;$('opAuto').title=t;$('opAuto').textContent=folder?'백업 · '+(t.startsWith('실패')?'확인 필요':'켜짐'):'자동 백업'}
@@ -105,7 +87,7 @@ O.bind('opField',fieldOps);
 const route=location.hash.match(/^#\/([ar])\/([a-zA-Z0-9_-]{8,100})$/);
 if(route){
  $('googleEntry').querySelector('strong').textContent='Google로 현장 점검';
- $('startGuide').insertAdjacentHTML('afterend',btn('qrReport','비로그인 신고'));
+ $('entryActions').insertAdjacentHTML('beforeend',btn('qrReport','비로그인 신고'));
  O.bind('qrReport',()=>{
   O.dialog('시설 이상 신고',O.note('긴급 상황은 즉시 현장 담당자에게 직접 연락하세요. 분류만 접수하며 개인 정보나 사진을 수집하지 않습니다.')+
    pick('incidentType','분류',['고장','누수','파손','기타'])+btn('sendIncident','신고 접수',true));

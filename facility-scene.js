@@ -172,7 +172,7 @@ function scene({flights,db,model,drawing,drawings,camera,mode,visible,selected,s
     }
    }
   }
-  for(const a of db.assets.filter(a=>d.operational&&FacilityOps.mapped(a,d)&&visible(a))){
+  for(const a of db.assets.filter(a=>a.type!=='가구'&&d.operational&&FacilityOps.mapped(a,d)&&visible(a))){
    const p=world(X.inv(P.alignment(model,d),a.position),a.position.height??0);
    group.icons.push({p,a});
   }
@@ -202,7 +202,7 @@ function scene({flights,db,model,drawing,drawings,camera,mode,visible,selected,s
   const depth=f=>f.points.reduce((s,p)=>s+project(p)[2]/f.points.length,0);
   const axis=[-sa*ce,-ca*ce,se],eye=camera.perspective?center.map((x,i)=>x+axis[i]*radius):axis;
   const faces=paintOrder(g.faces.map(f=>({...f,depth:depth(f)})),eye,!camera.perspective).map(f=>{
-   const palette={landing:'#86aaa6',door:'#c38c56',window:'#55bfd6',glass:'#62bbe0',column:'#8996a1',stair:'#7e919d',wall:['#dce5ed','#a9bac9','#8c9fad'][f.side]};
+   const palette={landing:'#86aaa6',door:'#e6e4dd',window:'#55bfd6',glass:'#62bbe0',column:'#8996a1',stair:'#7e919d',wall:['#dce5ed','#a9bac9','#8c9fad'][f.side]};
    const fill=!focused&&mode==='overlay'?'#d88c43':palette[f.kind];
    return `<polygon data-solid="${f.kind}" points="${polygon(f.points)}" fill="${fill}" stroke="${f.kind==='wall'?fill:'#526678'}" stroke-width=".55"  opacity="${['glass','window'].includes(f.kind)?.35:f.kind==='door'?.62:1}"/>`;
   }).join('');

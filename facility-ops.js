@@ -33,7 +33,7 @@ function dialog(title,body,foot=''){
  box.querySelector('.modalClose').focus();
 }
 const svg=by('floorSvg'),modes=[['flat','2D'],['one','입체'],['stack','적층'],['explode','분리'],['overlay','겹침']];
-const home=()=>({yaw:-24,pitch:43,zoom:1,x:0,y:0,perspective:false,walls:'real',gap:6000,opacity:40,ceiling:false});
+const home=()=>({yaw:17,pitch:52,zoom:1,x:0,y:0,perspective:false,walls:'real',gap:6000,opacity:40,ceiling:false});
 let onPlane=null,camera=home(),mode='flat',focusId='',pick=null,drag=null,pair='',documentRef=null;
 const hidden=new Map(),layer=a=>db().layers.find(l=>l.id===a.layer);
 const visible=a=>hidden.get(a.layer)??layer(a)?.visible;
@@ -72,11 +72,15 @@ function controls(){
  if(pick){if(pick.bar===sceneBar.firstChild&&pick.bar)return;sceneBar.innerHTML=`<span>${esc(pick.hint)}</span>${button('opStop','취소')}`;pick.bar=sceneBar.firstChild;bind('opStop',()=>cancelPick());return}
  if(mode==='overlay'&&!others().some(x=>x.id===pair))pair=others()[0]?.id||'';
  const drawings=[d,...(mode==='one'?[]:others())],l=X.layout(db(),d);
- const key=JSON.stringify([mode,d.id,pair,drawings.map(x=>x.id),l,camera.perspective,camera.ceiling]);
+ const key=JSON.stringify([mode,d.id,pair,drawings.map(x=>x.id),l,camera.perspective,camera.ceiling,camera.railPreview]);
  if(sceneBar.dataset.key===key&&by('opFit'))return;
  sceneBar.dataset.key=key;
  const origin=drawings.some(x=>X.layout(db(),x).z==null)&&mode!=='one'&&mode!=='overlay'?'표시용 적층 순서 · 기준고 미지정':`기준고 ${l.z??'—'} mm · ${l.zSource}`;
- sceneBar.innerHTML=`<div class="opRow">${button('opFlat','2D') }${button('opFit','맞춤')}${button('opProjection','원근')}${button('opTop','위에서')}${drawings.some(x=>x.source.spatial?.ceiling)?button('opCeiling','천장'):''}${select('opWalls','벽체',[['real','높이 적용'],['low','낮게'],['transparent','투명']],camera.walls)}${mode==='explode'?'<label>간격 <input aria-label="층간 추가 간격" id="opGap" type="range" min="0" max="25000" step="500" value="'+camera.gap+'"><output id="gapValue" for="opGap">'+camera.gap+' mm</output></label>':''}${mode==='overlay'?select('opPair','비교',others().map(o=>[o.id,X.layout(db(),o).label||o.source.name]),pair)+'<label>비교 농도<input id="pairOpacity" type="range" min="10" max="90" step="5" value="'+camera.opacity+'"></label>':''}</div><div class="opHint">${esc([l.label,origin].filter(Boolean).join(" · "))} · 층고 ${l.height} mm (${l.heightSource}) · 끌어 회전 / Shift 또는 두 손가락 이동</div>${mode==='overlay'?'<output id="opCompare" aria-live="polite">두 도면에서 같은 위치를 비교하려면 지점을 선택하세요.</output>':''}`;
+ sceneBar.innerHTML=`<div class="opRow">${button('opFlat','2D') }${button('opFit','맞춤')}${button('opProjection','원근')}${button('opTop','위에서')}${drawings.some(x=>x.source.spatial?.ceiling)?button('opCeiling','천장'):''}${mode==='one'&&d.source.objects.some(o=>o.stairLink)?button('railPreview','난간 예시'):''}${select('opWalls','벽체',[['real','높이 적용'],['low','낮게'],['transparent','투명']],camera.walls)}${mode==='explode'?'<label>간격 <input aria-label="층간 추가 간격" id="opGap" type="range" min="0" max="25000" step="500" value="'+camera.gap+'"><output id="gapValue" for="opGap">'+camera.gap+' mm</output></label>':''}${mode==='overlay'?select('opPair','비교',others().map(o=>[o.id,X.layout(db(),o).label||o.source.name]),pair)+'<label>비교 농도<input id="pairOpacity" type="range" min="10" max="90" step="5" value="'+camera.opacity+'"></label>':''}</div><div class="opHint">${esc([l.label,origin].filter(Boolean).join(" · "))} · 층고 ${l.height} mm (${l.heightSource}) · 끌어 회전 / Shift 또는 두 손가락 이동</div>${mode==='overlay'?'<output id="opCompare" aria-live="polite">두 도면에서 같은 위치를 비교하려면 지점을 선택하세요.</output>':''}`;
+ if(by('railPreview')){
+  by('railPreview').setAttribute('aria-pressed',!!camera.railPreview);
+  bind('railPreview',()=>{camera.railPreview=!camera.railPreview;renderMap()});
+ }
  if(by('opCeiling'))by('opCeiling').setAttribute('aria-pressed',camera.ceiling);
  bind('opCeiling',()=>{camera.ceiling=!camera.ceiling;renderMap()});
  bind('opTop',()=>{Object.assign(camera,{yaw:0,pitch:90,perspective:false,x:0,y:0,zoom:1});renderMap()});
@@ -94,6 +98,7 @@ function choose(hint,fn,overlay=''){
 }
 function reset(){touches.clear();pinch=null;pick=drag=null;focusId=pair='';hidden.clear();camera=home();mode='flat';sceneBar.hidden=true;sceneBar.dataset.key=''}
 function paint(){
+ if(mode!=="one"||!draw()||documentRef!==state.pub||camera.walls==="transparent")window.FMDepth?.clear();
  if(documentRef!==state.pub){reset();documentRef=state.pub}
  const d=draw();if(!d){controls();return}
  if(pick&&(pick.doc!==A.documentId||!can()||state.floorId!==pick.drawing))pick=null;
@@ -125,7 +130,16 @@ function paint(){
  let warning=by('spatialWarning');
  if(!warning){warning=document.createElement('div');warning.id='spatialWarning';warning.className='opHint';sceneBar.append(warning)}
  warning.textContent=[...flights.warnings].join(' · ');warning.hidden=!warning.textContent;
- onPlane=null;svg.innerHTML=FacilityScene({flights,onPlane:fn=>onPlane=fn,db:db(),model:V.model,drawing:d,drawings,camera,mode,visible,selected:state.selectedRoomIds,selectedAsset:focusId});
+ onPlane=null;
+ if(mode==='one'&&camera.walls!=='transparent'){
+  const result=window.FMDepth?.render({flights,db:db(),model:V.model,drawing:d,camera,visible,selected:state.selectedRoomIds,selectedAsset:focusId});
+  if(result){
+   if(camera.railPreview&&by('railPreview')){warning.hidden=false;warning.textContent+=' · 난간은 표시 예시입니다.'}
+   svg.innerHTML=result;return;
+  }
+  warning.hidden=false;warning.textContent+=' · 기본 입체 보기';
+ }
+ svg.innerHTML=FacilityScene({flights,onPlane:fn=>onPlane=fn,db:db(),model:V.model,drawing:d,drawings,camera,mode,visible,selected:state.selectedRoomIds,selectedAsset:focusId});
 }
 function interact(el,e){
  const id=el.closest('[data-asset]')?.dataset.asset;
@@ -134,6 +148,7 @@ function interact(el,e){
  if(room){const floor=room.closest('[data-scene-floor]').dataset.sceneFloor;if(floor!==state.floorId)changeFloor(floor);selectRoom(room.dataset.sceneRoom,e)}
 }
 const touches=new Map();let pinch=null,frame=0;
+if(window.ResizeObserver)new ResizeObserver(()=>{if(mode!=='flat')schedule()}).observe(by('mapCanvas'));
 function schedule(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;if(mode!=='flat')renderMap()})}
 function gesture(){
  const [a,b]=touches.values();return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,len:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
@@ -188,7 +203,11 @@ svg.addEventListener('pointerup',e=>{
  }catch(err){toast(err.message)}
 },true);
 svg.addEventListener('pointercancel',()=>{touches.clear();pinch=drag=null},true);
-svg.addEventListener('wheel',e=>{if(mode==='flat')return;e.preventDefault();e.stopImmediatePropagation();camera.zoom=Math.max(.15,Math.min(15,camera.zoom*(e.deltaY>0?.88:1.13)));renderMap()},{capture:true,passive:false});
+svg.addEventListener('wheel',e=>{if(mode==='flat')return;e.preventDefault();e.stopImmediatePropagation();
+ const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()),old=camera.zoom;
+ camera.zoom=Math.max(.15,Math.min(15,old*Math.exp(-Math.max(-260,Math.min(260,e.deltaY*(e.deltaMode?16:1)))*.0014)));
+ const gain=1-camera.zoom/old;
+ camera.x+=(p.x-500-camera.x)*gain;camera.y+=(p.y-350-camera.y)*gain;schedule()},{capture:true,passive:false});
 svg.addEventListener('keydown',e=>{
  if(pick&&e.key==='Escape')cancelPick();
  if(e.target!==svg&&['Enter',' '].includes(e.key)){e.preventDefault();interact(e.target,e);return}

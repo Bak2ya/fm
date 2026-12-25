@@ -33,3 +33,10 @@ body:has(.cloudLogin) header strong{font-size:18px;letter-spacing:-.035em}
 body:has(.cloudLogin) header strong span{font-size:14px}
 :root[data-theme=light] body:has(.cloudLogin){--accent:#1758df;--text:#091535;--bg:#f2f6ff}
 @media(max-width:360px){body:has(.cloudLogin) header strong span{display:none}}
+
+.taskHeading{display:flex;gap:16px;align-items:center;background:color-mix(in srgb,var(--accent) 6%,var(--paper));padding:16px;border-radius:18px;margin:12px 0 20px;word-break:keep-all}
+.taskHeading img{width:24%;max-width:160px}
+.taskHeading h2{margin:0}
+.taskHeading button{font-size:14px}
+.fmTeam .utility #fmThemes{background:var(--paper)}
+body:has(.cloudLogin) .fmTeam [data-brand] span{font-size:inherit;color:inherit}

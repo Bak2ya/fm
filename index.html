@@ -415,6 +415,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
 <link rel="stylesheet" href="facility-ops.css"/>
 <link rel="stylesheet" href="registry.css">
 <link rel="stylesheet" href="welcome.css">
+<link rel="stylesheet" href="identity.css">
 </head>
 
 <body>
@@ -443,7 +444,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
 
 <div id="app">
   <header class="topbar">
-    <div class="brand"><div class="brandMark"><img src="icons/icon-32.png" alt="" /></div><div class="brandText">시설관리</div><div class="appVersion">v0.23.0 · Build 28</div></div>
+    <div class="brand"><div class="brandMark"><img src="icons/icon-32.png" alt="" /></div><div class="brandText">시설관리</div><div class="appVersion">v0.24.0 · Build 29</div></div>
     <div class="locationCompact"><select id="mobileBuilding"></select><select id="mobileFloor"></select></div>
     <div class="topSpacer"></div>
     <div class="topMeta">
@@ -485,16 +486,18 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
     <div class="mapHint">드래그 이동 · 휠/핀치 확대 · 공간 클릭/탭</div>
     <div class="dataOverlay" id="dataOverlay">
             <div id="welcome">
+        <div class="headSpace"><header class="fmHead">
+          <button data-brand class="fmWord" id="brandTop" aria-label="FacilityManager 처음으로"></button>
+          <nav aria-label="시작 화면">
+           <button id="fmAccount" aria-expanded="false" aria-controls="accountMenu">로그인</button>
+           <div id="accountMenu" hidden></div>
+           <button id="fmTheme" aria-haspopup="menu" aria-expanded="false" aria-controls="fmThemes"></button>
+           <div id="fmThemes" role="menu" aria-label="테마" hidden></div>
+          </nav>
+        </header></div>
         <div class="fmFold">
-          <header class="fmHead">
-            <div class="fmWord"><svg aria-hidden="true" viewBox="0 0 56 42" fill="currentColor"><path d="M1 14 28 1v12l-14 7v15L1 40zM30 1l13 6v16l-13-5zM45 9l10 5v26L30 30V20l15 6z"/><path fill="#5ca1ff" d="m16 21 12-6v15l-12 5z"/></svg>FacilityManager</div>
-            <nav aria-label="시작 화면"><button id="fmAbout">서비스 소개</button><button id="startGuide">도움말</button>
-              <button id="fmTheme" aria-label="화면 테마" aria-expanded="false" aria-controls="fmThemes"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="8"/><path d="M16 1v4m0 22v4M1 16h4m22 0h4M5 5l3 3m16 16 3 3M5 27l3-3M24 8l3-3"/></svg></button>
-              <div id="fmThemes" hidden><label>화면 테마<select id="fmChoose"><option value="system">시스템 설정</option><option value="light">Light</option><option value="dark">Dark</option><option value="black">Black</option></select></label></div>
-            </nav>
-          </header>
           <div class="fmStage">
-            <div class="fmWords"><h1 tabindex="-1">공간을 한눈에,<br>관리는 더 쉽게.</h1>
+            <div class="fmWords"><div id="entryTag" hidden></div><h1 tabindex="-1">공간을 한눈에,<br>관리는 더 쉽게.</h1>
               <p>도면부터 시설 점검, 재물조사까지<br>우리 기관의 공간을 함께 관리하세요.</p></div>
             <div class="fmModel"><img src="lecture.webp" width="1536" height="1024" alt="가상 대학 강의동 한 층의 입체 도면에서 파란 핀으로 표시한 강의실" fetchpriority="high"><i></i></div>
             <div class="fmChoices">
@@ -506,17 +509,17 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
                 <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"><path d="M3 11q0-4 4-4h11l5 5h18q4 0 4 4v22q0 4-4 4H7q-4 0-4-4Z"/></svg>
                 <span><strong>오프라인으로 사용하기</strong><small>이 기기에 파일로 저장해요</small></span>
               </button>
-              <div id="fmRecent"></div>
+              <div id="fmRecent"></div><div id="entryActions"></div>
             </div>
           </div>
           <button id="fmMore">더 알아보기</button>
         </div>
         <section id="fmStory" aria-label="서비스 소개"><h2 tabindex="-1">도면 한 장에서 시작하는 시설관리</h2><div id="fmChapters"></div>
-         <div class="fmLinks"><button id="inventoryEntry">재물조사 참여</button><button id="teamStart">공동 운영 안내</button><button id="fmTop">처음으로 ↑</button></div>
+         <div class="fmLinks"><button id="teamStart">공동 운영 안내</button><button id="fmTop">처음으로 ↑</button></div>
         </section>
       </div>
-      <div id="offlinePane" hidden class="facilityStart">
-        <div class="startBrand"><button class="btn" id="fmBack">← 처음으로</button><span class="smallText muted">FacilityManager · v0.23.0 · Build 28</span></div>
+      <div id="offlinePane" hidden class="facilityStart"><div class="offlineWord" data-brand></div>
+        <div class="startBrand"><button class="btn" id="fmBack">← 처음으로</button><span class="smallText muted">FacilityManager · v0.24.0 · Build 29</span></div>
         <h1>오프라인으로 사용하기</h1>
         <p>FACI는 도면과 시설 정보를 함께 담은 관리 파일이에요. 작업한 뒤 파일로 저장해 주세요.</p>
         <section class="startCard startPrimary">
@@ -595,7 +598,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
 
 <script>
 'use strict';
-const VERSION='0.23.0', BUILD=28;
+const VERSION='0.24.0', BUILD=29;
 window.FacilityRelease=Object.freeze({version:VERSION,build:BUILD});
 const FACI_SCHEMA='0.1.0';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -1548,7 +1551,7 @@ setPanelCollapsed(build15PanelDefault(),{persist:false});build15BindControls();s
 // the user chooses to prepare this device; FACI remains in IndexedDB.
 const OFFLINE_CACHE_PREFIX='facilitymanager-offline-';
 const OFFLINE_CACHE_NAME=`${OFFLINE_CACHE_PREFIX}v${BUILD}`;
-const OFFLINE_CORE_FILES=['index.html','faci-core.js','faci-app.js','faci-workspace.js','faci-workspace.css','ppkg-core.js','ppkg-versions.js','faci-drawings.js','faci-drawing-review.js','facilities.js','facility-scene.js','facility-ops.js','facility-store.js','facility-admin.js','facility-table.js','facility-workflows.js','ppkg-139.js','team.html', 'team.css', 'team-engine.js', 'team-ui.js', 'facility-exchange.js', 'facility-delivery.js','register.js', 'register-ui.js', 'registry.css', 'launch.js', 'campus.svg', 'zxing.min.js', 'ZXING_LICENSE.txt','lecture.webp', 'welcome.css', 'welcome.js', 'cloud-ui.js','facility-spatial.js','facility-ops.css','ppkg-render.js','ppkg-viewer.js','ppkg-viewer.css','manifest.webmanifest','site-config.json','icons/icon-32.png','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
+const OFFLINE_CORE_FILES=['index.html','faci-core.js','faci-app.js','faci-workspace.js','faci-workspace.css','ppkg-core.js','ppkg-versions.js','faci-drawings.js','faci-drawing-review.js','facilities.js','facility-scene.js','facility-ops.js','facility-store.js','facility-admin.js','facility-table.js','facility-workflows.js','ppkg-139.js','team.html', 'team.css', 'team-engine.js', 'team-ui.js', 'facility-exchange.js', 'facility-delivery.js','register.js', 'register-ui.js', 'registry.css', 'launch.js', 'campus.svg', 'zxing.min.js', 'ZXING_LICENSE.txt','lecture.webp', 'welcome.css', 'welcome.js', 'cloud-ui.js','three.min.js', 'polygon-clipping.min.js', 'facility-render.js', 'identity.js', 'identity.css', 'feature-0.webp', 'feature-1.webp', 'feature-2.webp', 'feature-3.webp', 'feature-4.webp', 'feature-5.webp','facility-spatial.js','facility-ops.css','ppkg-render.js','ppkg-viewer.js','ppkg-viewer.css','manifest.webmanifest','site-config.json','icons/icon-32.png','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png'];
 let offlinePrepareBusy=false;
 function offlineFileUrls(){return OFFLINE_CORE_FILES.map(x=>new URL(x,location.href).href)}
 async function registerFacilityServiceWorker(){if(!('serviceWorker' in navigator)||!window.isSecureContext)return null;try{return await navigator.serviceWorker.register('./service-worker.js',{scope:'./'})}catch(e){console.warn('service worker registration failed',e);return null}}
@@ -1624,6 +1627,9 @@ applySidePanelTab(sidePanelTab,{persist:false});syncRoomLabelControls();
 <script src="faci-drawing-review.js"></script>
 <script src="facility-spatial.js"></script>
 <script src="facilities.js"></script>
+<script src="three.min.js"></script>
+<script src="polygon-clipping.min.js"></script>
+<script src="facility-render.js"></script>
 <script src="facility-scene.js"></script>
 <script src="facility-ops.js"></script>
 <script src="facility-store.js"></script>
@@ -1636,6 +1642,7 @@ applySidePanelTab(sidePanelTab,{persist:false});syncRoomLabelControls();
 <script src="register-ui.js"></script>
 <script src="facility-delivery.js"></script>
 <script src="launch.js"></script>
+<script src="identity.js"></script>
 <script src="welcome.js"></script>
 </body>
 </html>

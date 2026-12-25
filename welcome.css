@@ -103,3 +103,57 @@ html[data-theme=black] #welcome{--surface:#000;--wash:#091d39;--tint:#0d1421}
  .fmWords p{font-size:clamp(15px,1.72vw,19px)}
 }
 @media(prefers-reduced-motion:reduce){#welcome .fmChoice:active,#welcome .fmChoice:hover,#welcome .fmChoice:hover:after{transform:none}}
+#welcome{position:relative;--head:clamp(68px,5.55vw,108px);--art:#eaf2ff}
+.headSpace{position:sticky;top:0;height:var(--head);z-index:5;pointer-events:none}
+.fmHead{background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(18px);pointer-events:auto;transition:height .3s,box-shadow .3s}
+#welcome .fmWord{font-size:clamp(20px,2.1vw,40px);font-weight:800;letter-spacing:-.045em;transition:font-size .3s}
+#welcome.condensed .fmHead{height:60px;box-shadow:0 4px 20px #1427510b}
+#welcome.condensed .fmWord{font-size:clamp(18px,1.6vw,28px)}
+#welcome .fmFold{min-height:calc(100svh - var(--head))}
+.fmStage{margin-block:auto}
+#welcome #fmAccount{font-size:clamp(15px,1.16vw,21px)}
+#accountMenu{width:min(280px,90vw);overflow-wrap:anywhere}
+#accountMenu>strong,#accountMenu>span{display:block;padding:9px 12px;font-size:14px}
+#entryTag{color:var(--blue);font-weight:700;margin-bottom:.7em;font-size:clamp(16px,1.4vw,23px)}
+#entryTag:not([hidden])+h1{font-size:calc(3.95 * var(--u));white-space:normal}
+.fmWords p{overflow-wrap:anywhere}
+#entryActions:empty{display:none}
+#welcome #qrReport{font-size:16px;color:var(--blue);text-decoration:underline}
+#fmStory{min-height:calc(100svh - 60px);padding:clamp(36px,6vh,78px) 6%;background:linear-gradient(var(--surface),var(--tint))}
+#fmChapters{width:min(100%,1300px);gap:clamp(14px,1.4vw,24px)}
+#welcome .feature{display:flex;position:relative;overflow:hidden;flex-direction:column;text-align:left;min-height:clamp(270px,21vw,338px);padding:clamp(20px,2vw,33px);border:1px solid color-mix(in srgb,var(--blue) 12%,transparent);border-radius:26px;background:linear-gradient(135deg,var(--surface),var(--wash));transition:transform .32s,box-shadow .32s}
+.feature strong{font-size:clamp(20px,1.55vw,28px);letter-spacing:-.048em}
+.feature span{font-size:clamp(15px,1vw,18px);margin-top:9px;color:var(--tone);line-height:1.55;max-width:19em}
+.feature img{position:absolute;right:0;bottom:-4%;height:67%;max-width:78%;object-fit:contain;filter:drop-shadow(0 10px 10px #14326520);transition:transform .45s}
+.feature i{position:absolute;bottom:10%;left:8%;font-size:24px;font-style:normal;color:var(--blue)}
+@media(hover:hover){#welcome .feature:hover{transform:translateY(-4px);box-shadow:0 12px 34px #14275517}.feature:hover img{transform:translate(-3%,-4%) rotate(-3deg)}}
+.offlineWord{font-size:24px;margin-bottom:26px}
+.fmNotice,.tour{text-align:center;word-break:keep-all}
+.fmNotice img{width:min(166px,45vw)}
+.fmNotice h3{font-size:19px}
+#modalHost .modal.fmTour{width:min(460px,94vw);max-height:94dvh;border-radius:26px;background:var(--panel);position:relative}
+#modalHost .fmTour .modalHead{display:none}
+#modalHost .fmTour .modalBody{padding:0 26px 8px}
+.tour{outline:none;padding:25px 0 0}
+.tour img{height:min(28dvh,238px);max-width:90%;object-fit:contain;filter:drop-shadow(0 12px 12px #21477a18)}
+.tour h2{font-size:clamp(22px,3vw,27px);letter-spacing:-.04em;margin:8px 0 12px}
+.tour p{font-size:16px;line-height:1.65;color:var(--muted);margin:0}
+.steps{display:flex;justify-content:center;gap:7px;margin:20px 0 6px}
+.steps i{display:block;border-radius:12px;height:7px;width:7px;background:var(--line)}
+.steps i.here{width:20px;background:var(--accent)}
+#modalHost .fmTour .modalFoot{border:0;padding:16px 24px 24px;display:flex;gap:10px;background:none}
+#modalHost .fmTour #nextSlide{flex:4;min-height:48px;border-radius:14px;font-size:16px}
+#modalHost .fmTour #backSlide{flex:1;min-height:48px;border-radius:14px}
+#modalHost .fmTour #opClose{position:absolute;top:10px;right:14px;min-height:40px;background:transparent;border:none;color:var(--muted);font-size:14px}
+@media(max-width:800px),(max-aspect-ratio:1/1){#welcome{--head:64px}.fmHead{width:100%}#entryTag:not([hidden])+h1{font-size:clamp(28px,8vw,43px)}}
+@media(max-width:550px){#welcome .fmWord,#welcome.condensed .fmWord{font-size:clamp(15px,4.8vw,21px)}#welcome .feature{min-height:258px}.feature img{height:66%}.fmHead{padding:0 4%}#fmStory{padding:30px 5%}}
+@media(max-width:355px){#welcome #fmAccount{font-size:14px}.fmHead nav{gap:4px}}
+@media(prefers-reduced-motion:reduce){#welcome .feature:hover,.feature:hover img{transform:none}}
+
+.fmModel.taskArt img{object-fit:contain;aspect-ratio:3/2}
+.fmModel.taskArt i{display:none}
+#modalHost .modal.fmTour{--accent:#145bff;--muted:#425474;color:#091535;background:linear-gradient(#edf4ff,#fff 55%)}
+html:is([data-theme=dark],[data-theme=black]) #modalHost .modal.fmTour{--accent:#80b1ff;--muted:#c5d0e3;color:#f4f7ff;background:linear-gradient(#1c3459,#101723 55%)}
+html[data-theme=black] #modalHost .modal.fmTour{background:#000}
+#modalHost .fmTour .modalBody{background:transparent}
+#modalHost .fmTour #nextSlide{color:#fff;background:#145bff}

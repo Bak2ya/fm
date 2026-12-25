@@ -11,6 +11,9 @@ const check=(v,m)=>{if(!v)throw Error(m)};
 const cloud=window.FMCloud;
 const googleHost=!!cloud||!!window.google?.script?.run;
 const entry=new URLSearchParams(location.search);
+let special=['report','fire'].includes(entry.get('task'))?entry.get('task'):'';
+const titles={report:'시설 이상 신고',fire:'소방시설 점검',inventory:'재물조사'};
+by('contextTitle').textContent=titles[entry.get('task')]||'공동 운영';
 const local=!googleHost&&location.hostname==='127.0.0.1'&&location.port!=='8765'&&!new URLSearchParams(location.search).has('demo');
 const provider=cloud?'Google Drive':googleHost?'Google Workspace':local?'이 컴퓨터의 공동 서버':'예시 · 저장 안 됨';
 let data,account,secret,trial,when,offline=false,auto=true,queue=[],tab='업무',busy=false,cacheKey,cacheName,selected,toastTimer;
@@ -171,6 +174,7 @@ function render(){
  const tabId=(t,i)=>t==='재물조사'?'tabInventory':t==='비상 이양'?'tabEmergency':'tab'+i;
  by('nav').innerHTML=tabs.map((t,i)=>button(tabId(t,i),t+(t==='요청함'&&n?' '+n:''))).join('');
  tabs.forEach((t,i)=>{by(tabId(t,i)).setAttribute('aria-current',tab===t?'page':'false');bind(tabId(t,i),()=>{tab=t;render()})});
+ by('contextTitle').textContent=tab==='업무'?(titles[special]||'공동 운영'):tab;
  if(tab==='재물조사'){
   const session=data.me,org=data.key;
   FMRegister.open(by('body'),{me:session,key:org,trial:!!trial,buffer:rehearsal,link:async()=>cloud?cloud.address():googleHost?new Promise((ok,bad)=>google.script.run.withSuccessHandler(ok).withFailureHandler(bad).teamAddress()):location.origin+location.pathname,read:()=>data.rounds,round:entry.get('round')||location.hash.split('/')[2],send:async m=>{
@@ -190,9 +194,14 @@ function render(){
 }
 function tasks(){
  const b=by('body');
- const list=data.records.filter(r=>r.kind!=='asset'||E.states.includes(r.status));
+ const all=data.records.filter(r=>r.kind!=='asset'||E.states.includes(r.status));
+ const list=special==='fire'?all.filter(r=>r.kind==='asset'&&/소화기|소화전|소방|화재|경보|감지기|유도등|스프링클러/.test(r.category||'')):special==='report'?all.filter(r=>r.kind!=='drawing'):all;
+ const heading=special?'<div class="taskHeading"><img src="feature-'+(special==='fire'?2:0)+'.webp" alt=""><div><h2>'+titles[special]+'</h2><p>'+(special==='fire'?'설비를 선택하고 현장 점검 결과를 기록하세요.':'위치와 대상을 확인하세요. 긴급 상황은 즉시 현장 담당자에게 직접 연락하세요.')+'</p>'+button('allTasks','전체 업무 보기')+'</div></div>':'';
+ const resetTask=()=>bind('allTasks',()=>{special='';selected=null;render()});
+ if(!list.length&&special){b.innerHTML=heading+'<p>공유된 대상이 없습니다. 기관 관리자에게 문의하세요.</p>';resetTask();return}
  if(!list.length){b.innerHTML='<h2>공유 대상이 없습니다</h2><p>시스템 관리자가 기관 설정에서 FACI의 공동 업무 목록을 추가하면 시작할 수 있습니다.</p>';return}
- b.innerHTML=field('find','이름 · 위치 · QR ID 검색')+'<div id="editor"></div>';
+ b.innerHTML=heading+field('find','이름 · 위치 · QR ID 검색')+'<div id="editor"></div>';
+ resetTask();
  function draw(){
   const results=list.filter(r=>[r.label,r.qr,describe(r)].join(' ').toLowerCase().includes(value('find').toLowerCase()));
   const ed=by('editor');
@@ -203,7 +212,7 @@ function tasks(){
    const r=record(value('target'));selected=r.id;
    const kinds=r.kind==='asset'?['점검','상태','이동','교체','폐기']:r.kind==='room'?['배정','사용 여부']:['도면'];
    const captions={'도면':'도면 변경 검토','상태':'상태 변경','이동':'이동 요청','폐기':'폐기 요청','교체':'교체 요청','배정':'부서 배정'};
-   by('change').innerHTML='<strong>'+esc(describe(r))+'</strong>'+select('type','업무',kinds.concat('일반 신고','긴급 신고').map(k=>[k,captions[k]||k]))+'<div id="request"></div>';
+   by('change').innerHTML='<strong>'+esc(describe(r))+'</strong>'+select('type','업무',(special==='report'?['일반 신고','긴급 신고']:special==='fire'?['점검']:kinds.concat('일반 신고','긴급 신고')).map(k=>[k,captions[k]||k]))+'<div id="request"></div>';
    function form(){
     const type=value('type'),report=type.includes('신고');
     const opts=type==='사용 여부'?['사용','미사용']:report?['고장','누수','파손','화재 위험','기타']:type==='점검'?E.states.slice(0,3):type==='상태'?E.states:null;
