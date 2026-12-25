@@ -316,3 +316,18 @@ body:not(.teamApp) :is(.modal,.rightPanel) :is(select,input[type=text],input[typ
  :is(button,a,input,select,textarea,[tabindex]):focus-visible{outline:2px solid Highlight!important}
  button:is([aria-current=page],[aria-pressed=true],[aria-checked=true]){border:2px solid Highlight!important}
 }
+
+/* Independent file work and staged setup share the home controls. */
+#localHome :is(.cmLocalActions,.cmLocalSetup .actions){display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+#localHome .cmLocalSetup .actions{margin-bottom:0}
+#localHome :is(.cmLocalActions,.cmLocalSetup,.cmLocalBar) .btn{
+ display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;
+ border:1px solid var(--cm-edge);border-radius:12px;background:var(--cm-paper);color:var(--cm-ink);font-weight:650}
+#localHome .cmLocalSetup .btn.primary{color:var(--cm-on);background:var(--cm-accent);border-color:var(--cm-accent)}
+#localHome .cmLocalSetup #skip38{border-color:transparent;background:transparent;color:var(--cm-muted)}
+#localHome .cmLocalActions [data-local]{color:var(--cm-accent)}
+#localHome .cmLocalBar #localRooms{margin-left:auto}
+@media(max-width:500px){
+ #localHome :is(.cmLocalActions,.cmLocalSetup .actions){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #localHome .cmLocalSetup #detail38{grid-column:1/-1}
+}

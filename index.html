@@ -446,7 +446,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
 
 <div id="app">
   <header class="topbar">
-    <div class="brand"><div class="brandMark"><img src="icons/icon-32.png" alt="" /></div><div class="brandText">시설관리</div><div class="appVersion">v0.28.0 · Build 37</div></div>
+    <div class="brand"><div class="brandMark"><img src="icons/icon-32.png" alt="" /></div><div class="brandText">시설관리</div><div class="appVersion">v0.29.0 · Build 38</div></div>
     <div class="locationCompact"><select id="mobileBuilding"></select><select id="mobileFloor"></select></div>
     <div class="topSpacer"></div>
     <div class="topMeta">
@@ -503,13 +503,14 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
               <p>도면부터 시설 점검, 재물조사까지<br>우리 기관의 공간을 함께 관리하세요.</p></div>
             <div class="fmModel"><img src="assets/images/lecture.webp" width="1536" height="1024" alt="가상 대학 강의동 한 층의 입체 도면에서 파란 핀으로 표시한 강의실" fetchpriority="high"><i></i></div>
             <div class="fmChoices">
+              <button id="newOrg" class="fmChoice"><svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round"><path d="M5 43V7l23-4v40H5Zm23-24h14v24H28M12 15h9m-9 8h9m-9 8h9M34 26h3m-3 7h3"/></svg><span><strong>시설관리 개설하기</strong><small>새 관리 환경을 만들고 구성원을 초대해요</small></span></button>
               <button id="googleEntry" class="fmChoice">
                 <svg aria-hidden="true" viewBox="0 0 48 48"><path fill="#4285F4" d="M46.98 24.55c0-1.7-.15-3.34-.44-4.91H24v9.29h12.88c-.56 3-2.24 5.54-4.78 7.24v6.03h7.75c4.54-4.18 7.13-10.34 7.13-17.65z"/><path fill="#34A853" d="M24 48c6.48 0 11.92-2.15 15.89-5.8l-7.76-6.03c-2.15 1.44-4.91 2.29-8.13 2.29-6.26 0-11.56-4.23-13.46-9.91H2.52v6.22C6.46 42.62 14.59 48 24 48z"/><path fill="#FBBC05" d="M10.54 28.55a14.5 14.5 0 0 1 0-9.1v-6.22H2.52a24.1 24.1 0 0 0 0 21.54z"/><path fill="#EA4335" d="M24 9.54c3.52 0 6.68 1.21 9.16 3.57l6.87-6.88C35.9 2.36 30.46 0 24 0 14.59 0 6.46 5.38 2.52 13.23l8.02 6.22C12.44 13.77 17.74 9.54 24 9.54z"/></svg>
-                <span><strong>Google로 시작하기</strong><small>Google Drive로 함께 관리해요</small></span>
+                <span><strong>로그인하기</strong><small>처음 참여하는 분도 여기에서 시작하세요</small></span>
               </button>
-              <button id="offlineEntry" class="fmChoice">
+              <button id="offlineEntry" class="fmFileLink">
                 <svg aria-hidden="true" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"><path d="M3 11q0-4 4-4h11l5 5h18q4 0 4 4v22q0 4-4 4H7q-4 0-4-4Z"/></svg>
-                <span><strong>오프라인으로 사용하기</strong><small>이 기기에 파일로 저장해요</small></span>
+                <span><strong>기존 FACI 파일 열기</strong><small></small></span>
               </button>
               <div id="fmRecent"></div><div id="entryActions"></div>
             </div>
@@ -527,7 +528,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
         </section>
       </div>
       <div id="offlinePane" hidden class="facilityStart"><div class="offlineWord" data-brand></div>
-        <div class="startBrand"><button class="btn" id="fmBack">← 처음으로</button><span class="smallText muted">FacilityManager · v0.28.0 · Build 37</span></div>
+        <div class="startBrand"><button class="btn" id="fmBack">← 처음으로</button><span class="smallText muted">FacilityManager · v0.29.0 · Build 38</span></div>
         <h1>오프라인으로 사용하기</h1>
         <p>FACI는 도면과 시설 정보를 함께 담은 관리 파일이에요. 작업한 뒤 파일로 저장해 주세요.</p>
         <section class="startCard startPrimary">
@@ -606,7 +607,7 @@ html[data-layout="mobile"] #app:not(.panel-collapsed) .panelEdgeHandle{display:g
 
 <script>
 'use strict';
-const VERSION='0.28.0', BUILD=37;
+const VERSION='0.29.0', BUILD=38;
 window.FacilityRelease=Object.freeze({version:VERSION,build:BUILD});
 const FACI_SCHEMA='0.1.0';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -1654,6 +1655,8 @@ applySidePanelTab(sidePanelTab,{persist:false});syncRoomLabelControls();
 <script src="assets/js/facilities/facility-delivery.js"></script>
 <script src="assets/js/start/identity.js"></script>
 <script src="assets/js/start/campus.js"></script>
+<script src="assets/js/team/team-engine.js"></script>
+<script src="assets/js/team/desk.js"></script>
 <script src="assets/js/start/launch.js"></script>
 <script src="assets/js/start/welcome.js"></script>
 </body>

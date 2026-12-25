@@ -62,6 +62,7 @@ function bind(id,fn){if(by(id))by(id).onclick=()=>run(fn)}
 function example(){
  trial=E.create(crypto.randomUUID(),'체험 기관','owner','시스템 관리자');
  for(const [rank,id] of ['field','manager','lead'].entries())trial.users.push({id,rank,name:E.roles[rank],epoch:1,enabled:true});
+ trial.users.push({id:'employee',rank:0,name:'일반 교직원',employee:true,epoch:1,enabled:true});
  trial=E.command(trial,'owner',{op:'add',seq:0,key:trial.key,epoch:1,packet:{format:'FM-Operations-1',doc:crypto.randomUUID(),rows:[
   {kind:'room',id:'room-101',label:'예시동 · 101호',used:true,department:'시설팀'},
   {kind:'room',id:'room-102',label:'예시동 · 102호',used:null,department:''},
@@ -76,7 +77,7 @@ async function rpc(message){
   if(message.op!=='read')trial=E.command(trial,account,message,now());
   res={data:E.snapshot(trial,account)};
  }else if(cloud){res=await cloud.rpc(message)}else if(googleHost){
-  res=await new Promise((resolve,reject)=>window.google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>reject(Error(e.message))).teamRpc(data?{...message,known:{key:data.key,id:data.me.id,epoch:data.me.epoch,ledgers:data.rounds.map(r=>[r.id,r.members.filter(u=>u.id===data.me.id&&u.state==='승인').map(u=>u.dept)])}}:message));
+  res=await new Promise((resolve,reject)=>window.google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>reject(Error(e.message))).teamRpc(data?{...message,known:{seq:data.seq,key:data.key,id:data.me.id,epoch:data.me.epoch,ledgers:data.rounds.map(r=>[r.id,r.members.filter(u=>u.id===data.me.id&&u.state==='승인').map(u=>u.dept)])}}:message));
  }else{
   let r;
   try{r=await fetch('./team-rpc',{method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',cache:'no-store',signal:AbortSignal.timeout(15000),body:JSON.stringify({id:account,token:secret,message})})}
@@ -93,9 +94,10 @@ async function rpc(message){
    check(round.rows,'대장 변경 · 다시 연결하세요.');
   }
  }
- data=res.data;when=now();return res;
+ data=res.data;when=now();if(message.op==='read'||message.op==='review'||message.op==='request')sendResults();return res;
 }
 function clearSession(){
+ stopLink();
  stopDrive();
  collapseNav();toggleInfo(false);by('spaceLabel').textContent='';by('stamp').textContent='';by('urgent').textContent='';
  by('network').textContent='';by('contextTitle').textContent='공동 운영';
@@ -111,7 +113,37 @@ async function exit(){
 }
 // Cache is encrypted under the local random access token. No token in persistent storage.
 const utf=new TextEncoder();
-let lastSaved;
+let lastSaved,cloudQueue;
+async function deviceKey(){
+ const name='FM.pending.v1';
+ return new Promise((resolve,reject)=>{
+  const open=indexedDB.open(name,1);
+  open.onupgradeneeded=()=>open.result.createObjectStore('keys');
+  open.onerror=()=>reject(Error('기기 보관함을 열지 못했어요.'));
+  open.onsuccess=async()=>{
+   const db=open.result;
+   try{
+    const fresh=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    const tx=db.transaction('keys','readwrite'),store=tx.objectStore('keys'),q=store.get(name);
+    tx.onabort=()=>reject(Error('기기 보관함 권한을 확인하세요.'));
+    q.onsuccess=()=>{if(!q.result)store.put(fresh,name)};
+    tx.oncomplete=()=>resolve(q.result||fresh);
+   }catch(e){reject(e)}finally{db.close()}
+  };
+ });
+}
+async function saveQueue(){
+ if(!cloudQueue||!data)return;
+ const existing=localStorage.getItem(cloudQueue);
+ check(existing===lastSaved,'다른 탭에서 미전송 내역이 변경됐습니다. 새로 연결하세요.');
+ if(queue.length){
+  const scope=cloudQueue,iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:utf.encode(scope)},await deviceKey(),utf.encode(JSON.stringify({queue,auto})));
+  check(scope===cloudQueue&&localStorage.getItem(scope)===existing,'다른 탭의 미전송을 먼저 확인하세요.');
+  const s=JSON.stringify([btoa(base64(iv)),btoa(base64(ct))]);localStorage.setItem(scope,s);lastSaved=s
+ }
+ else{localStorage.removeItem(cloudQueue);lastSaved=null}
+}
 async function cacheSetup(){
  if(googleHost||trial)return;
  const key=await crypto.subtle.digest('SHA-256',utf.encode('FM-TEAM-1/'+account+'/'+secret));
@@ -121,7 +153,7 @@ async function cacheSetup(){
 function base64(a){return Array.from(new Uint8Array(a).reduce((parts,b,i)=>{const j=i>>14;parts[j]=(parts[j]||'')+String.fromCharCode(b);return parts},[])).map(x=>x).join('')}
 const bytes=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
 async function save(){
- if(!cacheKey)return;
+ if(!cacheKey)return saveQueue();
  const iv=crypto.getRandomValues(new Uint8Array(12));
  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},cacheKey,utf.encode(JSON.stringify({data,queue,auto,when})));
  const write=()=>{
@@ -140,15 +172,24 @@ async function resume(){
  }catch{return null}
 }
 async function connect(){
+ stopLink();
  if(window.google?.script?.url?.getLocation){
   const loc=await new Promise(resolve=>window.google.script.url.getLocation(resolve));
-  for(const name of ['task','round','target'])if(loc.parameter?.[name])entry.set(name,loc.parameter[name]);
+  for(const name of ['task','round','target','setup','qr'])if(loc.parameter?.[name])entry.set(name,loc.parameter[name]);
  }
  if(!trial&&!cloud&&!googleHost){account=value('who').toLowerCase();secret=by('token').value.trim();await cacheSetup()}
  let saved=await resume();offline=false;queue=[];auto=true;data=null;
  if(!navigator.onLine&&saved){
   ({data,when}=saved);offline=true;
- }else await rpc({op:'read'});
+ }else await rpc({op:'read',qr:entry.get('qr')});
+ cloudQueue=null;
+ if(googleHost&&!trial){
+  cloudQueue='fm.outbox.'+await keyDigest(JSON.stringify([data.key,data.me.id,data.me.epoch]));
+  lastSaved=localStorage.getItem(cloudQueue);
+  if(lastSaved){const [iv,ct]=JSON.parse(lastSaved);
+    const draft=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(iv),additionalData:utf.encode(cloudQueue)},await deviceKey(),bytes(ct))));
+    queue=draft.queue;auto=false}
+ }
  if(saved){
   const current=saved.data.key===data.key&&saved.data.me.id===data.me.id&&saved.data.me.epoch===data.me.epoch;
   if(current)({queue,auto}=saved);
@@ -168,11 +209,16 @@ async function connect(){
  else{
   const start=C.screen(launchKey),round=C.activeRound(data.rounds);
   if(start==='inventory'&&round){preferredRound=round.id;tab='재물조사'}
-  if(start==='map'&&!window.google?.script?.run)tab='도면 조회';
+  if(start==='map')tab='도면 조회';
   if(start==='work'&&data.records.length)tab='업무';
   if(start==='inbox')tab='요청함';
   if(start==='check'&&data.records.some(r=>r.kind==='asset'&&E.states.includes(r.status))){special='check';tab='업무'}
  }
+ const qr=entry.get('qr');if(qr){selected=data.qrTarget;tab=selected?'업무':homeName}
+ if(data.canReport&&(special==='report'||qr&&selected))tab='신고하기';
+ if(entry.get('task')==='schedule')tab='시설 예약';
+ if(data.me.rank<0&&entry.get('task')!=='inventory'&&!location.hash.startsWith('#/i'))tab='참여 신청';
+ if(E.employee(data.me)&&!['시설 예약','재물조사'].includes(tab))tab=data.canReport&&(selected||special==='report')?'신고하기':'시설서비스';
  if(data.me.rank>=0&&selected&&!data.records.some(r=>r.id===selected&&(r.kind!=='asset'||E.states.includes(r.status)))){selected=null;tell('이 계정의 목록에서 QR 대상을 찾을 수 없습니다.',true);tab='요청함'}
  if(trial){
   by('trial').innerHTML=select('demoUser','체험 역할',trial.users.map(u=>[u.id,u.name]));
@@ -193,7 +239,7 @@ function indicator(){
  const urgent=data.requests.filter(q=>q.status==='접수'&&q.type==='긴급 신고').length;
  by('network').classList.toggle('cmPending',offline||!!queue.length);
  by('urgent').textContent=urgent?'긴급 신고 '+urgent+'건 · 요청함에서 확인하세요.':'';
- by('network').textContent=(offline?'오프라인 사본':'마지막 연결 성공')+' · 미전송 '+queue.reduce((n,x)=>n+x.length,0)+'건'+(offline&&googleHost?' · 이 탭에서만 보관':'');
+ by('network').textContent=(offline?'오프라인 사본':'마지막 연결 성공')+' · 미전송 '+queue.reduce((n,x)=>n+x.length,0)+'건'+(offline&&googleHost?' · 이 브라우저에 보관':'');
 }
 async function flush(){
  const keep=cloud?.direct&&tab!=='미전송';
@@ -235,12 +281,20 @@ function render(){
  const n=data.requests.filter(q=>pending(q)&&E.canReview(data.me,record(q.target),q.type)||q.status==='접수'&&data.me.rank>=1).length;
  const tabs=data.me.rank<0?[]:['업무','요청함','미전송'];if(data.me.rank===3)tabs.push('기관 설정');
  tabs.push('재물조사');if(data.designated)tabs.push('비상 이양');
- const idFor=t=>({'시설 예약':'tabBookings','알림':'tabAlerts','업무':'tab0','요청함':'tab1','미전송':'tab2','기관 설정':'tab3','재물조사':'tabInventory','비상 이양':'tabEmergency','업무 홈':'tabHome','도면 조회':'tabMap','시설 점검':'tabCheck'})[t];
- const glyphs={'시설 예약':'Calendar','알림':'Bell','업무':'Building2','시설 점검':'ClipboardCheck','요청함':'Inbox','미전송':'UploadCloud','재물조사':'ScanLine','기관 설정':'Settings2','비상 이양':'KeyRound','업무 홈':'House','도면 조회':'Map'};
+ const idFor=t=>({'시설서비스':'tabStaff','참여 신청':'tabJoin','신고하기':'tabIncident','유지보수':'tabJobs','시설 예약':'tabBookings','알림':'tabAlerts','업무':'tab0','요청함':'tab1','미전송':'tab2','기관 설정':'tab3','재물조사':'tabInventory','비상 이양':'tabEmergency','업무 홈':'tabHome','도면 조회':'tabMap','시설 점검':'tabCheck'})[t];
+ const glyphs={'시설서비스':'House','참여 신청':'Users','신고하기':'TriangleAlert','유지보수':'ClipboardCheck','시설 예약':'Calendar','알림':'Bell','업무':'Building2','시설 점검':'ClipboardCheck','요청함':'Inbox','미전송':'UploadCloud','재물조사':'ScanLine','기관 설정':'Settings2','비상 이양':'KeyRound','업무 홈':'House','도면 조회':'Map'};
  if(data.me.rank>=0){
-  tabs.splice(0,tabs.length,homeName,...(window.google?.script?.run?[]:['도면 조회']),'업무','시설 예약','재물조사','시설 점검','요청함','미전송','알림',...tabs.filter(t=>t==='기관 설정'||t==='비상 이양'));
+  tabs.splice(0,tabs.length,homeName,'도면 조회','업무','시설 예약','재물조사','시설 점검','요청함','미전송','알림',...tabs.filter(t=>t==='기관 설정'||t==='비상 이양'));
  }
 
+ const staff=E.employee(data.me);
+ if(staff)tabs.splice(0,tabs.length,'시설서비스','시설 예약','재물조사','알림');
+ else if(data.me.rank>=0)tabs.splice(3,0,'유지보수');
+ if(data.me.rank>=0&&data.canReport)tabs.push('신고하기');
+ if(data.me.rank<0&&tab==='참여 신청')tabs.splice(0,tabs.length,'참여 신청');
+ const available={'재물조사':['재물조사'],'도면 조회':['도면'],'시설 점검':['소방','시설'],'시설 예약':['예약'],'업무':['시설','도면','소방'],'유지보수':['유지보수','신고','시설','소방']};
+ for(const t of tabs.slice())if(available[t]&&!available[t].some(k=>data.modules.includes(k)))tabs.splice(tabs.indexOf(t),1);
+ if(!tabs.includes(tab)&&!(tab===homeName&&!staff)&&!(data.me.rank<0&&tab==='재물조사'))tab=tabs[0]||'참여 신청';
  const current=tab==='업무'&&['check','fire'].includes(special)?'시설 점검':tab;
  by('nav').classList.add('cmNav');by('nav').innerHTML=tabs.map(t=>{
   const group=t==='도면 조회'?'시설 관리':t==='재물조사'?'현장 업무':'';
@@ -257,15 +311,19 @@ function render(){
  }
  if(cloud?.direct)by('saveDrive').hidden=tab==='재물조사';
  by('contextTitle').textContent=tab==='업무'?(titles[special]||'공간·시설'):cloud?.direct&&tab==='기관 설정'?'작업 설정':tab;
+ if(tab==='시설서비스')return FMServices.services(desk());
+ if(tab==='참여 신청')return FMServices.join(desk());
+ if(tab==='신고하기')return FMServices.report(desk(),selected);
+ if(tab==='유지보수')return FMServices.jobs(desk());
  if(tab===homeName)return home();
  if(tab==='시설 예약')return FMDesk.bookings(desk());
  if(tab==='알림')return FMDesk.alerts(desk());
  if(tab==='도면 조회'){
-  by('body').innerHTML='<div class="cmMapIntro">'+C.picture(0)+'<h2>이 기기에서 도면 조회</h2><p>새 탭에서 FACI 또는 PPKG 파일을 선택하세요. 이 작업 공간은 열린 상태로 유지돼요. 도면 원본과 보호정보는 업로드하지 않아요.</p><a class="cmAction" href="./?view=drawing" target="_blank" rel="noopener">도면 열기 ↗</a></div>';return;
+  by('body').innerHTML='<div class="cmMapIntro">'+C.picture(0)+'<h2>이 기기에서 도면 조회</h2><p>새 탭에서 FACI 또는 PPKG 파일을 선택하세요. 이 작업 공간은 열린 상태로 유지돼요. 도면 원본과 보호정보는 업로드하지 않아요.</p><a class="cmAction" href="'+(window.google?.script?.run?'https://bak2ya.github.io/fm/':'./')+'?view=drawing"  target="_blank" rel="noopener">도면 열기 ↗</a></div>';return;
  }
  if(tab==='재물조사'){
   const session=data.me,org=data.key;
-  FMRegister.open(by('body'),{me:session,key:org,trial:!!trial,allowOffline:cloud?.allowOffline,memory:!!cloud?.direct,direct:!!cloud?.direct,buffer:rehearsal,link:async()=>cloud?cloud.address():googleHost?new Promise((ok,bad)=>google.script.run.withSuccessHandler(ok).withFailureHandler(bad).teamAddress()):location.origin+location.pathname,read:()=>data.rounds,round:preferredRound,department:preferredDept,send:async m=>{
+  FMRegister.open(by('body'),{me:session,key:org,trial:!!trial,allowOffline:cloud?.allowOffline,memory:false,direct:!!cloud?.direct,buffer:rehearsal,link:async()=>cloud?cloud.address():googleHost?new Promise((ok,bad)=>google.script.run.withSuccessHandler(ok).withFailureHandler(bad).teamAddress()):location.origin+location.pathname,read:()=>data.rounds,round:preferredRound,department:preferredDept,send:async m=>{
    check(!busy&&data?.key===org&&data.me.id===session.id,'계정과 연결을 확인하세요.');
    busy=true;try{await cmd(m);offline=false;indicator();await save()}catch(e){
     if(/접근이 해제|권한이 변경|접속 키를 확인|기관 계정 확인 불가/.test(e.message))clearSession();throw e
@@ -274,13 +332,22 @@ function render(){
   return;
  }
  if(tab==='비상 이양'){
-  by('body').innerHTML='<h2>시스템 관리자 부재 시</h2><p>기존 관리자 접근이 해제됩니다. Drive 소유권과 FACI 복구는 별도입니다.</p>'+field('recovery','기관 복구키',150)+button('take','내 계정으로 비상 이양');
+  by('body').innerHTML='<h2>시스템 관리자 부재 시</h2><p>기존 관리자의 접근이 해제됩니다. 유일한 담당 분야와 예약 주 담당은 이 계정에 이관돼요. Drive 소유권과 FACI 복구는 별도입니다.</p>'+field('recovery','기관 복구키',150)+button('take','내 계정으로 비상 이양');
   by('recovery').type='password';
   bind('take',async()=>{if(confirm('이 계정으로 관리 권한을 넘겨받을까요?'))await cmd({op:'emergency',digest:await keyDigest(value('recovery'))})});return;
  }
  if(tab==='업무')tasks();else if(tab==='요청함')inbox();else if(tab==='미전송')outbox();else settings();
  if(tab==='기관 설정'){
-  FMDesk.settings(desk());by('body').insertAdjacentHTML('afterbegin',C.prefButton);
+  FMDesk.settings(desk());FMServices.settings(desk());
+  if(by('person')){
+   const heading=[...by('body').querySelectorAll('h2')].find(x=>x.textContent==='사용자와 역할');
+   if(heading){
+    const group=document.createElement('section'),end=by('revoke').parentElement.nextElementSibling;
+    for(let cur=heading;cur&&cur!==end;){const next=cur.nextElementSibling;group.append(cur);cur=next}
+    by('assignBox').before(group);
+   }
+  }
+  by('body').insertAdjacentHTML('afterbegin',C.prefButton);
   by('body').querySelector('.cmSetup').onclick=C.preferences;
  }
 }
@@ -297,20 +364,52 @@ function home(){
  const todos=items.filter(q=>pending(q)||q.status==='충돌'&&q.actor===data.me.id)
   .sort((a,b)=>Number(b.type==='긴급 신고')-Number(a.type==='긴급 신고'));
  const todo=todos.map((q,i)=>C.row(q.type.includes('신고')?'TriangleAlert':'Inbox',q.type+' · '+title(record(q.target)),q.by+' · '+date(q.at),q.status,'request'+i,q.type==='긴급 신고'||q.status==='충돌'?'urgent':'purple'));
+ if(admin){
+  const count=data.users.filter(u=>u.application).length+(data.featureRequests||[]).length;
+  if(count)todo.unshift(C.row('Users','참여·기능 신청 '+count+'건','기관 설정에서 확인하세요.','승인 대기','import','purple'));
+ }
  if(admin)for(const r of data.rounds||[]){
   const waiting=!r.closed&&r.members.filter(m=>m.state==='대기').length;
   if(waiting)todo.unshift(C.row('Users','담당자 신청 '+waiting+'건',r.title,'승인 대기','applications'+data.rounds.indexOf(r),'purple'));
  }
  if(round&&round.end===C.today()&&round.rows.some(x=>!round.submissions.some(s=>s.dept===x.dept&&!s.reopened)))todo.unshift(C.row('ScanLine','재물조사 부서 제출',round.title,'오늘 마감','inventory','urgent'));
  if(queue.length)todo.unshift(C.row('UploadCloud','미전송 '+queue.flat().length+'건','연결 상태를 확인하고 제출하세요.','확인 필요','outbox','urgent'));
- const unsent=C.unsent(data.rounds,data.key,data.me,trial||cloud?.direct?rehearsal:null);
+ const unsent=C.unsent(data.rounds,data.key,data.me,trial?rehearsal:null);
  unsent.forEach((x,i)=>todo.unshift(C.row('ScanLine','조사 기록 '+x.count+'건',x.title+' · '+x.dept,'미전송','sync'+i,'urgent')));
+ const work=data.jobs.filter(x=>x.status!=='완료'&&x.canAct).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'));
+ if(admin&&data.users.some(u=>u.application)||data.featureRequests?.length)todo.unshift(C.row('Users','참여·기능 요청','기관 설정에서 확인하세요.','승인 대기','import'));
+ if(['유지보수','신고','시설','소방'].some(k=>data.modules.includes(k)))for(const w of work)todo.unshift(C.row('ClipboardCheck',w.place,w.category+' · '+(w.due||w.at.slice(0,10)),w.status,'jobs',w.due&&w.due<=C.today()?'urgent':''));
  const history=items.filter(q=>!pending(q)).sort((a,b)=>String(b.appliedAt||b.decisions.at(-1)?.at||b.at).localeCompare(String(a.appliedAt||a.decisions.at(-1)?.at||a.at))).slice(0,3);
  const recent=history.map((q,i)=>C.row('History',q.type+' · '+title(record(q.target)),date(q.appliedAt||q.decisions.at(-1)?.at||q.at),q.status,'history'+i,'ok')).join('');
- const blank=admin&&!data.records.length&&!data.rounds?.length&&!trial&&!offline;
+ const blank=admin&&!todo.length&&!data.records.length&&!data.rounds?.length&&!trial&&!offline;
  b.innerHTML=blank?C.empty(false):C.dashboard({todo,round,canCreate:admin,summary:todo.length?'확인할 업무가 '+todo.length+'건 있어요.':'등록된 시설을 조회하거나 현장 업무를 시작하세요.',history:recent});
- if(window.google?.script?.run)b.querySelectorAll('[data-go="map"]').forEach(x=>(x.closest('.cmRecent')||x).remove());
+
  FMDesk.home(desk());
+ const actions={map:'도면',inventory:'재물조사',import:'시설',work:'시설',check:'시설'};
+ for(const [k,v] of Object.entries(actions))if(!data.modules.includes(v)&&!(v==='시설'&&data.modules.includes('소방')))b.querySelectorAll('[data-go="'+k+'"]').forEach(x=>x.remove());
+ if(admin){
+  const setup=entry.get('setup');
+  if(setup&&!data.seq&&!trial&&!cloud?.direct){
+   const ms=E.modules.filter((_,i)=>setup.split(',').includes(String(i)));
+   b.insertAdjacentHTML('afterbegin','<article>개설 기능 확인 · '+esc(ms.join(', '))+button('acceptModules','기관 설정 적용')+'</article>');
+   bind('acceptModules',()=>desk().send({op:'modules',modules:ms}));
+  }
+  const steps=[['예약','예약할 공간과 담당 지정','기관 설정'],['시설','공간·시설 등록','기관 설정'],['소방','시설 목록 준비','기관 설정'],['도면','FACI 또는 PPKG 열기','도면 조회'],['재물조사','기준 대장 등록','재물조사'],['신고','긴급전화와 공개 범위','기관 설정']].filter(([k])=>data.modules.includes(k));
+  const key='fm.setup.'+launchKey+'.'+data.modules.join('-');
+  let index=+(localStorage.getItem(key)||0);
+  if(steps.length){
+   const guide=document.createElement('div');b.prepend(guide);
+   const draw=()=>{
+    const step=steps[index];guide.innerHTML=step?'<article class="line"><strong>설정 '+(index+1)+' / '+steps.length+' · '+step[1]+'</strong><div>'+button('skipSetup','나중에 설정')+button('leaveSetup','업무 홈으로')+button('goSetup','설정하기','primary')+'</div></article>':button('resumeSetup','설정 다시 보기','plain');
+    const move=n=>{index=n;localStorage.setItem(key,String(n));draw()};
+    bind('skipSetup',()=>move(index+1));bind('leaveSetup',()=>move(steps.length));bind('resumeSetup',()=>move(0));
+    bind('goSetup',()=>{move(index+1);navigate(step[2]);const el=by(step[0]==='신고'?'publicSetup':'newRoom38');if(el){el.open=true;el.scrollIntoView({block:'center'})}});
+   };draw();
+  }
+ }else{
+  const more=E.modules.filter(x=>!data.modules.includes(x));
+  if(more.length){b.insertAdjacentHTML('beforeend',select('moreFeature','추가 기능',more.map(x=>[x,x]))+button('askFeature','기능 활성화 요청'));bind('askFeature',()=>desk().send({op:'featureRequest',feature:value('moreFeature')}))}
+ }
  C.wire(b,key=>run(()=>{
   const q=key.startsWith('request')?todos[+key.slice(7)]:key.startsWith('history')?history[+key.slice(7)]:null;
   if(q){navigate('요청함');focusRequest=q.id;inbox();return}
@@ -322,7 +421,7 @@ function home(){
    preferredRound=data.rounds[+key.slice(12)].id;tab='재물조사';render();
    const details=b.querySelector('#regBody details');if(details){details.open=true;details.scrollIntoView({block:'nearest'})}return;
   }
-  navigate(({work:'업무',inventory:'재물조사',check:'시설 점검',map:'도면 조회',outbox:'미전송',import:'기관 설정'})[key]);
+  navigate(({jobs:'유지보수',work:'업무',inventory:'재물조사',check:'시설 점검',map:'도면 조회',outbox:'미전송',import:'기관 설정'})[key]);
  }));
 }
 function tasks(){
@@ -344,14 +443,17 @@ function tasks(){
   if(results.some(r=>r.id===selected))by('target').value=selected;
   function change(){
    const r=record(value('target'));selected=r.id;
-   const kinds=r.kind==='asset'?['점검','상태','이동','교체','폐기']:r.kind==='room'?['배정','사용 여부']:['도면'];
+   const kinds=r.kind==='asset'?['점검','상태','이동','교체','폐기']:r.kind==='room'?['배정','사용 여부','용도']:['도면'];
    const captions={'도면':'도면 변경 검토','상태':'상태 변경','이동':'이동 요청','폐기':'폐기 요청','교체':'교체 요청','배정':'부서 배정'};
-   by('change').innerHTML='<strong>'+esc(describe(r))+'</strong>'+select('type','업무',(special==='report'?['일반 신고','긴급 신고']:special?['점검']:kinds.concat('일반 신고','긴급 신고')).map(k=>[k,captions[k]||k]))+'<div id="request"></div>';
+   const recent=data.requests.filter(x=>x.target===r.id).slice(-3).reverse();
+   by('change').innerHTML='<article><strong>'+esc(r.label)+'</strong><p>'+esc([record(r.location)?.label,describe(r),r.field].filter(Boolean).join(' · '))+'</p>'+
+    (recent.length?'<details><summary>최근 업무 · '+esc(recent[0].type+' · '+recent[0].status)+'</summary>'+recent.map(q=>'<p>'+esc([date(q.at),q.type,q.status].join(' · '))+'</p>').join('')+'</details>':'')+'</article>'+select('type','업무',(special==='report'?['일반 신고','긴급 신고']:special?['점검']:data.canReport?kinds.concat('일반 신고','긴급 신고'):kinds).map(k=>[k,captions[k]||k]))+'<div id="request"></div>';
    function form(){
     const type=value('type'),report=type.includes('신고');
-    const opts=type==='사용 여부'?['사용','미사용']:report?['고장','누수','파손','화재 위험','기타']:type==='점검'?E.states.slice(0,3):type==='상태'?E.states:null;
-    const label={배정:'배정할 부서',도면:'검토할 도면 버전명',교체:'새 자산명'};
-    const input=opts?select('newValue',report?'신고 분류':'기록할 값',opts.map(x=>[x,x])):type==='이동'?select('newValue','이동할 공간',list.filter(v=>v.kind==='room'&&v.id!==r.location).map(v=>[v.id,v.label])):type==='폐기'?'':field('newValue',label[type]);
+    let opts=type==='사용 여부'?['사용','미사용']:report?['고장','누수','파손','화재 위험','기타']:type==='점검'?E.states.slice(0,3):type==='상태'?E.states:null;
+    if(opts&&!report)opts=[['','선택하세요'],...opts.map(x=>[x,x])];
+    const label={용도:'공간 용도',배정:'배정할 부서',도면:'검토할 도면 버전명',교체:'새 자산명'};
+    const input=opts?select('newValue',report?'신고 분류':'기록할 값',report?opts.map(x=>[x,x]):opts):type==='이동'?select('newValue','이동할 공간',list.filter(v=>v.kind==='room'&&v.id!==r.location).map(v=>[v.id,v.label])):type==='폐기'?'':field('newValue',label[type]);
     const nowApply=!offline&&!(!auto&&queue.length)&&E.instant(data.me,r,type);
     by('request').innerHTML=input+'<p>'+esc((!auto&&queue.length)?'미전송에서 함께 제출하세요.':report?'접수 후 관리자 요청함에 표시합니다. 긴급 시 별도로 현장에 연락하세요.':nowApply?'공동 원본에 바로 기록합니다.':r.field&&!['교체','폐기','도면'].includes(type)?'담당 분야 · '+r.field+'에서 검토합니다.':'관리 책임자 이상이 검토합니다.')+'</p>'+
      (['이동','교체','폐기','도면'].includes(type)?'<p>공동 목록만 변경합니다. FACI의 실제 좌표·운영 도면과 자산 인계는 별도로 확인하세요.</p>':'')+
@@ -368,7 +470,7 @@ function tasks(){
  by('find').oninput=draw;draw();
  const assets=list.filter(x=>x.kind==='asset');
  if(assets.length>1){
-  b.insertAdjacentHTML('beforeend','<details><summary>여러 자산 점검 요청</summary>'+assets.map((a,i)=>'<label><input type="checkbox" id="bulk'+i+'">'+esc(a.label+' · '+(a.qr||a.id.slice(-8)))+'</label>').join('')+select('bulkValue','점검 결과',E.states.slice(0,3).map(v=>[v,v]))+button('bulkSend','선택한 자산 승인 요청')+'</details>');
+  b.insertAdjacentHTML('beforeend','<details><summary>여러 자산 점검 요청</summary>'+assets.map((a,i)=>'<label><input type="checkbox" id="bulk'+i+'">'+esc(a.label+' · '+(a.qr||a.id.slice(-8)))+'</label>').join('')+select('bulkValue','점검 결과',[['','선택하세요'],...E.states.slice(0,3).map(v=>[v,v])])+button('bulkSend','선택한 자산 승인 요청')+'</details>');
   bind('bulkSend',()=>submit(assets.filter((_,i)=>by('bulk'+i).checked).map(r=>item(r,'일괄 점검',value('bulkValue')))));
  }
 }
@@ -423,7 +525,7 @@ function inbox(){
  by('filter').onchange=()=>{focusRequest=null;by('filter').querySelector('[value=selected]')?.remove();draw()};draw();
 }
 function outbox(){
- by('body').innerHTML='<h2>미전송</h2><label><input id="auto" type="checkbox" '+(auto?'checked':'')+'>재연결 시 자동 전송</label><p>이 화면을 열어 둔 동안 연결을 다시 확인합니다. 전송 후 요청함에서 반영 또는 승인 대기 상태를 확인하세요. '+(trial||googleHost?'이 환경의 미전송은 탭을 닫으면 사라집니다.':'개인 접속 키로 암호화한 사본을 이 브라우저에 보관합니다.')+'</p>'+
+ by('body').innerHTML='<h2>미전송</h2><label><input id="auto" type="checkbox" '+(auto?'checked':'')+'>재연결 시 자동 전송</label><p>이 화면을 열어 둔 동안 연결을 다시 확인합니다. 전송 후 요청함에서 반영 또는 승인 대기 상태를 확인하세요. '+(trial?'체험 기록은 탭을 닫으면 사라집니다.':googleHost?'미전송은 이 브라우저에 남아요. 다시 로그인한 뒤 확인하고 보내세요.':'개인 접속 키로 암호화한 사본을 이 브라우저에 보관합니다.')+'</p>'+
  button('send','다시 연결 · 제출', 'primary')+queue.map((items,i)=>'<article>'+items.map(row).join('')+button('drop'+i,'보관 취소')+'</article>').join('')+
  (queue.length?'':'<p>미전송 요청이 없습니다.</p>');
  by('auto').onchange=()=>run(async()=>{auto=by('auto').checked;await save()});
@@ -446,9 +548,36 @@ async function driveCopy(manual=false){
  const file=await dir.getFileHandle(name,{create:true}),writer=await file.createWritable();await writer.write(content);await writer.close();
  check(await(await file.getFile()).text()===content,'사본 검증 실패');driveStatus=name;if(by('teamBackupState'))by('teamBackupState').textContent=name;
 }
+function makeResults(rows){
+  const clean=rows.map(({id,kind,label,status,category,location,used,department,usage,initial,rev})=>({id,kind,label,status,category,location,used,department,usage,rev,initial:{id,status:initial.status,department:initial.department,usage:initial.usage,used:initial.used}}));
+ return {format:'FM-Results-1',source:data.key,doc:data.doc,seq:data.seq,rows:clean};
+}
+let link=null;
+function stopLink(){
+ if(link){link.port.close();clearTimeout(link.timer);link=null}
+}
+window.addEventListener('pagehide',stopLink);
+function sendResults(){
+ if(!link?.ready)return;
+ if(link.org!==data?.key||link.doc!==data?.doc||data.me.rank!==3){stopLink();return}
+ link.port.postMessage(makeResults(data.records.filter(r=>r.initial&&r.rev>0)));
+}
+function pairResults(){
+ const code=value('pairInput');check(/^[a-f0-9-]{36}$/.test(code)&&data.doc,'원본 FACI에서 발급한 연결 코드를 확인하세요.');
+ if(!confirm('같은 브라우저에 열린 FACI에 변경된 일반 업무 결과를 30분 동안 전달할까요?'))return;
+ stopLink();const port=new BroadcastChannel('fm.review.'+code),doc=data.doc;
+ link={org:data.key,doc,port,timer:setTimeout(stopLink,1800000)};
+ const timeout=setTimeout(()=>{if(link?.port===port&&!link.ready){stopLink();tell('해당 FACI를 찾지 못했어요. 같은 브라우저에서 다시 연결하세요.',true)}},4000);
+ port.onmessage=({data:m})=>{
+  if(link?.port!==port)return;
+  if(m.ready===doc){clearTimeout(timeout);link.ready=true;sendResults()}
+  if(m.notice)tell(m.notice);
+ };
+ port.postMessage({probe:doc});by('pairInput').value='';by('stopPair').hidden=false;
+}
 function settings(){
  const people=data.users.filter(u=>u.id!==data.me.id),leads=people.filter(u=>u.rank===2&&u.enabled);
- by('body').innerHTML='<h2>공동 업무 목록</h2><p>FACI 설정에서 내보낸 목록에서 새 대상만 추가합니다. 기존 기록과 누락 항목은 그대로 유지합니다.</p>'+
+ by('body').innerHTML='<h2>공동 업무 목록</h2><p>FACI 설정에서 내보낸 목록에서 새 대상만 추가합니다. 명칭 변경은 별도 선택하며 누락된 대상과 기존 업무는 보존합니다.</p>'+
  (trial||offline?'<p>목록 추가는 연결된 기관에서만 가능해요.</p>':
  '<label>공동 업무 목록 파일<input id="listFile" type="file" accept=".json"></label>'+button('add','목록 확인 후 추가')+button('returnFile','FACI 검토용 결과 저장')+
  (googleHost?'<h2>공동 원본 백업</h2><p>기관의 승인된 비공개 공간에만 보관하세요. 계정, 조사와 이력이 포함됩니다.</p>'+button('downloadTeam','사본 내려받기')+button('autoTeam','폴더에 10분마다 백업')+button('stopTeam','중지')+'<p id="teamBackupState"></p>':'')+(cloud?.direct?'<p>직접 연결은 전체 편집 담당자 전용이에요. Drive에서 권한을 관리하세요. 자기 요청은 직접 검토할 수 있어요. 부서별 제한은 기관 연결을 사용하세요.</p>':'<h2>사용자와 역할</h2>'+select('person','변경 대상',[['','새 사용자'],...people.map(u=>[u.id,u.name+' · '+(E.roles[u.rank]||'조사 신청자')+(u.enabled?'':' · 해제됨')])])+
@@ -458,6 +587,10 @@ function settings(){
  (leads.length?select('next','새 시스템 관리자',leads.map(u=>[u.id,u.name+' · '+u.id]))+button('transfer','권한 이양')+button('designate','비상 이양 지정 · 기관 복구키 발급')+'<p>지정자 '+esc(data.lead||'없음')+' · 재발급 시 이전 키는 무효입니다. 기관에서 별도 보관하세요.</p>':'<p>이양하려면 활성 관리 책임자가 필요합니다.</p>')+'</details>'))+
  '<details><summary>운영 이력 · 최근 100건</summary>'+data.journal.slice(-100).reverse().map(j=>'<p>'+esc([date(j.at),j.actor,j.action,JSON.stringify(j.detail)].join(' · '))+'</p>').join('')+'</details>';
  if(trial||offline)return;
+ if(by('person')){
+  by('grant').closest('.actions').insertAdjacentHTML('beforebegin','<label><input type="checkbox" id="employee"> 교직원 서비스 전용 · 시설 편집 제외</label><label><input type="checkbox" id="permitReport"> 제한 운영 시 신고 허용</label>');
+  for(const u of people.filter(x=>x.application))by('person').parentElement.insertAdjacentHTML('beforebegin','<p>'+esc([u.name,u.id,u.application.dept,u.application.duty].join(' · '))+' · 참여 신청</p>');
+ }
  if(by('teamBackupState'))by('teamBackupState').textContent=driveStatus;
  bind('downloadTeam',()=>driveCopy(true));
  bind('autoTeam',async()=>{
@@ -467,30 +600,36 @@ function settings(){
  });
  bind('stopTeam',()=>{stopDrive();by('teamBackupState').textContent=driveStatus});
  if(by('person'))by('person').onchange=()=>{
-  const u=people.find(x=>x.id===value('person'));by('uid').value=u?.id||'';by('uid').disabled=!!u;by('name').value=u?.name||'';by('rank').value=Math.max(0,u?.rank||0);
+  const u=people.find(x=>x.id===value('person'));by('employee').checked=!!(u?.employee||u?.application);by('permitReport').checked=!!u?.report;by('uid').value=u?.id||'';by('uid').disabled=!!u;by('name').value=u?.name||'';by('rank').value=Math.max(0,u?.rank||0);
  };
+ if(by('returnFile')&&data.doc&&window.BroadcastChannel&&!window.google?.script?.run){
+  by('returnFile').insertAdjacentHTML('afterend','<details><summary>열린 FACI에 변경 전달</summary><p>같은 주소에서 연 원본 FACI의 설정 → 공동 운영 → 두 탭 연결하기에서 코드를 받으세요. 새로고침 또는 승인 시 결과만 전달합니다.</p>'+field('pairInput','30분 연결 코드',36)+button('startPair','연결하기')+button('stopPair','연결 중지')+'</details>');
+  by('stopPair').hidden=!link;bind('startPair',pairResults);bind('stopPair',()=>{stopLink();render()});
+ }
  bind('returnFile',()=>{
   check(data.doc,'공동 업무 목록을 먼저 추가하세요.');
   const rows=data.records.filter(r=>r.initial&&r.rev>0);
   check(rows.length,'변경된 항목이 없습니다.');
   if(!confirm('변경된 '+rows.length+'건의 최초·현재 값을 일반 파일로 저장할까요? 안전한 경로로 전달하세요.'))return;
-  const clean=rows.map(({id,kind,label,status,category,location,used,department,initial})=>({id,kind,label,status,category,location,used,department,initial:{id,status:initial.status,department:initial.department,used:initial.used}}));
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'FM-Results-1',doc:data.doc,seq:data.seq,rows:clean})],{type:'application/json'}));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(makeResults(rows))],{type:'application/json'}));
   a.download='FM-results-r'+data.seq+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
  });
  bind('add',async()=>{
   const f=by('listFile').files[0];check(f&&f.size<3500000,'3.5 MB 미만의 목록을 선택하세요.');
   const packet=JSON.parse(await f.text());
   check(packet.format==='FM-Operations-1'&&Array.isArray(packet.rows),'공동 업무 목록 형식 오류');
-  if(!confirm('이 기관에 '+packet.rows.length+'건 중 새 대상을 추가할까요? 공유 권한과 명칭, 부서, QR 포함 여부를 확인하세요.'))return;
-  await cmd({op:'add',packet});await save();special='';tab='업무';render();tell('새 대상을 추가했습니다.');
+  const previous=new Map(data.records.map(r=>[r.id,r.label]));
+  const changes=packet.rows.filter(r=>previous.has(r.id)&&previous.get(r.id)!==r.label);
+  const renames=changes.length&&confirm('명칭 변경 '+changes.length+'건을 함께 적용할까요? 취소하면 새 항목만 추가합니다.\n'+changes.slice(0,8).map(r=>previous.get(r.id)+' → '+r.label).join('\n'))?changes.map(r=>r.id):[];
+  if(!confirm('새 대상 '+packet.rows.filter(r=>!previous.has(r.id)).length+'건 · 명칭 변경 '+renames.length+'건을 적용할까요? 공유 범위와 부서, QR 포함 여부를 확인하세요.'))return;
+  await cmd({op:'add',packet,renames});await save();special='';tab='업무';render();tell('목록을 반영했습니다.');
  });
  for(const enabled of [true,false])bind(enabled?'grant':'revoke',async()=>{
   const id=value('uid'),rank=+value('rank'),name=value('name');
   check(!people.some(u=>u.id===id)||id===value('person'),'기존 사용자는 변경 대상에서 선택하세요.');
   check(enabled||value('person'),'해제할 사용자를 선택하세요.');
-  if(!confirm(id+' · '+(enabled?E.roles[rank]+' 권한을 저장할까요?':'접근을 해제할까요?')+' 기존 연결은 종료되며 저장된 사본은 남습니다.'))return;
-  const {issued}=await cmd({op:'user',id,rank,name,enabled});render();
+  if(!confirm(id+' · '+(enabled?(rank===0&&by('employee').checked?'교직원 서비스':E.roles[rank])+' 권한을 저장할까요?':'접근을 해제할까요?')+' 기존 연결은 종료되며 저장된 사본은 남습니다.'))return;
+  const {issued}=await cmd({op:'user',id,rank,name,enabled,employee:by('employee').checked,report:by('permitReport').checked});render();
   if(issued){
    by('body').innerHTML='<h2>개인 접속 키 · '+esc(id)+'</h2><p>한 번만 표시됩니다. 다른 사람에게 노출되지 않게 해당 사용자에게 별도로 전달하세요. 이전 키로 보관한 미전송 자료는 새 키로 열리지 않습니다.</p><textarea readonly aria-label="개인 접속 키" id="issued">'+esc(issued)+'</textarea>'+button('done','확인');
    bind('done',render);
@@ -509,16 +648,16 @@ function settings(){
 }
 if(!cloud&&googleHost&&window.google.script.url){
  by('connect').disabled=true;
- window.google.script.url.getLocation(x=>{for(const k of ['task','target','round'])if(x.parameter[k])entry.set(k,x.parameter[k]);by('connect').disabled=false});
+ window.google.script.url.getLocation(x=>{for(const k of ['task','target','round','setup','qr'])if(x.parameter[k])entry.set(k,x.parameter[k]);by('connect').disabled=false});
 }
-by('where').textContent=googleHost?'기관 계정으로 연결합니다. 비밀을 입력하지 마세요. 미전송 자료는 이 탭을 닫으면 사라집니다.':local?'이 컴퓨터의 공동 서버에서 발급한 계정으로 연결합니다.':'공개 체험';
+by('where').textContent=googleHost?'기관 계정으로 연결합니다. 비밀을 입력하지 마세요. 미전송 일반 업무는 이 브라우저에 남아요. 공용 기기에서는 전송을 끝내세요.':local?'이 컴퓨터의 공동 서버에서 발급한 계정으로 연결합니다.':'공개 체험';
 by('account').hidden=googleHost;by('account').querySelectorAll('input').forEach(x=>x.disabled=googleHost);
 by('try').hidden=googleHost||local;by('enter').hidden=!by('try').hidden;
 by('enter').onsubmit=e=>{e.preventDefault();run(connect)};
 bind('demo',example);bind('logout',()=>{if(cloud?.direct)return cloud.logout();if(!queue.length||confirm('미전송 요청이 남았습니다. 나갈까요?'))return exit()});bind('refresh',()=>cloud?.direct&&tab==='재물조사'?runSurveyRefresh():refresh());
 function runSurveyRefresh(){return rpc({op:'read'}).then(()=>{offline=false;render();tell('재물조사를 다시 열었어요. 미전송은 동기화로 보내세요.')})}
 cloud?.init({connect,run,esc,button,bind,tell,stopDrive,
-  hasPending:()=>!!queue.length||Object.values(rehearsal).some(rows=>rows?.length),
+  hasPending:()=>!!queue.length||!!(data&&C.unsent(data.rounds,data.key,data.me).length)||Object.values(rehearsal).some(rows=>rows?.length),
   flush, clearSession, pending:()=>queue.length, isBusy:()=>busy, inSurvey:()=>tab==='재물조사'});
 window.addEventListener('offline',()=>{if(!data||trial)return;offline=true;indicator();tell(cloud?.direct&&!cloud.allowOffline?'오프라인 · 이 작업 공간은 연결 후 기록할 수 있어요.':'오프라인 · 변경은 미전송으로 보관합니다. 긴급 신고는 직접 연락하세요.',true)});
 window.addEventListener('online',()=>{if(busy)reconnectPending=true;else if(data&&!trial)run(reconnect)});

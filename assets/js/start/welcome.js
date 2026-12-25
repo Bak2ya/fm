@@ -13,9 +13,9 @@ const topics=[
  ['내 파일과 백업','내 기기에 저장하고 백업을 준비하세요.','도면과 관리 정보를 FACI 한 파일에 담아 보관해요. 지원 브라우저에서는 앱이 열린 동안 자동 백업할 폴더를 선택할 수 있어요. 복구키는 따로 보관하세요.']
 ];
 const roles=['현장 담당자','시설 관리자','관리 책임자','시스템 관리자'];
-const tasks={inventory:['재물조사','담당 부서의 물품을 확인하고 조사 결과를 동기화하세요.',3],fire:['소방시설 점검','점검할 소방시설을 찾고 상태를 기록하세요.',2],report:['시설 이상 신고','장소와 설비를 선택해 문제를 알려주세요.',0],work:['시설관리','공동 업무와 요청을 확인하세요.',1],security:['오프라인 보안 자료','개인 키와 별도로 받은 보안 자료를 준비하세요.',4]};
+const tasks={schedule:['시설예약 조회','날짜나 공간별로 사용 시간을 확인하세요.',0],inventory:['재물조사','담당 부서의 물품을 확인하고 조사 결과를 동기화하세요.',3],fire:['소방시설 점검','점검할 소방시설을 찾고 상태를 기록하세요.',2],report:['시설 이상 신고','장소와 설비를 선택해 문제를 알려주세요.',0],work:['시설관리','공동 업무와 요청을 확인하세요.',1],security:['오프라인 보안 자료','개인 키와 별도로 받은 보안 자료를 준비하세요.',4]};
 const route=location.hash.match(/^#\/(a|r)\/([\w-]{8,100})$/),inv=location.hash.match(/^#\/(i|inventory)(?:\/([\w-]{8,100}))?$/);
-const task=inv?'inventory':location.hash==='#/fire'?'fire':location.hash==='#/report'?'report':'';
+const task=location.hash==='#/schedule'?'schedule':location.hash==='#/inspection'?'fire':inv?'inventory':location.hash==='#/fire'?'fire':location.hash==='#/report'?'report':'';
 let session=null,role=null,org='',local=false;
 function jump(el,top=false){
  const smooth=!matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -34,7 +34,7 @@ function pane(show,focus=true){
  if(!show)FMIdentity.refresh();
  if(focus)get(show?'openDbBtn':'offlineEntry').focus({preventScroll:true});
 }
-get('offlineEntry').onclick=()=>pane(true);get('fmBack').onclick=()=>pane(false);
+get('offlineEntry').onclick=()=>{window.FMNewModules=null;pane(true)};get('fmBack').onclick=()=>pane(false);
 get('workspaceHomeBtn').addEventListener('click',()=>pane(true,false));pane(new URLSearchParams(location.search).get('view')==='drawing',false);
 function closeAccount(){menu.hidden=true;account.setAttribute('aria-expanded','false')}
 for(const type of ['click','focusin'])document.addEventListener(type,e=>{if(!menu.hidden&&!menu.contains(e.target)&&!account.contains(e.target))closeAccount()});
@@ -98,9 +98,13 @@ function show(){
   if(role<0&&role!=null){main.textContent='재물조사 이어가기';choice.onclick=()=>online('inventory')}
  }else{
   title.innerHTML='공간을 한눈에,<br>관리는 더 쉽게.';desc.innerHTML='도면부터 시설 점검, 재물조사까지<br>우리 기관의 공간을 함께 관리하세요.';
-  main.textContent='Google로 시작하기';sub.textContent='내 계정 또는 기관에 연결해요';
+  main.textContent='로그인하기';sub.textContent='처음 참여하는 분도 여기에서 시작하세요';
  }
  const shortcuts=session&&role!=null;
+ get('newOrg').hidden=!!(session||task||route);
+ account.hidden=!session;choice.classList.toggle('fmResume',!!(session||task||route));
+ get('offlineEntry').hidden=!!(task||route);get('offlineEntry').querySelector('strong').textContent=session?'다른 시설관리 열기':'기존 FACI 파일 열기';
+ if(route){title.textContent='시설 안내';desc.textContent='학생이나 방문객은 가까운 교직원에게 불편 사항을 알려주세요.';main.textContent='교직원 로그인';sub.textContent='시설 확인 및 고장 신고'}
  account.textContent=session?'내 계정':'로그인';
  get('fmOwnership').hidden=!!shortcuts;
  get('fmMore').textContent=shortcuts?'업무 바로가기':'더 알아보기';
@@ -145,4 +149,45 @@ for(const event of ['online','offline'])window.addEventListener(event,discover);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!home.hidden)discover()});
 setInterval(()=>{if(!document.hidden&&!home.hidden&&session)discover()},120000);
 window.addEventListener('hashchange',()=>{if(!FacilityFaci.active&&!FacilityPpkgViewer.active)location.reload()});
+})();
+
+// A new workspace is opt-in. Never apply the suggested profile to an existing file.
+(()=>{
+ const $=id=>document.getElementById(id),{btn}=FMRegister,M=teamEngine_().modules;
+ const labels=['도면과 공간','시설 및 설비','유지보수','소방시설 점검','재물조사','시설예약','고장 신고','보안정보'];
+ const info=['PieniPlan 도면에서 공간을 찾아요.','공간별 설비와 상태를 기록해요.','수리 내역과 보류 일정을 관리해요.','소방설비 QR로 점검을 기록해요.','대장을 올리고 부서별로 취합해요.','시설 사용 시간을 공유해요.','교직원 신고를 담당자에게 전달해요.','출입정보를 FACI에서 보호해요.'];
+ const types=['대학교','초·중·고등학교','기업','공공기관','건물 관리','기타'];
+ const goals=['종합 시설관리','도면·공간 조회','시설·설비 점검','재물조사','시설 예약','아직 잘 모르겠어요'];
+ const modes=['이 기기에서 사용','개인 Google Drive','기관 Google 공동운영','기관 자체 설치'];
+ const detail=['FACI에 저장해요. 재물조사는 배정 파일로 나눠 진행할 수 있어요.','한 명이 편집하고 다른 기기에서 이어가요.','기관 웹앱에서 참여자를 승인하고 업무를 공유해요.','기관 전산 담당자와 설치 방법을 확인하세요.'];
+ let values,step;
+ $('newOrg').onclick=()=>{values=[[],[],[],[]];step=0;draw()};
+ function draw(){
+  const rows=[types,goals,labels,modes][step],multi=step===1||step===2;
+  const cards=rows.map((s,i)=>'<label><input name="startPick" type="'+(multi?'checkbox':'radio')+'" value="'+i+'" '+(values[step].includes(i)?'checked':'')+'><span><b>'+s+'</b>'+(step>=2?'<small>'+(step===2?info[i]:detail[i])+'</small>':'')+'</span>'+(step===2?'<img alt="" src="assets/images/feature-'+[0,2,1,2,3,0,3,4][i]+'.webp">':'')+'</label>');
+  FacilityOps.dialog(['어디에서 사용하시나요?','어떤 업무를 하시나요?','사용할 기능을 선택하세요','어떻게 사용하시겠어요?'][step],
+   '<div class="setup38"><small>기관 개설　'+(step+1)+' / 4</small><p>'+['기관 유형에 맞춰 기능을 추천해요.','여러 개를 선택할 수 있어요.','추천한 기능을 미리 선택했어요. 나중에도 변경할 수 있어요.','선택한 업무　'+values[2].map(i=>labels[i]).join(' · ')][step]+'</p><div>'+cards.join('')+'</div><p id="setupHint"></p></div>',
+   (step?btn('setupPrev','이전'):'')+btn('setupNext',step===3?'계속하기':'다음',true));
+  const selected=()=>[...document.querySelectorAll('.setup38 :checked')].map(x=>+x.value);
+  const hint=()=>{
+   if(step!==3)return;
+   const m=selected()[0],notes=[];
+   if(m<2&&values[2].includes(6))notes.push('교직원 신고는 기관 공동운영 연결 후 사용할 수 있어요.');
+   if(m>0&&values[2].some(i=>[0,7].includes(i)))notes.push('도면과 보안정보는 별도 FACI에 보관해요.');
+   if(m===0&&values[2].some(i=>[1,3].includes(i)))notes.push('시설 배치와 QR 점검에는 운영 도면이 필요해요.');
+   $('setupHint').textContent=notes.join(' ');
+  };
+  document.querySelector('.setup38').onchange=hint;hint();
+  if(step)$('setupPrev').onclick=()=>{values[step]=selected();step--;draw()};
+  $('setupNext').onclick=()=>{
+   const xs=selected();if(!xs.length){$('setupHint').textContent='항목을 선택하세요.';return}
+   values[step]=xs;
+   if(step===1)values[2]=[...new Set(xs.flatMap(i=>[[0,1,2,3,6,...(values[0][0]<2?[4,5]:[])],[0],[1,2,3],[4],[5],[0,1]][i]))];
+   if(step<3){step++;draw();return}
+   if(xs[0]===3){window.open('docs/INSTALL.md','_blank','noopener');return}
+   if(xs[0]===0){
+    closeModal();$('offlineEntry').click();window.FMNewModules=values[2].map(i=>M[i]);$('createFaciStartBtn').click();
+   }else location.assign('team.html?drive=1&mode='+xs[0]+'&setup='+values[2].join(','));
+  };
+ }
 })();

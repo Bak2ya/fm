@@ -126,11 +126,12 @@ function parse(rows,qr=false){
 }
 // Workbook with explicit inline strings. A management code is always text.
 // ZIP32 headers use UTF-8 filenames, known sizes and no data descriptors.
-async function workbook(rows){
+async function workbook(rows,other=[]){
  const encode=s=>new TextEncoder().encode(s);
  const xml=s=>String(s??'').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replace(/_x[\da-f]{4}_/gi,m=>'_x005F'+m).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
  const rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',main='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
  const relationships=(type,target)=>'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="'+rel+'/'+type+'" Target="'+target+'"/></Relationships>';
+ const makeSheet=rows=>{
  const sheet=['<worksheet xmlns="'+main+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="12" width="21" customWidth="1"/></cols><sheetData>'];
  let batch='';
  rows.forEach((line,i)=>{
@@ -140,13 +141,16 @@ async function workbook(rows){
   }).join('')+'</row>';
   if(i%500===499){sheet.push(batch);batch=''}
  });
- sheet.push(batch+'</sheetData><autoFilter ref="A1:K'+rows.length+'"/></worksheet>');
+ sheet.push(batch+'</sheetData><autoFilter ref="A1:'+String.fromCharCode(64+rows[0].length)+rows.length+'"/></worksheet>');
+ return sheet;
+ };
+ const sheets=[['재물조사',rows],...other];
  const files=[
-  ['[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>'],
+  ['[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'+sheets.map((_,i)=>'<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join('')+'</Types>'],
   ['_rels/.rels',relationships('officeDocument','xl/workbook.xml')],
-  ['xl/workbook.xml','<workbook xmlns="'+main+'" xmlns:r="'+rel+'"><sheets><sheet name="재물조사" sheetId="1" r:id="rId1"/></sheets></workbook>'],
-  ['xl/_rels/workbook.xml.rels',relationships('worksheet','worksheets/sheet1.xml')],
-  ['xl/worksheets/sheet1.xml',sheet]
+  ['xl/workbook.xml','<workbook xmlns="'+main+'" xmlns:r="'+rel+'"><sheets>'+sheets.map(([title],i)=>'<sheet name="'+xml(title)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>').join('')+'</sheets></workbook>'],
+  ['xl/_rels/workbook.xml.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+sheets.map((_,i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>').join('')+'</Relationships>'],
+  ...sheets.map(([,contents],i)=>['xl/worksheets/sheet'+(i+1)+'.xml',makeSheet(contents)])
  ];
  const zip=[],directory=[],crcTable=Uint32Array.from({length:256},(_,c)=>{for(let i=0;i<8;i++)c=c&1?(c>>>1)^0xedb88320:c>>>1;return c});
  const short=n=>[n&255,(n>>>8)&255],long=n=>[...short(n),...short(n>>>16)];

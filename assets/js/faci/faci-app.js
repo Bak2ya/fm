@@ -64,7 +64,7 @@ const storage={async write(doc,previous,options={}){
 }};
 async function activateDocument(doc,name,{keys=null,secure=null,admin=null,dirty=false,tracking=null,fromFile=false}={}){
  await F.validate(doc);
- window.FacilityAdmin?.reset();generation++;state.container=F.clone(doc);state.pub=publicView(F.clone(doc.public));state.currentDbName=name||'FacilityManager.faci';
+ window.FacilityExchange?.disconnect();window.FacilityAdmin?.reset();generation++;state.container=F.clone(doc);state.pub=publicView(F.clone(doc.public));state.currentDbName=name||'FacilityManager.faci';
  state.keys=keys||{};state.sec=secure||{roomSecurity:{}};state.adm=admin||{accounts:[],changeLog:[]};
  const owner=admin?.accounts.find(a=>a.id===doc.crypto.ownerId);
  state.role=keys?'admin':'viewer';state.identity=owner?{id:owner.id,displayName:owner.displayName,canManageAdmins:true}:null;
@@ -154,7 +154,7 @@ async function createUi(){
    const result=await F.create({ownerOnly:!$('#faciAdminPassword').value,sources:[],organization:$('#faciOrganization').value.trim(),ownerName:$('#faciOwnerName').value,password:$('#faciOwnerPassword').value,adminPassword:$('#faciAdminPassword').value});
    // Keep the preceding normal document until the new document has safely committed.
    const previous=lastGood;await storage.write(result.document,previous,{name:'FacilityManager.faci',tracking:{fileRevision:0}});
-   await activateDocument(result.document,'FacilityManager.faci',{...result,dirty:false,tracking:{fileRevision:0}});closeModal();window.FacilityWorkspace?.enterWorkspace();recoveryDialog(result.recoveryKey,{first:true});
+   window.FMNewModules=null;await activateDocument(result.document,'FacilityManager.faci',{...result,dirty:false,tracking:{fileRevision:0}});closeModal();window.FacilityWorkspace?.enterWorkspace();recoveryDialog(result.recoveryKey,{first:true});
   }catch(e){$('#faciCreateError').textContent=e.message;button.disabled=false;}finally{loading=false;}
  };
 }

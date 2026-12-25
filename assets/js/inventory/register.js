@@ -42,7 +42,7 @@ function registerEngine_(){
    const mine=r.members.filter(u=>u.id===me.id),depts=mine.filter(u=>u.state==='승인').map(u=>u.dept);
    const filter=x=>depts.includes(x.dept);
    return {id:r.id,title:r.title,start:r.start,end:r.end,closed:r.closed,version:r.version,
-    members:mine,rows:r.rows.filter(filter),scans:r.scans.filter(filter),reviews:[],submissions:r.submissions.filter(filter)};
+    cohort:r.members.filter(x=>filter(x)&&x.state==='승인'&&mine.some(a=>a.dept===x.dept&&a.lead&&a.state==='승인')).map(({name,dept,finished})=>({name,dept,finished})),outstanding:(r.assignments||[]).filter(x=>filter(x)&&!x.returned).map(({dept})=>({dept})),members:mine,rows:r.rows.filter(filter),scans:r.scans.filter(filter),reviews:[],submissions:r.submissions.filter(filter)};
   });
  }
  function change(db,me,m,at){
@@ -63,7 +63,16 @@ function registerEngine_(){
   const dept=text(m.dept||'',100,false);
   const allowed=admin||r.members.some(x=>x.id===me.id&&x.dept===dept&&x.state==='승인');
   const authorized=()=>ok(allowed&&dept&&day>=r.start&&day<=r.end,'담당 부서 승인과 조사 기간을 확인하세요.');
-  if(m.action==='issue'){
+  if(m.action==='append'){
+   ok(admin&&m.version===r.version&&!r.submissions.some(s=>!s.reopened),'제출 전 최신 회차에서 추가하세요.');
+   r.rows=rows(r.rows.concat(rows(m.rows)));for(const a of r.members)delete a.finished;
+  }else if(m.action==='lead'){
+   const a=r.members[m.index];ok(admin&&Number.isInteger(m.index)&&m.version===r.version&&a?.state==='승인','승인된 조사자를 선택하세요.');
+   for(const u of r.members)if(u.dept===a.dept)u.lead=u===a;
+  }else if(m.action==='finish'){
+   authorized();const a=r.members.find(x=>x.id===me.id&&x.state==='승인'&&x.dept===dept);
+   ok(a&&r.version===m.version&&!r.submissions.some(s=>s.dept===dept&&!s.reopened),'최신 미확정 부서를 확인하세요.');a.finished=at;
+  }else if(m.action==='issue'){
    ok(admin&&r.version===m.version&&r.rows.some(x=>x.dept===dept)&&!r.submissions.some(x=>x.dept===dept&&!x.reopened),'조사 부서와 제출 여부를 확인하세요.');
    const token=key(m.token);
    ok(!r.assignments?.some(x=>x.token===token),'이미 발급한 번호입니다.');
@@ -76,7 +85,7 @@ function registerEngine_(){
    ok(Number.isInteger(m.index)&&m.index>=0,'신청 번호 오류');const member=r.members[m.index];
    ok(admin&&member&&member.state!=='반려'&&m.version===r.version&&['승인','반려'].includes(m.state),'신청 내역을 새로 확인하세요.');
    ok(m.state==='반려'||r.rows.some(x=>x.dept===member.dept),'기준 대장에 해당 부서가 없습니다. 소속을 확인하세요.');
-   member.state=m.state;member.by=me.id;member.updated=at;
+   ok(m.state!=='승인'||!r.submissions.some(x=>x.dept===member.dept&&!x.reopened),'제출 확정된 부서는 먼저 제출을 취소하세요.');member.state=m.state;member.by=me.id;member.updated=at;
   }else if(m.action==='sync'||m.action==='return'){
    const file=m.action==='return';
    const assignment=file&&r.assignments?.find(x=>x.token===m.token&&x.dept===dept);
@@ -97,6 +106,7 @@ function registerEngine_(){
     ok(!row||row.qty>1||x.count===1,'개별 물품은 한 개로 기록하세요.');
     x.at=at;ids.set(x.id,x);r.scans.push(x);
    }
+   if(!file)for(const a of r.members)if(a.id===me.id&&a.dept===dept){a.lastSync=at;if(before<r.scans.length)delete a.finished}
    if(file){ok(before<r.scans.length,'이미 취합한 결과입니다.');assignment.returned=at}
   }
   else if(m.action==='submit'||m.action==='reopen'){
@@ -104,6 +114,9 @@ function registerEngine_(){
    const sub=r.submissions.find(x=>x.dept===dept&&!x.reopened);
    if(m.action==='submit'){
     authorized();ok(!sub&&r.rows.some(x=>x.dept===dept),'이미 제출했거나 조사 대상이 없습니다.');
+    const people=r.members.filter(u=>u.dept===dept&&u.state==='승인');
+    ok(people.length?people.some(x=>x.id===me.id&&x.lead):admin,'지정된 학과 취합 담당자만 제출 확정할 수 있습니다.');
+    ok(people.every(x=>x.finished)&&!r.assignments?.some(x=>x.dept===dept&&!x.returned),'개인 제출 또는 오프라인 결과 회수가 남았습니다.');
     r.submissions.push({dept,at,by:me.id});
    }else{ok(admin&&sub,'제출된 부서를 선택하세요.');sub.reopened=at}
   }else if(m.action==='review'){
@@ -113,6 +126,7 @@ function registerEngine_(){
   }else if(m.action==='close'){
    ok(admin&&m.version===r.version&&r.rows.every(x=>r.submissions.some(s=>!s.reopened&&s.dept===x.dept)),'미제출 부서 또는 새 기록이 있습니다.');
    const lookup=index(r);ok(r.rows.every(x=>{const s=lookup(x);return s.result!=='충돌'||s.review}),'충돌을 검토해 주세요.');
+   if(r.rows.some(x=>{const v=lookup(x);return v.result!=='일치'&&!v.review}))r.exceptionReason=text(m.reason,300);
    r.closed=at;
   }else throw Error('조사 작업을 확인하세요.');
   r.version++;

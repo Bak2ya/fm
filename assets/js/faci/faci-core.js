@@ -83,6 +83,7 @@ async function create({sources=[],organization='',ownerName,password,adminPasswo
  if(!ownerOnly){const sharedId='admin-'+id();doc.crypto.credentials.push(await credential(doc,{id:sharedId,password:adminPassword,keys}));
  admin.accounts.push({id:sharedId,displayName:'공유 관리자',shared:true,level:'admin',canManageAdmins:false,active:true,createdAt:now});
  }
+ if(root.FMNewModules)doc.public.settings.modules=root.FMNewModules.slice();
  const recoveryKey=await recoveryWrap(doc,keys);doc=await seal(doc,doc.public,secure,admin,keys,{increment:false});
  return{document:doc,keys,secure,admin,recoveryKey};
 }

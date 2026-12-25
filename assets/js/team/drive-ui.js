@@ -108,7 +108,7 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
     meta=await getMeta(id);
    }
    checkIdentity(meta,id,workspace);
-   const source=await api('/'+id,{alt:'media'});
+   const source=await unpack(await api('/'+id,{alt:'media'}));
    const after=await getMeta(id);
    checkIdentity(after,id,workspace);
    if(meta.version!==after.version)continue;
@@ -131,10 +131,30 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
    openFile=fresh.meta;
   }
  }
+ // Only the storage envelope changes. Compare the complete decoded document on readback.
+ async function pack(d){
+  const b=new Blob([JSON.stringify(d)]);
+  if(b.size<1000000||!window.CompressionStream)return json(d);
+  need(b.size<=64000000,'64 MB를 넘습니다. 마감한 회차를 보관하세요.');
+  const buffer=await new Response(b.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+  const a=new Uint8Array(buffer);let raw='';
+  for(let i=0;i<a.length;i+=16384)raw+=String.fromCharCode(...a.subarray(i,i+16384));
+  return json({format:'FM-Drive-GZ1',payload:btoa(raw)});
+ }
+ async function unpack(d){
+  if(d?.format!=='FM-Drive-GZ1')return d;
+  const stream=new Blob([Uint8Array.from(atob(d.payload),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'));
+  let size=0;const parts=[],reader=stream.getReader();
+  for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;
+   if(size>64000000){await reader.cancel();throw Error('압축 해제 한도 초과')}parts.push(value)}
+  return JSON.parse(await new Blob(parts).text());
+ }
  function json(d){const b=new Blob([JSON.stringify(d)],{type:'application/json'});need(b.size<=limit,'작업 파일이 8 MB를 넘어요. 자료를 나눠 주세요.');return b}
  async function create(name,parent,allowOffline){
   need(name&&name.length<=80,'작업 공간 이름을 입력하세요.');
   const doc=E.create(crypto.randomUUID(),name,me.email,me.email);
+  if(params.has('setup'))doc.modules=E.modules.filter((_,i)=>params.get('setup').split(',').includes(String(i)));
+  if(!doc.modules?.length)delete doc.modules;
   doc.users[0].sub=me.sub;
   Object.assign(doc,{format:fileType,owner:me.sub,domain:me.domain,self:true,allowOffline});
   const metadata={name:'FM · '+name+'.json',mimeType:'application/json',appProperties:{fm:fileType,workspace:doc.key}};
@@ -201,10 +221,10 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
    if(changed||el('driveStatus')?.classList.contains('danger'))status('Drive 연결됨');
    return snapshot();
   }
-  need(['request','review','inventory','add','assign','roomSetup','booking','preferences','readAlerts','fieldMap'].includes(message.op)&&message.account===me.email,'직접 연결에서 지원하지 않는 작업이에요.');
+  need(['action','modules','roomCreate','incident','publicSetup','publishTarget','request','review','inventory','add','assign','roomSetup','booking','preferences','readAlerts','fieldMap'].includes(message.op)&&message.account===me.email,'직접 연결에서 지원하지 않는 작업이에요.');
   const next=E.command(base,me.email,message,new Date().toISOString());
   if(base.seq===next.seq)return snapshot();
-  const body=json(next);
+  const body=await pack(next);
   await verifyCurrent();
   status('Drive에 저장 중…');
   try{
@@ -292,7 +312,7 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
  }
  function linkFor(p){
   const u=new URL(p.url);
-  for(const k of ['task','round','target'])if(params.has(k))u.searchParams.set(k,params.get(k));
+  for(const k of ['task','round','target','setup','qr'])if(params.has(k))u.searchParams.set(k,params.get(k));
   return u.href;
  }
  const keyName=c=>'fm.picker.'+c;
@@ -352,7 +372,7 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
    el('pickerKey').value=keys.get(p.client)||localStorage.getItem(keyName(p.client))||'';
    el('keepKey').checked=!!localStorage.getItem(keyName(p.client));
   }
-  populate(old);el('profileType').onchange=toggle;
+  populate(old);if(!old.label&&!importing&&params.get("mode")==="2"){el("profileType").value="script";toggle()}el('profileType').onchange=toggle;
   box.oninput=()=>{if(el('clientId'))ui.tell('')};
   el('importProfile').onchange=()=>ui.run(async()=>{
    const file=el('importProfile').files[0];need(file&&file.size<3000,'시설관리 연결 설정 파일을 선택하세요.');
@@ -390,18 +410,24 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
   });
  }
  function start(){
-  const ps=profiles(),{button,esc}=ui;
+  const ps=profiles().filter(p=>!params.has('setup')||!!p.url===(params.get('mode')==='2')),{button,esc}=ui;
   const C=FMCampus;
   const choice=(id,g,t,d)=>'<button class="cmOption" id="'+id+'"><span class="cmTile">'+C.icon(g)+'</span><span><strong>'+t+'</strong><small>'+d+'</small></span>'+C.icon('ChevronRight')+'</button>';
   screen(ps.length?'사용할 계정으로<br>로그인하세요.':'Google 연결을<br>준비해 볼까요?',
    (ps.length?'<p>사용할 연결을 선택하세요. 직접 연결은 로그인 후 Drive 권한을 따로 확인해요.</p>':
    '<p>이 브라우저에서 처음 한 번만 설정하면 돼요.<br>설정을 마치면 Google 계정으로 로그인해요.</p>'+
    choice('importStart','FileInput','기관 설정 파일 사용','담당자에게 받은 연결 파일이 있어요.')+
-   choice('addProfile','SlidersHorizontal','직접 설정하기','내 Google 프로젝트로 연결할게요.'))+
+   choice('addProfile','SlidersHorizontal',params.get('mode')==='2'?'기관 웹앱 연결하기':'직접 설정하기',params.get('mode')==='2'?'전산 담당자가 설치한 기관용 주소를 등록해요.':'내 Google 프로젝트로 연결할게요.'))+
    ps.map((p,i)=>'<div class="cmProfile"><div class="cmLine">'+C.icon('CircleCheck')+'<strong>'+esc(p.label)+'</strong><button class="plain" id="editProfile'+i+'" aria-label="'+esc(p.label)+' 설정">설정</button></div><button class="cmSign" id="profile'+i+'">'+(p.url?'기관 업무 열기':C.googleMark+'Google로 로그인')+'</button></div>').join('')+
    (ps.length?button('addProfile','다른 연결 추가','plain'):'')+
    '<details><summary>어떤 정보를 사용하나요?</summary><p>이메일과 계정 식별자로 본인을 확인해요. 부서별 접근 권한이 필요하면 기관에서 제공한 연결을 선택하세요. 비밀번호와 출입정보는 올리지 마세요.</p></details>'+
    '<div class="cmLine">'+button('workspaceDemo','예시로 체험','plain')+home+'</div>');
+  box.querySelector('.cmForm h1').insertAdjacentHTML('afterend','<details class="cmGuide" '+(!ps.length&&!params.has('setup')?'open':'')+'><summary>처음 참여하시나요?</summary><p>관리자에게 받은 기관 링크를 열거나 아래에 초대 코드 또는 기관 웹앱 주소를 입력하세요. 학교 계정으로 본인을 확인한 뒤 소속과 담당 업무를 신청해요.</p><label>기관 초대 코드 또는 주소<input id="joinCode" autocomplete="off"></label>'+button('openInvite','기관 확인하기')+'<p>코드가 없다면 관리자에게 연결 파일이나 초대 링크를 요청하세요.</p></details>');
+  bind('openInvite',()=>{
+   const code=el('joinCode').value.trim(),url=/^[a-zA-Z0-9_-]{10,250}$/.test(code)?'https://script.google.com/macros/s/'+code+'/exec':code;
+   need(scriptURL(url),'기관에서 받은 코드나 /exec 주소를 확인하세요.');
+   if(confirm('신뢰하는 기관에서 받은 주소인지 확인하세요. '+url))location.assign(linkFor({url}));
+  });
   bind('importStart',()=>setup({},true));
   bind('workspaceDemo',()=>{const u=new URL(location.href);u.searchParams.delete('drive');u.searchParams.set('demo','');location.assign(u)});
   bind('addProfile',()=>setup());

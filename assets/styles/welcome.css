@@ -162,3 +162,15 @@
 #fmOwnership summary{cursor:pointer;color:var(--action);font-weight:650;padding-block:10px}
 #fmOwnership img{width:100%;max-height:290px;object-fit:contain}
 @media(max-width:650px){#fmOwnership:not([hidden]){display:flex;flex-direction:column-reverse;align-items:stretch}#fmOwnership img{height:160px;margin-bottom:20px}}
+#welcome #googleEntry:not(.fmResume){background:var(--surface);border-color:var(--line)}
+#welcome #newOrg{background:var(--wash);border-color:var(--action)}
+#welcome #offlineEntry{font-size:15px;color:var(--accent);text-decoration:underline;text-underline-offset:4px;min-height:32px}
+#welcome #offlineEntry strong{font-weight:550}
+#offlineEntry svg,#offlineEntry small,#welcome [hidden]{display:none!important}
+.setup38>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(235px,100%),1fr));gap:10px}
+.setup38 label{display:flex;gap:12px;align-items:center;padding:15px 12px;border:1px solid var(--line);border-radius:14px;cursor:pointer;min-height:64px}
+.setup38 label:has(:checked){background:var(--cm-soft);border-color:var(--accent)}
+.setup38 small,.setup38 p{display:block;line-height:1.55;color:var(--muted);font-size:14px}
+.setup38 input{width:18px;height:18px;accent-color:var(--accent);flex:none}
+.setup38 img{width:58px;margin-left:auto;border-radius:10px}
+@media(prefers-reduced-motion:no-preference){.setup38{animation:fmArrive .25s ease-out}}

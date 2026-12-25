@@ -1,4 +1,4 @@
-<!-- FacilityManager v0.28.0 · Build 37 -->
+<!-- FacilityManager v0.29.0 · Build 38 -->
 <p align="center">
   <a href="https://bak2ya.github.io/fm/">
     <picture>
@@ -12,7 +12,7 @@
 
 **[웹앱 실행 ↗](https://bak2ya.github.io/fm/)** · [체험하기](https://bak2ya.github.io/fm/team.html?demo) · [처음 시작하기](docs/GETTING_STARTED.md)
 
-`v0.28.0 · Build 37` `실사용 검토판` `오프라인 지원`
+`v0.29.0 · Build 38` `실사용 검토판` `오프라인 지원`
 
 </div>
 
@@ -35,7 +35,7 @@
 
 ![PieniPlan에서 제작한 도면을 PPKG 파일로 내보내 FacilityManager에 연결하는 과정](assets/images/readme/exchange.jpg)
 
-[PieniPlan](https://bak2ya.github.io/PieniPlan/)에서 만든 도면을 **오프라인으로 사용하기 → PPKG 도면만 열기**로 열어 보세요. 아래는 같은 가상 강의동에서 **103 연구실**을 선택한 화면입니다.
+[PieniPlan](https://bak2ya.github.io/PieniPlan/)에서 만든 도면을 **기존 FACI 파일 열기 → PPKG 도면만 열기**로 열어 보세요. 아래는 같은 가상 강의동에서 **103 연구실**을 선택한 화면입니다.
 
 | 2D · 평면에서 호실 찾기 | 3D · 주변 공간과 위치 확인 |
 |:---:|:---:|
@@ -47,17 +47,21 @@
 
 | 이렇게 쓰고 싶다면 | 시작 방법 | 데이터 보관 |
 |---|---|---|
-| 계정 없이 도면과 시설정보 관리 | [오프라인으로 사용하기](docs/GETTING_STARTED.md#오프라인-문서-만들기) | 기기에 저장한 관리 문서 **FACI** |
+| 계정 없이 도면과 시설정보 관리 | [기존 FACI 파일 열기](docs/GETTING_STARTED.md#오프라인-문서-만들기) | 기기에 저장한 관리 문서 **FACI** |
 | 한 명씩 일반 업무와 조사 기록 편집 | [Google Drive 직접 연결](docs/GITHUB_PAGES.md#내-google-프로젝트로-연결하기) | 본인 또는 기관의 Google 프로젝트와 Drive |
 | 부서별 신청·승인과 권한 관리 | [기관 연결 준비](docs/GITHUB_PAGES.md#기관-전용-서버-연결) | 기관에서 별도로 운영하는 서버 또는 Apps Script 환경 |
 
 **Drive 직접 연결**에서는 파일 전체를 열람해도 되는 관리자끼리 한 번에 한 명씩 편집하세요. 도면과 FACI, 보안 금고는 자동으로 업로드되지 않습니다. 출입 암호는 일반 메모에 입력하지 마세요.
 
+## 처음 참여할 때
+
+처음 관리 환경을 만드는 분은 **시설관리 개설하기**, 기관에 참여하는 분은 **로그인하기**를 선택하세요. 기존 FACI 파일은 계정 없이 열 수 있습니다. [교직원 신고와 담당자 조치](docs/USER_GUIDE.md#교직원과-시설팀) · [예약 조회](https://bak2ya.github.io/fm/#/schedule) · [부서별 재물조사](docs/INVENTORY.md)
+
 ## 사용 안내
 
 [첫 문서 만들기](docs/GETTING_STARTED.md) · [도면과 자산 관리](docs/USER_GUIDE.md) · [재물조사와 QR 점검](docs/INVENTORY.md) · [보안 자료와 백업](docs/SECURITY.md) · [기관 설정과 배포](docs/GITHUB_PAGES.md)
 
-**[Build 37 변경 이력](CHANGELOG.md)** · [기관 설치와 공동 운영](docs/INSTALL.md) · [오프라인 조사](docs/INVENTORY.md#오프라인-배정과-회수) · [공간 · 계단 검토](docs/USER_GUIDE.md#공간과-계단-검토하기)에서 외부계단과 계단참을 미리 보고 도면 수정을 요청할 수 있습니다. 오프라인 사용 기기는 업데이트 후 **설정 → 오프라인 사용 준비**를 다시 실행하세요.
+**[Build 38 변경 이력](CHANGELOG.md)** · [기관 설치와 공동 운영](docs/INSTALL.md) · [오프라인 조사](docs/INVENTORY.md#오프라인-배정과-회수) · [공간 · 계단 검토](docs/USER_GUIDE.md#공간과-계단-검토하기)에서 외부계단과 계단참을 미리 보고 도면 수정을 요청할 수 있습니다. 오프라인 사용 기기는 업데이트 후 **설정 → 오프라인 사용 준비**를 다시 실행하세요.
 
 ## 이용 조건
 
