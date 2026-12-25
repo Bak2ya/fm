@@ -279,7 +279,9 @@ function draw(args){
  canvas.hidden=false;
  const az=rad(c.yaw),el=rad(c.pitch),aspect=W/H;
  const eye=vec(-Math.sin(az)*Math.cos(el),-Math.cos(az)*Math.cos(el),Math.sin(el));
- const cam=c.perspective?new T.PerspectiveCamera(32,aspect,.01,radius*11):new T.OrthographicCamera(-aspect,aspect,1,-1,.01,radius*11);
+ // The eye stays 4.8 radii from the centre even when zooming. Keep
+ // depth precision high enough to resolve millimetre floor overlays.
+ const cam=c.perspective?new T.PerspectiveCamera(32,aspect,radius, radius*11):new T.OrthographicCamera(-aspect,aspect,1,-1,.01,radius*11);
  cam.position.copy(center).addScaledVector(eye,4.8*radius);
  cam.up.set(Math.sin(az)*Math.sin(el),Math.cos(az)*Math.sin(el),Math.cos(el));
  cam.lookAt(center);cam.updateMatrixWorld();

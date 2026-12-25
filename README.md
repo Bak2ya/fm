@@ -1,4 +1,4 @@
-# FacilityManager v0.24.0 · Build 29
+# FacilityManager v0.24.1 · Build 30
 
 [**FacilityManager 실행**](https://bak2ya.github.io/fm/) · [PieniPlan 열기](https://bak2ya.github.io/PieniPlan/) · [배포 안내](docs/GITHUB_PAGES.md) · [변경 이력](CHANGELOG.md)
 
