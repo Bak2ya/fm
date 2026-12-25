@@ -39,9 +39,10 @@ function collision(d,pos,model){
  const prior=model.drawings.get(pos.reference);
  if(prior&&prior.id!==d.id&&(prior.source.spatial?.frameId!==d.source.spatial?.frameId||
    !V.same(P.alignment(model,prior),P.alignment(model,d))))return '좌표계 변경 · 위치 재확인';
- const p=inv(P.alignment(model,d),pos),room=d.source.objects.find(o=>o.type==='space'&&o.spaceUuid===pos.spaceUuid);
+ const p=inv(P.alignment(model,d),pos),room=pos.zoneId?(d.id===pos.reference&&pos):d.source.objects.find(o=>o.type==='space'&&o.spaceUuid===pos.spaceUuid);
+ if(pos.zoneId&&!room)return '관리 구역 재확인';
  if(!room)return '공간 없음';
- if(!inside(p,room.polygon))return '공간 경계 밖';
+ if(!inside(p,pos.zoneId?pos.zoneBoundary:room.polygon))return '공간 경계 밖';
  for(const o of d.source.objects){
   if(o.planNature==='column'&&inside(p,feet(o)))return '기둥 겹침';
   if(o.type!=='wall')continue;
@@ -64,13 +65,13 @@ function validate(db,model){
  }
  for(const l of db.layers)assert(l.name&&/^#[a-fA-F0-9]{6}$/.test(l.color)&&[l.visible,l.selectable,l.editable].every(x=>typeof x==='boolean'),'레이어 설정 오류');
  for(const [key,a] of Object.entries(db.layouts))assert((model.drawings.has(key)||model.levels.has(key))&&point(a)&&Number.isFinite(a.rotation)&&(a.z==null||Number.isFinite(a.z))&&(a.height==null||a.height>0&&Number.isFinite(a.height)),'층 정렬값 오류');
- root.FacilitySpatial?.validate(db,model);
+ root.FacilitySpatial?.validate(db,model);root.PlanReview?.validate(db,model);
  for(const k of ['qr','number']){
   const values=db.assets.map(a=>a[k]).filter(Boolean);assert(new Set(values).size===values.length,'QR 또는 관리번호가 이미 사용 중입니다.');
  }
  for(const a of db.assets){
   const pos=a.position,d=model.drawings.get(pos?.reference);
-  assert(a.name&&Object.hasOwn(catalog,a.type)&&db.layers.some(l=>l.id===a.layer)&&point(pos)&&Number.isFinite(pos.angle)&&d&&belongs(a,d)&&d.source.objects.some(o=>o.type==='space'&&o.spaceUuid===pos.spaceUuid),'자산 또는 배치 참조 오류');
+  assert(a.name&&Object.hasOwn(catalog,a.type)&&db.layers.some(l=>l.id===a.layer)&&point(pos)&&Number.isFinite(pos.angle)&&d&&belongs(a,d)&&(pos.zoneId?!pos.spaceUuid&&db.zones?.some(z=>z.id===pos.zoneId&&z.source===d.id&&P.canonical(z.polygon)===P.canonical(pos.zoneBoundary)):d.source.objects.some(o=>o.type==='space'&&o.spaceUuid===pos.spaceUuid)),'자산 또는 배치 참조 오류');
  }
  if(db.campus!=null){
   assert(Array.isArray(db.campus)&&new Set(db.campus.map(p=>p.id)).size===db.campus.length,'건물 배치 중복');

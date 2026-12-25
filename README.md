@@ -1,4 +1,4 @@
-<!-- FacilityManager v0.26.1 · Build 35 -->
+<!-- FacilityManager v0.27.0 · Build 36 -->
 <p align="center">
   <a href="https://bak2ya.github.io/fm/">
     <picture>
@@ -12,7 +12,7 @@
 
 **[웹앱 실행 ↗](https://bak2ya.github.io/fm/)** · [체험하기](https://bak2ya.github.io/fm/team.html?demo) · [처음 시작하기](docs/GETTING_STARTED.md)
 
-`v0.26.1 · Build 35` `실사용 검토판` `오프라인 지원`
+`v0.27.0 · Build 36` `실사용 검토판` `오프라인 지원`
 
 </div>
 
@@ -57,7 +57,7 @@
 
 [첫 문서 만들기](docs/GETTING_STARTED.md) · [도면과 자산 관리](docs/USER_GUIDE.md) · [재물조사와 QR 점검](docs/INVENTORY.md) · [보안 자료와 백업](docs/SECURITY.md) · [기관 설정과 배포](docs/GITHUB_PAGES.md)
 
-**[Build 35 변경 이력](CHANGELOG.md)** · 상단 테마 메뉴에서 강조색을 선택할 수 있습니다. 오프라인 사용 기기는 업데이트 후 **설정 → 오프라인 사용 준비**를 다시 실행하세요.
+**[Build 36 변경 이력](CHANGELOG.md)** · [공간 · 계단 검토](docs/USER_GUIDE.md#공간과-계단-검토하기)에서 외부계단과 계단참을 미리 보고 도면 수정을 요청할 수 있습니다. 오프라인 사용 기기는 업데이트 후 **설정 → 오프라인 사용 준비**를 다시 실행하세요.
 
 ## 이용 조건
 

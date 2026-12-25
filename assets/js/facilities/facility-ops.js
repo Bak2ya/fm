@@ -57,6 +57,7 @@ function printable(f){
 }
 function controls(){
  window.FMBackup?.resetTarget();window.FacilityAdmin?.status();const d=draw();
+ by('planDesk').hidden=!d;
  by('opAuto').disabled=by('opField').disabled=!admin();
  by('opRegister').disabled=!admin()||state.identity?.id!==state.container?.crypto?.ownerId;
  by('opCampus').disabled=!d;by('opBackup').disabled=!admin();
@@ -72,11 +73,11 @@ function controls(){
  if(pick){if(pick.bar===sceneBar.firstChild&&pick.bar)return;sceneBar.innerHTML=`<span>${esc(pick.hint)}</span>${button('opStop','취소')}`;pick.bar=sceneBar.firstChild;bind('opStop',()=>cancelPick());return}
  if(mode==='overlay'&&!others().some(x=>x.id===pair))pair=others()[0]?.id||'';
  const drawings=[d,...(mode==='one'?[]:others())],l=X.layout(db(),d);
- const key=JSON.stringify([mode,d.id,pair,drawings.map(x=>x.id),l,camera.perspective,camera.ceiling,camera.railPreview]);
+ const key=JSON.stringify([mode,d.id,pair,drawings.map(x=>x.id),l,db().previews,camera.perspective,camera.ceiling,camera.railPreview]);
  if(sceneBar.dataset.key===key&&by('opFit'))return;
  sceneBar.dataset.key=key;
  const origin=drawings.some(x=>X.layout(db(),x).z==null)&&mode!=='one'&&mode!=='overlay'?'표시용 적층 순서 · 기준고 미지정':`기준고 ${l.z??'—'} mm · ${l.zSource}`;
- sceneBar.innerHTML=`<div class="opRow">${button('opFlat','2D') }${button('opFit','맞춤')}${button('opProjection','원근')}${button('opTop','위에서')}${drawings.some(x=>x.source.spatial?.ceiling)?button('opCeiling','천장'):''}${mode==='one'&&d.source.objects.some(o=>o.stairLink)?button('railPreview','난간 예시'):''}${select('opWalls','벽체',[['real','높이 적용'],['low','낮게'],['transparent','투명']],camera.walls)}${mode==='explode'?'<label>간격 <input aria-label="층간 추가 간격" id="opGap" type="range" min="0" max="25000" step="500" value="'+camera.gap+'"><output id="gapValue" for="opGap">'+camera.gap+' mm</output></label>':''}${mode==='overlay'?select('opPair','비교',others().map(o=>[o.id,X.layout(db(),o).label||o.source.name]),pair)+'<label>비교 농도<input id="pairOpacity" type="range" min="10" max="90" step="5" value="'+camera.opacity+'"></label>':''}</div><div class="opHint">${esc([l.label,origin].filter(Boolean).join(" · "))} · 층고 ${l.height} mm (${l.heightSource}) · 끌어 회전 / Shift 또는 두 손가락 이동</div>${mode==='overlay'?'<output id="opCompare" aria-live="polite">두 도면에서 같은 위치를 비교하려면 지점을 선택하세요.</output>':''}`;
+ sceneBar.innerHTML=`<div class="opRow">${button('opFlat','2D') }${button('opFit','맞춤')}${button('opProjection','원근')}${button('opTop','위에서')}${drawings.some(x=>x.source.spatial?.ceiling)?button('opCeiling','천장'):''}${mode==='one'&&(d.source.objects.some(o=>o.stairLink)||PlanReview.plans(db(),d).length)?button('railPreview','난간 예시'):''}${select('opWalls','벽체',[['real','높이 적용'],['low','낮게'],['transparent','투명']],camera.walls)}${mode==='explode'?'<label>간격 <input aria-label="층간 추가 간격" id="opGap" type="range" min="0" max="25000" step="500" value="'+camera.gap+'"><output id="gapValue" for="opGap">'+camera.gap+' mm</output></label>':''}${mode==='overlay'?select('opPair','비교',others().map(o=>[o.id,X.layout(db(),o).label||o.source.name]),pair)+'<label>비교 농도<input id="pairOpacity" type="range" min="10" max="90" step="5" value="'+camera.opacity+'"></label>':''}</div><div class="opHint">${esc([l.label,origin].filter(Boolean).join(" · "))} · 층고 ${l.height} mm (${l.heightSource}) · 끌어 회전 / Shift 또는 두 손가락 이동</div>${mode==='overlay'?'<output id="opCompare" aria-live="polite">두 도면에서 같은 위치를 비교하려면 지점을 선택하세요.</output>':''}`;
  if(by('railPreview')){
   by('railPreview').setAttribute('aria-pressed',!!camera.railPreview);
   bind('railPreview',()=>{camera.railPreview=!camera.railPreview;renderMap()});
@@ -108,7 +109,7 @@ function paint(){
   const f=currentFloor();
   const placed=db().assets.filter(a=>d.operational&&visible(a)&&mapped(a,d));
   const marks=placed.map(a=>{const q=P.transform(f.matrix,a.position);return marker(a,[q.x,q.y],focusId===a.id)}).join('');
-  svg.querySelector('#viewport')?.insertAdjacentHTML('beforeend',marks+(pick?.overlay||''));return;
+  svg.querySelector('#viewport')?.insertAdjacentHTML('beforeend',(pick?'':window.PlanDesk?.flat(d,f)||'')+marks+(pick?.overlay||''));return;
  }
  let drawings=[d];
  if(mode==='overlay')drawings.push(others().find(o=>o.id===pair)||others()[0]);
@@ -142,6 +143,7 @@ function paint(){
  svg.innerHTML=FacilityScene({flights,onPlane:fn=>onPlane=fn,db:db(),model:V.model,drawing:d,drawings,camera,mode,visible,selected:state.selectedRoomIds,selectedAsset:focusId});
 }
 function interact(el,e){
+ if(window.PlanDesk?.interact(el))return;
  const id=el.closest('[data-asset]')?.dataset.asset;
  if(id){focusId=id;renderMap();assetDetail(id);return}
  const room=el.closest('[data-scene-room]');
@@ -154,7 +156,7 @@ function gesture(){
  const [a,b]=touches.values();return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,len:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
 }
 svg.addEventListener('pointerdown',e=>{
- if(mode==='flat'&&!pick&&!e.target.closest('[data-asset]'))return;
+ if(mode==='flat'&&!pick&&!e.target.closest('[data-asset],[data-plan-id]'))return;
  e.stopImmediatePropagation();e.preventDefault();svg.focus();svg.setPointerCapture(e.pointerId);
  if(mode!=='flat'&&e.pointerType==='touch'){
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -318,10 +320,10 @@ function layers(id=db().layers[0].id){
   commit('시설 레이어 설정',n=>l?Object.assign(n.layers.find(x=>x.id===l.id),item):n.layers.push(item));hidden.delete(item.id);renderMap();layers(item.id)
  });
 }
-const roomName=id=>state.pub.spaces.find(r=>r.spaceUuid===id)?.name||V.model.spaces.get(id)?.object.name||'미연결';
+const roomName=id=>db().zones?.find(z=>z.id===id)?.name||state.pub.spaces.find(r=>r.spaceUuid===id)?.name||V.model.spaces.get(id)?.object.name||'미연결';
 const dates=()=>grid(field('발생일','opOccurred',X.day(),'date')+field('적용일','opEffective',X.day(),'date'))+field('일반 업무 기록 · 보안정보 제외','opNote');
 const meta=()=>({occurred:val('opOccurred'),effective:val('opEffective'),note:val('opNote')});
-function assetForm(old,action='설치'){
+function assetForm(old,action='설치',areaId=''){
  guard();
  const fresh=['설치','교체'].includes(action),placing=fresh||action==='이동';
  if(['점검','수리','폐기'].includes(action)){
@@ -351,24 +353,27 @@ function assetForm(old,action='설치'){
    pick=null;focusId=id;closeModal();renderAll();assetDetail(id);
   };
   if(!placing)return apply();
-  choose(input.name+' · 공간 내부를 선택하세요.',p=>{
+  const region=PlanReview.zones(db(),draw()).find(a=>a.id===areaId);
+  const boundary=region?region.polygon.map(p=>P.transform(P.multiply(currentFloor().matrix,P.alignment(V.model,draw())),p)).map(p=>p.x+','+p.y).join(' '):'';
+  choose(input.name+' · '+(region?region.name:'공간')+' 내부를 선택하세요.',p=>{
    const d=draw(),local=X.inv(P.alignment(V.model,d),p);
-   const rooms=d.source.objects.filter(o=>o.type==='space'&&!d.hiddenObjectIds.has(o.id)&&!o.invalid&&o.spaceUuid&&X.inside(local,o.polygon));
-   X.assert(rooms.length===1,'공간 한 곳의 내부를 지정하세요.');
-   input.position={...p,height,angle,reference:d.id,buildingId:d.buildingId,plane:X.planeKey(d),spaceUuid:rooms[0].spaceUuid};apply();
-  });
+   const rooms=PlanReview.areas(db(),d).filter(o=>(!areaId||areaId===o.id)&&X.inside(local,o.polygon));
+   X.assert(rooms.length===1,rooms.length>1?'구역이 겹칩니다. 공간 · 계단 검토에서 대상 구역을 선택한 뒤 등록하세요.':'지정할 공간 안을 선택하세요.');
+   const area=rooms[0];
+   input.position={...p,height,angle,reference:d.id,buildingId:d.buildingId,plane:X.planeKey(d),...(area.object?{spaceUuid:area.id}:{zoneId:area.id,zoneBoundary:area.polygon})};apply();
+  },boundary?'<polygon class="planHit" data-plan-type="zone" points="'+boundary+'"/>':'');
  });
 }
 function assetDetail(id){
  const a=db().assets.find(a=>a.id===id);if(!a)return;
  const d=[...V.model.drawings.values()].find(v=>v.operational&&X.belongs(a,v));
  const events=db().events.filter(e=>e.kind==='asset'&&e.target===id);
- const values=[a.type,a.number,a.qr,roomName(a.position.spaceUuid),a.department,a.owner,a.status,a.purchaseRef&&'예산·구매 '+a.purchaseRef,a.file].filter(Boolean);
+ const values=[a.type,a.number,a.qr,roomName(a.position.zoneId||a.position.spaceUuid),a.department,a.owner,a.status,a.purchaseRef&&'예산·구매 '+a.purchaseRef,a.file].filter(Boolean);
  dialog(a.name,note(values.join(' · '))+'<details><summary>자산 식별 정보</summary>'+note('자산 ID '+a.id)+'</details>'+note(d?X.collision(d,a.position,V.model)||'운영 위치 연결':'이전 위치 보존 · 재배치 검토')+
  (a.qr?note('QR 공개 항목 미리보기 · '+Object.values(X.qrView(a)).join(' · ')):'')+
  button('opFiles','첨부 자료 '+(db().files||[]).filter(f=>f.asset===id).length)+(d&&X.active(a)&&!X.collision(d,a.position,V.model)?button('opLocate','위치 보기'):'')+
  (a.successor||a.predecessor?button('opRelated','교체 관계 보기'):'')+
- '<h3>자산 이력</h3>'+events.slice().reverse().map(e=>`<details><summary>${esc(e.effective+' · '+e.action+' '+e.note)}</summary>${note('발생 '+e.occurred+' · 기록 '+fmtDateTime(e.recordedAt))}${note([e.patch.status,e.patch.department,e.patch.position&&roomName(e.patch.position.spaceUuid),e.patch.purchaseRef,e.patch.file].filter(Boolean).join(' · '))}</details>`).join(''),
+ '<h3>자산 이력</h3>'+events.slice().reverse().map(e=>`<details><summary>${esc(e.effective+' · '+e.action+' '+e.note)}</summary>${note('발생 '+e.occurred+' · 기록 '+fmtDateTime(e.recordedAt))}${note([e.patch.status,e.patch.department,e.patch.position&&roomName(e.patch.position.zoneId||e.patch.position.spaceUuid),e.patch.purchaseRef,e.patch.file].filter(Boolean).join(' · '))}</details>`).join(''),
  admin()&&X.active(a)&&layer(a).editable?['정보 수정','이동','복제 · 새 자산','점검','수리','교체','폐기'].map((s,i)=>button('opAct'+i,s)).join(''):'');
  if(by('opAct6'))by('opAct6').classList.add('danger');
  bind('opFiles',()=>FacilityWorkflows.attachment(a));
@@ -381,8 +386,8 @@ function listAssets(){
  dialog('시설 자산 · '+db().assets.length,field('자산명 · 관리번호 · QR · 유형 · 상태 · 공간 · 부서','opSearch')+grid(select('assetTypeFilter','유형',options('type'))+select('assetStateFilter','상태',options('status')))+check('assetHere','현재 도면만',false)+'<div id="opResults"></div>',admin()?button('opChecks','QR 점검 가져오기')+button('opInstall','자산 등록',true):'');
  const search=()=>{
   const type=val('assetTypeFilter'),status=val('assetStateFilter'),d=draw(),here=by('assetHere').checked;
-  const rows=db().assets.filter(a=>(!type||a.type===type)&&(!status||a.status===status)&&(!here||d&&X.belongs(a,d))&&[a.name,a.type,a.number,a.qr,a.status,a.department,a.owner,roomName(a.position.spaceUuid)].join(' ').toLowerCase().includes(val('opSearch').toLowerCase()));
-  by('opResults').innerHTML=rows.map(a=>`<button class="btn opItem" data-opid="${esc(a.id)}">${esc(a.name)}<small>${esc([roomName(a.position.spaceUuid),a.type,a.status].join(' · '))}</small></button>`).join('')||note('조건에 맞는 등록 자산이 없습니다.');
+  const rows=db().assets.filter(a=>(!type||a.type===type)&&(!status||a.status===status)&&(!here||d&&X.belongs(a,d))&&[a.name,a.type,a.number,a.qr,a.status,a.department,a.owner,roomName(a.position.zoneId||a.position.spaceUuid)].join(' ').toLowerCase().includes(val('opSearch').toLowerCase()));
+  by('opResults').innerHTML=rows.map(a=>`<button class="btn opItem" data-opid="${esc(a.id)}">${esc(a.name)}<small>${esc([roomName(a.position.zoneId||a.position.spaceUuid),a.type,a.status].join(' · '))}</small></button>`).join('')||note('조건에 맞는 등록 자산이 없습니다.');
   for(const b of $$('#opResults button'))b.onclick=()=>assetDetail(b.dataset.opid);
  };
  search();by('opSearch').oninput=search;by('assetTypeFilter').onchange=by('assetStateFilter').onchange=by('assetHere').onchange=search;bind('opInstall',()=>assetForm());
@@ -473,7 +478,7 @@ function guideForm(g){
   };redraw();
  });
 }
-window.FacilityOps={mapped,assetDetail,listAssets,printable,paint,marker,controls,guard,commit,db,reset,dialog,bind,grid,button,note,select,check,admin,val,fail,allocations};
+window.FacilityOps={choose,cancelPick,setMode,assetForm,get mode(){return mode},mapped,assetDetail,listAssets,printable,paint,marker,controls,guard,commit,db,reset,dialog,bind,grid,button,note,select,check,admin,val,fail,allocations};
 by('opModes').innerHTML=modes.map(([v,title])=>`<button role="radio" class="btn" data-viewmode="${v}">${title}</button>`).join('');
 for(const el of $$('[data-viewmode]'))el.onclick=()=>setMode(el.dataset.viewmode);
 bind('opAlign',()=>align());bind('opLayers',()=>layers());bind('opAssets',listAssets);bind('opSpaces',allocations);bind('opGuides',guides);

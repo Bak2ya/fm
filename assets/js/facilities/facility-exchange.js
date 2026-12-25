@@ -15,8 +15,9 @@ function roomsForShare(){
 }
 function rooms(id){
  const floor=currentFloor(),rows=floor?.rooms?.filter(r=>r.spaceUuid&&!r.ppkgReadOnly&&state.pub.spaces.some(s=>s.id===r.id))||[];
+ const zones=O.db().zones?.filter(z=>z.source===floor?.id)||[];
  return '<fieldset id="constructionRooms" data-floor="'+esc(floor?.id)+'"><legend>관련 공간 · 현재 운영 도면</legend>'+
- rows.map((r,i)=>'<label class="opCheck"><input type="checkbox" value="'+esc(r.id)+'" '+(r.id===id?'checked':'')+'>'+esc([r.no,r.name||r._ppkg?.object.name,r.spaceUuid.slice(-8)].filter(Boolean).join(' · '))+'</label>').join('')+'</fieldset>'+
+ rows.map((r,i)=>'<label class="opCheck"><input type="checkbox" value="'+esc(r.id)+'" '+(r.id===id?'checked':'')+'>'+esc([r.no,r.name||r._ppkg?.object.name,r.spaceUuid.slice(-8)].filter(Boolean).join(' · '))+'</label>').join('') +zones.map(z=>'<label class="opCheck"><input type="checkbox" value="'+esc(z.id)+'" '+(z.id===id?'checked':'')+'>'+esc(z.name)+' · 관리 구역</label>').join('')+'</fieldset>'+
  check('constructionAll','특정 공간에 연결하지 않는 공사',false)+'<p id="constructionError" role="alert"></p>';
 }
 function checked(){
@@ -24,7 +25,7 @@ function checked(){
   guard();const floor=currentFloor();
   X.assert(floor?.operational&&floor.id===by('constructionRooms').dataset.floor,'운영 도면을 선택한 후 다시 열어 주세요.');
   const ids=[...by('constructionRooms').querySelectorAll('input:checked')].map(el=>el.value);
-  X.assert((ids.length>0)!==by('constructionAll').checked&&ids.every(id=>floor.rooms.some(r=>r.id===id&&r.spaceUuid&&!r.ppkgReadOnly)),'관련 공간을 선택하거나 공간 미연결 공사를 선택하세요.');
+  X.assert((ids.length>0)!==by('constructionAll').checked&&ids.every(id=>O.db().zones?.some(z=>z.source===floor.id&&z.id===id)||floor.rooms.some(r=>r.id===id&&r.spaceUuid&&!r.ppkgReadOnly)),'관련 공간을 선택하거나 공간 미연결 공사를 선택하세요.');
   X.assert(by('cTitle').value.trim(),'공사명을 입력하세요.');
   const a=by('cStart').value,b=by('cEnd').value;
   X.assert(!a||!b||a<=b,'공사 기간을 확인하세요.');

@@ -138,7 +138,11 @@ function scene({flights,db,model,drawing,drawings,camera,mode,visible,selected,s
    }
   }
   group.lids=camera.ceiling&&ceiling!=null?rings.map(r=>r.map(p=>world(p,ceiling))):[];
-  group.unlinked=[];
+  const review=flights.projections.get(d);
+  group.unlinked=[];group.targets=[];
+  for(const z of PlanReview.zones(db,d))if(!z.stairId)group.targets.push({id:z.id,label:z.name,points:z.polygon.map(p=>world(p,review.heights.get(z.id)||0))});
+  for(const [id,a] of review.landings)group.faces.push({points:a.polygon.map(p=>world(p,review.heights.get(id))),kind:'landing',side:0});
+
   const openings=new Map(),rooms=new Map(view.rooms.filter(r=>r._ppkg.drawing===d).map(r=>[r._ppkg.object.id,r]));
   for(const o of objects)if(['door','window'].includes(o.type)){
    if(!openings.has(o.wallId))openings.set(o.wallId,[]);openings.get(o.wallId).push(o);
@@ -146,7 +150,7 @@ function scene({flights,db,model,drawing,drawings,camera,mode,visible,selected,s
   for(const o of objects){
    if(o.type==='space'){
     const room=rooms.get(o.id);
-    if(room)group.rooms.push({points:o.polygon.map(p=>world(p)),room});
+    if(room)group.rooms.push({points:o.polygon.map(p=>world(p,review.heights.get(o.spaceUuid)||0)),room});
    }
    if(o.type==='wall')wallParts(o,openings,d,solid);
    if(o.planNature==='column'){
@@ -155,11 +159,16 @@ function scene({flights,db,model,drawing,drawings,camera,mode,visible,selected,s
    if(o.type==='stair'){
     const f=V.stair(o);if(!f)continue;
     if(flights.skip.has(o))continue;
-    const link=o.stairLink;
-    if(!link||l.z==null||link.startZ==null||link.endZ==null||!link.risers||link.risers>512){
+    const t=review.flights.get(o),datum=l.z??0;
+    const link=t?{startZ:datum+t.low,endZ:datum+t.high,risers:t.n,travel:'up'}:o.stairLink;
+    const lowEnd=link?.startZ!=null&&link.endZ!=null&&(t||l.z!=null)?Math.min(link.startZ,link.endZ)-datum:0;
+    const highEnd=link?.startZ!=null&&link.endZ!=null&&(t||l.z!=null)?Math.max(link.startZ,link.endZ)-datum:0;
+    group.targets.push({id:o.id,stair:true,label:'계단 '+(PlanReview.stairs(d).indexOf(o)+1),points:o.polygon.map((p,i)=>world(p,(i<2)===(o.upDirection===-1)?highEnd:lowEnd))});
+    if(t?.ground)group.faces.push({points:t.ground.map(p=>world(p,t.low)),kind:'landing',side:0});
+    if(!link||!t&&l.z==null||link.startZ==null||link.endZ==null||!link.risers||link.risers>512){
      group.unlinked.push(o.polygon.map(p=>world(p)));continue;
     }
-    const n=link.risers,low=Math.min(link.startZ,link.endZ)-l.z,rise=Math.abs(link.endZ-link.startZ)/n;
+    const n=link.risers,low=lowEnd,rise=Math.abs(link.endZ-link.startZ)/n;
     for(let i=0;i<n;i++){
      const a=i*f.length/n,b=(i+1)*f.length/n;
      const step=o.upDirection===-1?n-1-i:i;
@@ -173,7 +182,7 @@ function scene({flights,db,model,drawing,drawings,camera,mode,visible,selected,s
    }
   }
   for(const a of db.assets.filter(a=>a.type!=='가구'&&d.operational&&FacilityOps.mapped(a,d)&&visible(a))){
-   const p=world(X.inv(P.alignment(model,d),a.position),a.position.height??0);
+   const pt=X.inv(P.alignment(model,d),a.position),p=world(pt,(a.position.height??0)+review.surface(a.position,pt));
    group.icons.push({p,a});
   }
  }
@@ -216,7 +225,7 @@ function scene({flights,db,model,drawing,drawings,camera,mode,visible,selected,s
   }).join('');
   const outlines2d=g.unlinked.map(points=>`<polygon data-stair-outline="" points="${polygon(points)}" fill="#859eaa" fill-opacity=".18" stroke="#71909c" stroke-dasharray="4 2"/>`).join('');
   const lid=g.lids.map(points=>`<polygon data-ceiling="" points="${polygon(points)}" fill="#83acaa" fill-opacity=".25" stroke="#63999b"/>`).join('');
-  return `<g data-scene-floor="${esc(g.d.id)}" opacity="${focused?1:mode==='overlay'?camera.opacity/100:.68}">${cut}<g ${cut?'mask="url(#'+mask+')"':''}><g pointer-events="none">${decks}</g>${rooms}</g><g pointer-events="none" opacity="${camera.walls==='transparent'?.26:1}">${holes}${outlines2d}${faces}${lid}</g>${icons}</g>`;
+  return `<g data-scene-floor="${esc(g.d.id)}" opacity="${focused?1:mode==='overlay'?camera.opacity/100:.68}">${cut}<g ${cut?'mask="url(#'+mask+')"':''}><g pointer-events="none">${decks}</g>${rooms}</g><g pointer-events="none" opacity="${camera.walls==='transparent'?.26:1}">${holes}${outlines2d}${faces}${lid}</g>${focused?g.targets.map(t=>PlanDesk.shape(t,polygon(t.points))).join(''):''}${icons}</g>`;
  }).join('');
  return layers;
 }

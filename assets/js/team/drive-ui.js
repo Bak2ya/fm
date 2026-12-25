@@ -215,7 +215,61 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
    return snapshot();
   }catch(e){status('저장 결과 확인 필요',true);throw e}
  }
- async function pick(folder){
+ // Separate transfer window. No FACI credentials, tokens or file handles cross tabs.
+ const exchange=params.get('exchange'),channelId=location.hash.slice(1);
+ const bridge=['send','receive'].includes(exchange)&&/^fm-plan-[a-f0-9-]{36}$/.test(channelId)?new BroadcastChannel(channelId):null;
+ if(bridge)history.replaceState(null,'',location.pathname+'?drive=1');
+ function transfer(){
+  const {esc,button}=ui;
+  const sending=exchange==='send',marker=epoch;
+  const stop=()=>{bridge.close();stopSession()};
+  function stopSession(){access='';until=0;epoch++;me=null;profile=null;el('logout').hidden=true}
+  const done=text=>{screen('도면 교환', '<p role="status">'+esc(text)+'</p><p>이 탭을 닫고 시설관리로 돌아가세요.</p>');stop()};
+  const live=()=>need(marker===epoch&&me&&token(),'다시 연결하세요.');
+  if(!keys.get(profile.client)){
+   screen('파일 선택 설정이 필요해요.','<p>Google 연결 설정에서 Picker 키를 등록하거나 파일로 직접 전달하세요.</p>'+button('changeLogin','설정으로 돌아가기'));
+   bind('changeLogin',logout);return;
+  }
+  if(!sending){
+   screen('수정본 받기','<p>관리 폴더의 PPKG2를 선택하세요. FACI에서 다시 검증하고 승인해야 운영 도면이 바뀌어요.</p>'+button('pickReply','수정본 선택','primary'));
+   bind('pickReply',async()=>{
+    const file=await pick(false,true);if(!file)return;
+    live();const meta=await getMeta(file.id);
+    need(!meta.trashed&&meta.id===file.id&&/\.ppkg$/i.test(meta.name)&&Number(meta.size)>0&&Number(meta.size)<=52428800,'50 MB 이하 PPKG 파일을 선택하세요.');
+    const data=await api('/'+file.id,{alt:'media'}),after=await getMeta(file.id);
+    live();need(meta.version&&after.version===meta.version&&!after.trashed&&data.format==='PieniPlanPlanPackage'&&data.schemaVersion===2,'파일이 바뀌었거나 PPKG2 형식이 아니에요.');
+    if(!confirm(meta.name+' 파일을 시설관리로 전달할까요?'))return;
+    bridge.onmessage=e=>{if(e.data==='received')done('시설관리 창에 전달했어요. 가져오기 결과를 확인하세요.')};
+    bridge.postMessage(data);ui.tell('시설관리 창에서 수신을 확인하세요. 연결이 끝났다면 다시 시작하세요.');
+   });
+   return;
+  }
+  screen('수정 요청 전달','<p>시설관리 창의 요청을 확인하고 있어요. 응답이 없다면 원래 창에서 다시 연결하세요.</p>');
+  bridge.onmessage=e=>{
+   if(marker!==epoch||e.data?.format!=='PieniPlanCorrectionRequest'||e.data.schemaVersion!==2)return;
+   const data=e.data;bridge.onmessage=null;
+   screen('수정 요청 전달','<p>'+esc(data.reason)+'</p><p>사진 '+data.attachments.length+'장 · 요청 파일은 암호화되지 않아요. 선택한 폴더의 공유 권한을 확인하세요.</p>'+button('chooseOut','관리 폴더 선택','primary'));
+   bind('chooseOut',async()=>{
+    const folder=await pick(true);if(!folder)return;
+    live();const parent=await getMeta(folder.id);
+    need(!parent.trashed&&parent.mimeType===folderMime&&parent.capabilities?.canAddChildren,'폴더에 파일을 만들 권한이 필요해요.');
+    if(!confirm((parent.name||folder.name)+' 폴더에 사진 '+data.attachments.length+'장이 포함된 요청 사본을 새로 만들까요?'))return;
+    const sep='fm_'+crypto.randomUUID();
+    const header={name:'Plan-'+data.requestId+'.ppatch',mimeType:'application/json',parents:[folder.id]};
+    const body=new Blob(['--'+sep+'\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n',JSON.stringify(header),'\r\n--'+sep+'\r\nContent-Type: application/json\r\n\r\n',json(data),'\r\n--'+sep+'--\r\n'],{type:'multipart/related; boundary='+sep});
+    live();screen('전달 중','<p>요청 사본을 저장하고 있어요.</p>');
+    try{
+     const created=await api('',{uploadType:'multipart',fields},{method:'POST',body});
+     need(validId(created.id)&&created.parents?.includes(folder.id)&&created.name===header.name&&!created.trashed,'저장 위치 확인 필요');
+     const check=await api('/'+created.id,{alt:'media'});
+     need(same(data,check),'저장 내용 확인 필요');
+     bridge.postMessage('sent');done('요청 사본을 저장하고 확인했어요. PieniPlan 담당자에게 알려 주세요.');
+    }catch{done('저장을 확인하지 못했어요. 중복 전달 전에 Drive 폴더를 확인하세요.')}
+   });
+  };
+  bridge.postMessage('ready');
+ }
+ async function pick(folder,plan=false){
   const key=keys.get(profile.client);
   need(key,'Google 연결 설정에서 이 프로젝트의 Picker 키를 입력하세요.');
   await load('https://apis.google.com/js/api.js');
@@ -223,6 +277,7 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
   const p=google.picker;
   const view=shared=>{
    const v=new p.DocsView(p.ViewId.DOCS).setIncludeFolders(true).setSelectFolderEnabled(folder).setMimeTypes(folder?folderMime:'application/json');
+   if(plan)v.setMimeTypes('application/json,application/octet-stream,application/vnd.pieniplan.ppkg');
    if(shared)v.setEnableDrives(true);
    return v.setLabel(shared?'공유 드라이브':'내 드라이브');
   };
@@ -366,12 +421,14 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
   }
  }
  function consent(){
+  if(bridge){screen('도면 교환을 위해 연결해요.','<p>선택한 수정본을 받거나 요청 사본을 만들어요. FACI와 개인 원본은 전송하지 않아요.</p>'+ui.button('authorizeDrive','Drive 연결하기','primary')+ui.button('otherLogin','다른 계정 선택','plain'),1);bind('authorizeDrive',async()=>{await authorize(true);transfer()});bind('otherLogin',logout);return}
   screen('내 Drive에<br>업무 기록을 저장해요.',
    '<p>FacilityManager가 만든 파일과 직접 선택한 파일만 읽고 저장해요.</p><div class="cmInfo"><div>'+FMCampus.icon('FolderCheck')+'일반 업무 목록 · 재물조사 기록 · 작성 계정</div><div>'+FMCampus.icon('ShieldCheck')+'도면 원본과 보안 파일은 자동 전송하지 않아요.</div></div><p>공유 폴더의 열람 권한을 확인하세요. 출입 비밀번호와 보안 메모는 오프라인에서 관리하세요.</p>'+ui.button('authorizeDrive','Drive 연결하기 →','primary')+ui.button('otherLogin','다른 계정 선택','plain'),1);
   bind('authorizeDrive',async()=>{await authorize(true);await spaces()});
   bind('otherLogin',logout);
  }
  async function spaces(){
+  if(bridge)return transfer();
   const {button,esc}=ui;
   screen('작업 공간','<p role="status">최근 작업 공간을 불러오고 있어요…</p>');
   let files=[];

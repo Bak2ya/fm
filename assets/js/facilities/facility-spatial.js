@@ -129,10 +129,12 @@ function validate(db,model){
 }
 // Same physical flight may appear on two levels. Compare in building coordinates.
 function flights(ds,model,db){
+ const projections=new Map(ds.map(d=>[d,root.PlanReview?.projection(db,d)]));
  const map=new Map(),conflicts=new Set(),warnings=new Set(),skip=new Set();
  for(const d of ds)for(const o of d.source.objects){
   if(o.type!=='stair'||d.hiddenObjectIds.has(o.id))continue;
   const l=o.stairLink;
+  if(projections.get(d)?.flights.has(o)){warnings.add('FACI 미리보기 · 높이 추정');continue}
   if(!l){warnings.add('미연결 계단 · 윤곽만 표시');continue}
   if(l.risers>512)warnings.add('512단 초과 · 윤곽만 표시');
   const vertices=o.polygon.map(p=>P.transform(root.Facilities.frame(model,d,db),p));
@@ -160,7 +162,7 @@ function flights(ds,model,db){
   for(const id of [l.fromLevelId,l.toLevelId])if(id&&!ds.some(d=>d.level?.id===id))warnings.add('연결층 미표시');
  }
  if(conflicts.size)warnings.add('중복 계단 충돌 '+conflicts.size+'건 · 표시 보류');
- return {skip,conflicts,warnings};
+ return {skip,conflicts,warnings,projections};
 }
 root.FacilitySpatial={key,frame,original,values,adjustment,delta,stamp,resolve,group,peers,patch,status,validate,flights,titles,numeric,stairKeys};
 })(globalThis);

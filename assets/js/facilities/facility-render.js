@@ -42,7 +42,7 @@ function build({drawing:d,db,model,camera,selected,visible,flights}){
  const frame=X.frame(model,d,db),origin=P.transform(frame,{x:0,y:0});
  const local=p=>{const q=P.transform(frame,p);return [(q.x-origin.x)/1000,(q.y-origin.y)/1000]};
  const objects=d.source.objects.filter(o=>!d.hiddenObjectIds.has(o.id));
- const rooms=[],icons=[],cuts=[],paths=[],walls=[],floors=[],bands=[],shapes=new Map(),bounds=new T.Box3();
+ const review=flights.projections.get(d),targets=[],rooms=[],icons=[],cuts=[],paths=[],walls=[],floors=[],bands=[],shapes=new Map(),bounds=new T.Box3();
  const dim=(o,k)=>V.dimension(d,o.type+k,o).value/1000;
  const mat=(color,opts={})=>new T.MeshStandardMaterial({color,roughness:.82,side:T.DoubleSide,...opts});
  const plaster=mat(0xf9f7f2),side=mat(0xcecbc6),leaf=mat(0xe8e5df),trim=mat(0xb6afa5);
@@ -150,17 +150,30 @@ function build({drawing:d,db,model,camera,selected,visible,flights}){
   const a=rad(h.rotation||0),u=[Math.cos(a),Math.sin(a)];
   cuts.push([closed([[0,0],[h.width,0],[h.width,h.depth],[0,h.depth]].map(([x,y])=>local({x:h.x+x*u[0]-y*u[1],y:h.y+x*u[1]+y*u[0]})))]);
  }
+ for(const [o,t] of review.flights){
+  if(t.ground){
+   cuts.push([closed(o.polygon.map(local))]);
+   extrude([t.ground.map(local)],t.low/1000-.09,.09,side,.005);
+  }
+ }
+ for(const z of PlanReview.zones(db,d)){
+  const level=(review.heights.get(z.id)||0)/1000;
+  if(level)extrude([z.polygon.map(local)],level-.09,.09,tread,.003);
+  if(!z.stairId)targets.push({id:z.id,label:z.name,points:z.polygon.map(p=>[...local(p),level+.008])});
+ }
  const clipped=p=>cuts.length?C.difference(p,...cuts):[p];
  for(const o of objects){
   if(o.type==='space'&&map.has(o.id)){
    const points=o.polygon.map(local),room=map.get(o.id);
-   floors.push(points);
+    const level=(review.heights.get(o.spaceUuid)||0)/1000;
+   if(level)extrude([points],level-.09,.09,tread,.003);
+   else floors.push(points);
    for(const rings of clipped([closed(points)])){
-    rooms.push({rings,room});
+    rooms.push({rings,room,level});
     if(selected.has(room.id)){
-     extrude(rings,.002,.006,chosen);
+     extrude(rings,level+.002,.006,chosen);
      for(const ring of rings)for(let i=1;i<ring.length;i++){
-      const a=ring[i-1],b=ring[i];box(add(a,sub(b,a),.5),unit(sub(b,a)),len(sub(b,a)),.085,.008,.012,edgeFocus);
+      const a=ring[i-1],b=ring[i];box(add(a,sub(b,a),.5),unit(sub(b,a)),len(sub(b,a)),.085,level+.008,.012,edgeFocus);
      }
     }
    }
@@ -168,10 +181,13 @@ function build({drawing:d,db,model,camera,selected,visible,flights}){
   if(o.planNature==='column')extrude([X.feet(o).map(local)],dim(o,'Base'),Math.min(dim(o,'Height'),top),plaster);
   if(o.type!=='stair'||flights.skip.has(o))continue;
   const f=V.stair(o);if(!f)continue;
-  const link=o.stairLink,linked=link&&lay.z!=null&&link.startZ!=null&&link.endZ!=null&&link.risers>0&&link.risers<=512;
-  const n=linked?link.risers:f.count,base=linked?(Math.min(link.startZ,link.endZ)-lay.z)/1000:0;
+  const t=review.flights.get(o),datum=lay.z??0;
+  const link=t?{startZ:datum+t.low,endZ:datum+t.high,risers:t.n,travel:"up"}:o.stairLink,linked=link&&(!!t||lay.z!=null)&&link.startZ!=null&&link.endZ!=null&&link.risers>0&&link.risers<=512;
+  const n=linked?link.risers:f.count,base=linked?(Math.min(link.startZ,link.endZ)-datum)/1000:0;
   const rise=linked?Math.abs(link.endZ-link.startZ)/n/1000:0;
   const at=(a,b)=>local(f.point(a,b)),step=f.length/n;
+  targets.push({id:o.id,label:'계단 '+(PlanReview.stairs(d).indexOf(o)+1),stair:true,
+   points:o.polygon.map((p,i)=>[...local(p),base+((i<2)===(o.upDirection===-1)?n:1)*rise+.04])});
   // Flat tread lines when the source gives no vertical link. No guessed elevations.
   if(!linked){extrude([o.polygon.map(local)],.012,.024,tread);floors.push(o.polygon.map(local))}
   for(let i=0;i<n;i++){
@@ -214,7 +230,7 @@ function build({drawing:d,db,model,camera,selected,visible,flights}){
  for(const path of paths)for(let i=1;i<path.length;i+=2)bar(path[i-1],path[i],.013,trim);
 
  for(const a of db.assets.filter(a=>d.operational&&a.type!=='가구'&&FacilityOps.mapped(a,d)&&visible(a))){
-  const p=local(X.inv(P.alignment(model,d),a.position)),z=(a.position.height??0)/1000;
+  const pt=X.inv(P.alignment(model,d),a.position),p=local(pt),z=(review.surface(a.position,pt)+(a.position.height??0))/1000;
   icons.push({a,p:[...p,z]});
   const angle=rad(a.position.angle||0),u=[Math.cos(angle),Math.sin(angle)];
   if(a.type==='소화기'){bar([...p,z],[...p,z+.62],.115,red);box(p,u,.24,.09,z+.62,.09,steel)}
@@ -244,7 +260,7 @@ function build({drawing:d,db,model,camera,selected,visible,flights}){
  const tex=new T.CanvasTexture(shadow),blur=new T.Mesh(new T.PlaneGeometry(span,span),new T.MeshBasicMaterial({map:tex,transparent:true,opacity:.27,depthWrite:false}));
  blur.position.set(center.x,center.y,bounds.min.z-.045);scene.add(blur);
 
- return {scene,center,radius,bounds,rooms,icons,paths,sun};
+ return {scene,center,radius,bounds,rooms,icons,targets,paths,sun};
 }
 let renderer,canvas,cache,blocked=false;
 function clear(){
@@ -273,7 +289,7 @@ function draw(args){
  if(!cache||cache.d!==d||cache.sig!==sig||cache.db!==db){
   clear();cache={...build(args),sig,d,db};renderer.shadowMap.needsUpdate=true;
  }
- const {scene,center,radius,bounds,rooms,icons}=cache;
+ const {scene,center,radius,bounds,rooms,icons,targets}=cache;
  const W=host.clientWidth,H=host.clientHeight;if(!W||!H)return null;
  const res=Math.min(2,Math.max(1,devicePixelRatio),2400/Math.max(W,H));
  if(canvas.width!==Math.floor(W*res)||canvas.height!==Math.floor(H*res))renderer.setSize(W*res,H*res,false);
@@ -304,18 +320,18 @@ function draw(args){
  const points=a=>a.map(p=>project(p).join(',')).join(' ');
  let pin='';
  const marked=new Set();
- const hit=rooms.map(({room,rings})=>{
-  const ring=rings[0].map(p=>[...p,.006]);
+ const hit=rooms.map(({room,rings,level})=>{
+  const ring=rings[0].map(p=>[...p,level+.006]);
   if(selected.has(room.id)&&!marked.has(room.id)){
    marked.add(room.id);
    const point=pinPoint(rings);
-   const [x,y]=project([...point,.02]);
+   const [x,y]=project([...point,level+.02]);
    pin+='<g class="spacePin" transform="translate('+x+' '+y+')" pointer-events="none"><ellipse rx="12" ry="5" fill="var(--accent)" opacity=".36"/><path fill="var(--accent)" stroke="var(--on)" stroke-width="1.7" d="M0 0Q-14 -17 -14 -24a14 14 0 0 1 28 0Q14 -17 0 0"/><circle cy="-24" r="5" fill="var(--on)"/></g>';
   }
   const attrs=' data-scene-room="'+esc(room.id)+'" tabindex="0" role="button" aria-label="'+esc(room.name||room._ppkg.object.name)+'"';
-  return rings.length===1?'<polygon'+attrs+' points="'+points(ring)+'"/>':'<path'+attrs+' fill-rule="evenodd" d="'+rings.map(r=>'M'+points(r.map(p=>[...p,.006]))+'Z').join('')+'"/>';
+  return rings.length===1?'<polygon'+attrs+' points="'+points(ring)+'"/>':'<path'+attrs+' fill-rule="evenodd" d="'+rings.map(r=>'M'+points(r.map(p=>[...p,level+.006]))+'Z').join('')+'"/>';
  }).join('');
- return '<g data-scene-floor="'+esc(d.id)+'" data-render="depth"><g fill="transparent">'+hit+'</g>'+pin+icons.map(({p,a})=>FacilityOps.marker(a,project(p),selectedAsset===a.id)).join('')+'</g>';
+ return '<g data-scene-floor="'+esc(d.id)+'" data-render="depth"><g fill="transparent">'+hit+'</g>'+targets.map(t=>PlanDesk.shape(t,points(t.points))).join('')+pin+icons.map(({p,a})=>FacilityOps.marker(a,project(p),selectedAsset===a.id)).join('')+'</g>';
 }
 window.FMDepth={clear,render(args){
  try{return draw(args)}catch(e){console.warn('입체 기본 보기 사용',e.message);clear();return null}

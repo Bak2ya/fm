@@ -134,3 +134,34 @@ body:has(.opDialog) #toastHost{bottom:auto;top:8px}
  body:has(#sceneBar:not([hidden])) #toastHost{bottom:auto;top:104px}
  [data-render=depth] .spacePin path,[data-render=depth] .spacePin circle,[data-render=depth] .spacePin ellipse{transform:scale(1.9)}
 }
+/* Plan review */
+#planDesk{margin:0 0 6px}
+.planHit{fill:transparent;pointer-events:all;cursor:pointer;vector-effect:non-scaling-stroke}
+.planHit[data-plan-type=zone]{stroke:var(--accent);stroke-width:1.4;stroke-dasharray:5 3;fill:color-mix(in srgb,var(--accent) 10%,transparent)}
+.planHit:is(:hover,:focus-visible){stroke:var(--accent);stroke-width:2.3;fill:color-mix(in srgb,var(--accent) 18%,transparent)}
+.planNote,.planReason{font-size:14px;line-height:1.6;margin:0 0 12px;white-space:pre-wrap}
+.planNote{background:var(--panel2);border-radius:12px;padding:12px 14px}
+.planRow.btn{display:flex;justify-content:space-between;align-items:center;text-align:left;width:100%;height:auto;min-height:52px;padding:10px 14px;margin:6px 0;line-height:1.5;white-space:normal}
+.planRow span:first-child{min-width:0;overflow-wrap:anywhere}
+.planRow small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.planRow span:last-child{color:var(--muted);font-size:18px}
+.opDialog:has(.planNote){width:min(500px,96vw)!important}
+.opDialog:has(.planNote) .modalBody>.btn{margin:6px 0}
+.opDialog:has(.planNote) .opField{margin:10px 0}
+.opDialog:has(.planNote) :is(select,input:not([type=checkbox]),textarea){width:100%;min-height:40px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:9px;padding:8px;font:inherit;font-size:14px}
+.opDialog:has(.planNote) textarea{resize:vertical;min-height:94px}
+.planPhotos{display:flex;gap:8px}.planPhotos figure{margin:6px 0;flex:1;min-width:0}
+.planPhotos img{width:100%;height:120px;object-fit:contain;border-radius:8px;background:var(--panel2)}
+.planPhotos figcaption{font-size:12px;color:var(--muted)}
+.opDialog:has(.planNote) input#photo36{position:absolute;width:1px;height:1px;min-height:0;padding:0;opacity:0}
+label[for=photo36]:has(+ input:focus-visible){outline:2px solid var(--accent)}
+@media(max-width:500px){.opDialog:has(.planNote) :is(input,textarea,select){font-size:16px!important}.planPhotos img{height:85px}}
+
+.planPhotos{flex-wrap:wrap}
+.planZoom{display:block;cursor:zoom-in;width:100%;padding:0;border:0;border-radius:8px;background:var(--panel2)}
+.planZoom img{display:block}
+.planZoom[aria-expanded=true]{cursor:zoom-out}
+.planPhotos figure:has([aria-expanded=true]){flex:0 0 100%}
+.planPhotos .planZoom[aria-expanded=true] img{height:auto;max-height:62vh}
+.planZoom:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.opDialog:has(.planNote) :is(.planReason,.smallText,.planNote){overflow-wrap:anywhere}

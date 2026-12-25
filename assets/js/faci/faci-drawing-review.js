@@ -61,7 +61,10 @@ function inspect(drawingId) {
     return v==null&&before==null?'':esc(spatial.titles[k]+' '+(current&&v!==before?(before??'미지정')+' → ':'')+(v??'미지정'));
   }).filter(Boolean).join(' · '):'';
   const correction=ops&&spatial?spatial.resolve(ops,d):null;
+  const pending=(ops?.planReviews||[]).filter(r=>r.status==='sent'&&r.source===current?.id);
   reviewDialog(d.source.name,metadata+
+    (pending.length?'<h3>수정 요청 대조</h3>'+pending.map(r=>'<p>'+esc(r.reason)+' · '+esc(r.target.id)+' · '+(PlanReview.reply(r,d,current,true)?'승인 후 요청함에서 확인':'대응 확인 필요')+'</p>').join(''):'')+
+    (current&&ops?.zones?.some(z=>z.source===current.id)?'<p>관리 구역과 계단 미리보기는 이전 도면에 보존돼요. 새 도면에서 위치를 다시 확인하세요.</p>':'')+
     (layoutInfo?'<p>배치 · mm / ° · '+layoutInfo+'</p>':'')+
     (correction&&correction.status!=='원본'?'<p>승인 시 '+esc(correction.status)+'</p>':'')+
     (version?.description?`<p>${esc(version.description)}</p>`:'')+

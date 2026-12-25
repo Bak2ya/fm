@@ -225,8 +225,9 @@ detailTabHtml=function(r){
   return old.detailTabHtml(r)+extra;
  }
  if(state.detailTab!=='basic')return old.detailTabHtml(r);
- const values=[['학교 호실코드',r.roomCode],['실제 호실번호',r.no],['호실명',r.name],['호실약칭',r.shortName],['호실용도',r.usage],['시설구분',r.facilityClass],['관리부서',r.department],['수업사용부서',r.teachingDepartment],['배정',r.assignee],['수용인원',r.capacity],['학교 등록 면적',area(r.areaM2)],['등록 면적(평)',r.areaPyeong],['도면 제공 면적',area(r._ppkg?.object.areaM2)],['기하 계산 면적',area(P.polygonAreaM2(r._ppkg?.object.polygon))],['사용유무',r.inUse==null?'미입력':r.inUse?'사용':'미사용'],['비고',r.notes]];
- return `<dl class="infoGrid">${values.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v==null||v===''?'—':v)}</dd>`).join('')}</dl><details class="ppkg-link-info"><summary>도면 공간 연결</summary>${esc(r.spaceUuid||'UUID 없음 · 업무 연결 불가')}</details>`;
+ const profile=window.PlanReview?.profile(state.pub.operations||{},r.spaceUuid);
+ const values=[...(profile?Object.entries(PlanReview.labels).map(([k,l])=>[l,profile[k]]):[]),['학교 호실코드',r.roomCode],['실제 호실번호',r.no],['호실명',r.name],['호실약칭',r.shortName],['호실용도',r.usage],['시설구분',r.facilityClass],['관리부서',r.department],['수업사용부서',r.teachingDepartment],['배정',r.assignee],['수용인원',r.capacity],['학교 등록 면적',area(r.areaM2)],['등록 면적(평)',r.areaPyeong],['도면 제공 면적',area(r._ppkg?.object.areaM2)],['기하 계산 면적',area(P.polygonAreaM2(r._ppkg?.object.polygon))],['사용유무',r.inUse==null?'미입력':r.inUse?'사용':'미사용'],['비고',r.notes]];
+ return `${r.ppkgReadOnly?'':'<button class="btn fullBtn" data-area-card="'+esc(r.spaceUuid)+'">공간 분류 · 계단 연결</button>'}<dl class="infoGrid">${values.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v==null||v===''?'—':v)}</dd>`).join('')}</dl><details class="ppkg-link-info"><summary>도면 공간 연결</summary>${esc(r.spaceUuid||'UUID 없음 · 업무 연결 불가')}</details>`;
 };
 roomEditHtml=function(r){
  const html=old.roomEditHtml(r);if(!active()||state.detailTab!=='basic')return html;
