@@ -1,6 +1,6 @@
 # FacilityManager v0.26.1 · Build 35
 
-[앱 실행](https://bak2ya.github.io/fm/) · [사용 안내](../README.md)
+[앱 실행](https://bak2ya.github.io/fm/) · [처음 시작하기](GETTING_STARTED.md) · [제품 소개](../README.md)
 
 이 저장소는 GitHub Pages에서 실행되는 정적 웹앱입니다. 기관 설정을 갱신할 때는 기존 site-config.json과 latest-db.json을 유지하세요. latest-db.json은 등록한 관리 문서의 기준 정보입니다.
 
@@ -43,3 +43,15 @@ Drive에 만든 직후 확인이 지연되면 **만든 파일 다시 열기**를
 배포 묶음을 저장소 루트에 그대로 풉니다. `assets/js/` 아래에 `start`, `faci`, `plans`, `facilities`, `team`, `inventory`가 있습니다. CSS와 이미지는 각각 `assets/styles/`, `assets/images/`에 둡니다. 외부 라이브러리는 `assets/vendor/`, 라이선스는 `docs/licenses/`에 있습니다.
 
 두 시작 문서, 서비스 워커와 설치 정보, `site-config.json`, `latest-db.json`, 아이콘의 기존 경로를 유지합니다. 이전 파일을 덧붙여서 구버전 스크립트를 루트에 남기지 마세요. 변경 후 `/fm/`, `/fm/team.html`, 업무 링크와 네트워크를 끊은 상태의 재실행을 점검합니다.
+
+## 저장소 구성
+
+| 위치 | 내용 |
+|---|---|
+| [index.html](../index.html) · [team.html](../team.html) | 시설관리와 공동 업무 시작 화면 |
+| [assets/js](../assets/js) | 시작 화면, FACI, 도면, 시설, 공동 업무, 재물조사 모듈 |
+| [assets/styles](../assets/styles) · [assets/images](../assets/images) | 화면 스타일과 소개 이미지 |
+| [assets/vendor](../assets/vendor) · [라이선스](licenses/THIRD_PARTY_LICENSES.md) | 외부 라이브러리와 사용 조건 |
+| [icons](../icons) · [docs](../docs) | 앱 아이콘과 배포 안내 |
+
+기존 설치 기기에서는 업데이트 후 **설정 → 오프라인 사용 준비**를 다시 실행하세요. FACI 파일이나 기관 데이터를 여기에 올리지 마세요.
