@@ -523,7 +523,7 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
    ps.map((p,i)=>'<div class="cmProfile"><div class="cmLine">'+C.icon('CircleCheck')+'<strong>'+esc(p.label)+'</strong><button class="plain" id="editProfile'+i+'" aria-label="'+esc(p.label)+' 설정">설정</button></div><button class="cmSign" id="profile'+i+'">'+(p.url?'기관 업무 열기':C.googleMark+'Google로 로그인')+'</button></div>').join('')+
    (ps.length?button('addProfile',institution?'새 업무 공간 설치 또는 주소 추가':'다른 연결 추가','plain'):'')+
    (creating?home:'<details><summary>어떤 정보를 사용하나요?</summary><p>이메일과 계정 식별자로 본인을 확인해요. 부서별 접근 권한이 필요하면 기관에서 제공한 연결을 선택하세요. 비밀번호와 출입정보는 올리지 마세요.</p></details>'+
-   '<div class="cmLine">'+button('workspaceDemo','예시로 체험','plain')+home+'</div>'));
+   '<div class="cmLine">'+((params.has('task')||params.has('target'))?button('workspaceDemo','예시로 체험','plain'):'')+home+'</div>'));
   if(!creating)box.querySelector('.cmForm h1').insertAdjacentHTML('afterend','<details class="cmGuide" '+(!ps.length&&!params.has('setup')?'open':'')+'><summary>처음 참여하시나요?</summary><p>관리자에게 받은 기관 링크를 열거나 아래에 초대 코드 또는 기관 웹앱 주소를 입력하세요. 기관 계정으로 본인을 확인한 뒤 소속과 담당 업무를 신청해요.</p><label>기관 초대 코드 또는 주소<input id="joinCode" autocomplete="off"></label>'+button('openInvite','기관 확인하기')+'<p>코드가 없다면 관리자에게 연결 파일이나 초대 링크를 요청하세요.</p></details>');
   bind('openInvite',()=>{
    const code=el('joinCode').value.trim(),url=/^[a-zA-Z0-9_-]{10,250}$/.test(code)?'https://script.google.com/macros/s/'+code+'/exec':code;
@@ -531,7 +531,7 @@ if(new URLSearchParams(location.search).get('drive')==='1'&&!window.FMCloud&&!wi
    if(confirm('신뢰하는 기관에서 받은 주소인지 확인하세요. '+url))location.assign(linkFor({url}));
   });
   bind('importStart',()=>setup({},true));
-  bind('workspaceDemo',()=>{const u=new URL(location.href);u.searchParams.delete('drive');u.searchParams.set('demo','');location.assign(u)});
+  if(el('workspaceDemo'))bind('workspaceDemo',()=>{const u=new URL(location.href);u.searchParams.delete('drive');u.searchParams.set('demo','');location.assign(u)});
   bind('addProfile',creating?preparation:()=>setup());
   ps.forEach((p,i)=>{
    bind('editProfile'+i,()=>setup(p));

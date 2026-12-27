@@ -313,7 +313,7 @@ function render(restoring=false){
    if(stage)stage.querySelectorAll('[data-room]').forEach(x=>x.classList.toggle('isOn',x.dataset.room===viewMode().focus))
    side.scrollTop=restoring?saved.y||0:0
  }
- document.title=(detailNames[current.to]||pages[current.to]?.[0])+' · Pieni Academy R7'
+ document.title=(detailNames[current.to]||pages[current.to]?.[0])+' · Pieni Academy R8'
  b.focus({preventScroll:true})
  if(restoring){
   const [t,key]=current.locator||[]
@@ -1386,7 +1386,7 @@ function dismissDetail(focus=false){
  current=current.base
  b=main;window.serviceHost=main
  side.hidden=true;side.replaceChildren();document.body.classList.remove('hasSide')
- document.title=(pages[current.to]?.[0]||'홈')+' · Pieni Academy R7'
+ document.title=(pages[current.to]?.[0]||'홈')+' · Pieni Academy R8'
  history.replaceState({epoch,idx,current},'','#'+current.to+'-'+idx)
  if(focus){
   const [to,id]=current.locator||[]
@@ -1562,7 +1562,7 @@ function toolsMenu(){
  const p=perRole()
 
  dialog('화면 설정 · 체험','<p>'+h(person(who))+' · '+X.roleNames[who]+' · Pieni Academy</p><label>체험 역할<select id="mobileRole">'+$('demoUser').innerHTML+'</select></label><div class="railChoice"><small>왼쪽 메뉴</small>'+seg('rail',[['hide','숨김'],['slim','아이콘'],['open','펼침']],p.rail)+'</div>'+
- '<div class="railChoice pinSetting"><small>드로워</small>'+pinControl()+'<small>고정하면 바깥을 눌러도 열어 둡니다.</small></div>'+(admin()?link('settings','기관 설정','','plain','Settings2'):'')+act(guide?'resume':'tour',guide?'가이드 계속하기':'4단계 가이드 투어','plain','CircleHelp')+act('reset','가상 데이터 초기화','plain','RefreshCw')+act('exit','시작 화면으로','plain','ArrowLeft')+'<small>R7 체험 · 모든 변경은 현재 탭에서만 유효하며 새로고침하면 사라져요.</small>')
+ '<div class="railChoice pinSetting"><small>드로워</small>'+pinControl()+'<small>고정하면 바깥을 눌러도 열어 둡니다.</small></div>'+(admin()?link('settings','기관 설정','','plain','Settings2'):'')+act(guide?'resume':'tour',guide?'가이드 계속하기':'4단계 가이드 투어','plain','CircleHelp')+act('reset','가상 데이터 초기화','plain','RefreshCw')+act('exit','시작 화면으로','plain','ArrowLeft')+'<small>R8 시안 · 모든 변경은 현재 탭에서만 유효하며 새로고침하면 사라져요.</small>')
  $('mobileRole').value=who;$('mobileRole').onchange=()=>resetRole(val('mobileRole'))
 }
 function runAction(key,el){

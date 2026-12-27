@@ -1,8 +1,10 @@
 # FacilityManager v0.33.0 · Build 42
 
-[피에니 아카데미 R7](https://bak2ya.github.io/fm/academy/)는 가상 데이터 전용입니다. 체험 내용은 새로고침하면 초기화됩니다. 기존 기관 자료와 연결하지 않습니다. 체험 페이지는 온라인에서 여세요.
+[피에니 아카데미 R8](https://bak2ya.github.io/fm/academy/)는 가상 데이터 전용입니다. 체험 내용은 새로고침하면 초기화됩니다. 기존 기관 자료와 연결하지 않습니다. 체험 페이지는 온라인에서 여세요.
 
 [앱 실행](https://bak2ya.github.io/fm/) · [처음 시작하기](GETTING_STARTED.md) · [제품 소개](../README.md)
+
+시작 화면은 index.html과 media 폴더를 함께 사용합니다. manager.html은 기존 문서와 개설, 업무 바로가기를 엽니다. 3D.html은 교육관 2층의 입체 도면을 엽니다.
 
 이 저장소는 GitHub Pages에서 실행되는 정적 웹앱입니다. 기관 설정을 갱신할 때는 기존 site-config.json과 latest-db.json을 유지하세요. latest-db.json은 등록한 관리 문서의 기준 정보입니다.
 
@@ -52,7 +54,7 @@ Drive에 만든 직후 확인이 지연되면 **만든 파일 다시 열기**를
 
 | 위치 | 내용 |
 |---|---|
-| [index.html](../index.html) · [team.html](../team.html) | 시설관리와 공동 업무 시작 화면 |
+| [index.html](../index.html) · [manager.html](../manager.html?view=drawing) · [team.html](../team.html) | 시설관리와 공동 업무 시작 화면 |
 | [assets/js](../assets/js) | 시작 화면, FACI, 도면, 시설, 공동 업무, 재물조사 모듈 |
 | [assets/styles](../assets/styles) · [assets/images](../assets/images) | 화면 스타일과 소개 이미지 |
 | [assets/vendor](../assets/vendor) · [라이선스](licenses/THIRD_PARTY_LICENSES.md) | 외부 라이브러리와 사용 조건 |

@@ -10,7 +10,7 @@
 
 <div align="center">
 
-**[웹앱 실행 ↗](https://bak2ya.github.io/fm/)** · [피에니 아카데미 R7 체험](https://bak2ya.github.io/fm/academy/) · [공동 운영 예시](https://bak2ya.github.io/fm/team.html?demo) · [처음 시작하기](docs/GETTING_STARTED.md)
+**[웹앱 실행 ↗](https://bak2ya.github.io/fm/)** · [피에니 아카데미 R8 체험](https://bak2ya.github.io/fm/academy/) · [공동 운영 예시](https://bak2ya.github.io/fm/team.html?demo) · [처음 시작하기](docs/GETTING_STARTED.md)
 
 `v0.33.0 · Build 42` `실사용 검토판` `오프라인 지원`
 
@@ -29,7 +29,7 @@
   <img width="25.5%" src="assets/images/readme/mobile.jpg" alt="모바일에서 예시 소화기를 선택한 점검 화면">
 </p>
 
-**처음이라면** [소방시설 점검 체험](https://bak2ya.github.io/fm/team.html?demo&task=fire)에서 **예시로 시작**을 누르고 소화기 위치를 확인해 보세요. 체험 기록은 기관에 제출되지 않습니다. 실제 업무에는 기관에서 받은 링크를 사용하세요.
+[시작 화면](https://bak2ya.github.io/fm/)을 아래로 넘기면 정보 연결, 업무 활용, 이용 안내가 차례로 열립니다. 마지막 화면 아래 **샘플 건물로 둘러보기**를 누르세요. 강의실 103을 선택하고 설비의 고장을 신고한 뒤 조치를 완료해 보세요. 체험 기록은 새로고침하면 초기화됩니다. 실제 기관 자료를 입력하지 마세요.
 
 ## 도면 한 장으로 공간 찾기
 
