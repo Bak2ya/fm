@@ -157,7 +157,7 @@ window.FMDesk={home,bookings,settings,alerts};
 // The service view consumes only a role-filtered snapshot.
 window.FMServices=(()=>{
  const $=id=>document.getElementById(id),{esc,field,pick,btn,val}=FMRegister,C=FMCampus,E=teamEngine_();
- const box=()=>$('body'),uuid=()=>crypto.randomUUID(),checked=id=>$(id).checked;
+ const box=()=>window.serviceHost||$('body'),uuid=()=>crypto.randomUUID(),checked=id=>$(id).checked;
  const line=(id,label,on)=>'<label><input id="'+id+'" type="checkbox" '+(on?'checked':'')+'> '+esc(label)+'</label>';
  const toggles=xs=>'<div class="deskChecks">'+E.modules.map((k,i)=>line('module'+i,k,xs.includes(k))).join('')+'</div>';
  const selected=()=>E.modules.filter((_,i)=>checked('module'+i));
@@ -228,16 +228,71 @@ window.FMServices=(()=>{
   if(more.length){box().insertAdjacentHTML('beforeend','<details><summary>다른 서비스 요청</summary>'+pick('moreFeature','기능',more)+btn('askFeature','활성화 요청')+'</details>');bind('askFeature',()=>ctx.send({op:'featureRequest',feature:val('moreFeature')}))}
   bind('reportService',()=>go('신고하기'));bind('serviceCalendar',()=>go('시설 예약'));bind('serviceInv',()=>go('재물조사'));
  }
+ // Keep a readable note for existing clients and store the selected value separately.
+ const other='기타 · 직접 입력';
+ const results=['부품 교체','수리 완료','설정 변경','재가동 후 정상 작동','현장 점검 결과 이상 없음','외부 업체 조치'];
+ const faults=[
+  [/냉난방|에어컨|냉방기|난방기|hvac/i,['냉방 불량','난방 불량','누수','소음','전원 불량','악취']],
+  [/소방|소화기|소화전|감지기|비상구|비상벨|경보기|스프링클러|fire/i,['표시등 이상','파손','경보 이상','누락']],
+  [/조명|전등|센서등|형광등|가로등|보행등|등기구|light/i,['점등 불량','깜빡임','밝기 저하','파손']],
+  [/콘센트|전원단자|outlet/i,['전원 불량','흔들림','파손','발열·타는 냄새']],
+  [/승강기|엘리베이터|elevator/i,['호출 불량','버튼 불량','문 작동 이상','소음·진동']],
+  [/출입통제|차단기|카드리더/,['인식 불량','작동 지연','개폐 불량','파손']],
+  [/출입문|자동문|방화문|차음문|창호|창문|도어|door/i,['열림 불량','닫힘 불량','잠금 불량','소음']],
+  [/프로젝터|전자칠판|안내판|카메라|녹화기|projector/i,['화면 미출력','화면 이상','전원 불량','연결 불량']],
+  [/공유기|무선|네트워크|통신|와이파이|라우터|wifi/i,['연결 불가','속도 저하','연결 끊김']],
+  [/화장실|변기|세면|배수|급수|수도|밸브|펌프/,['막힘','누수','물 공급 불량','악취']],
+  [/환기|환풍|기계/,['작동 불량','소음·진동','악취','전원 불량']],
+  [/전기|분전반/,['전원 불량','정전','발열·타는 냄새','파손']],
+  [/건축|칸막이|난간|가구|패드/,['파손','흔들림','균열','누수']]
+ ];
+ const preset=id=>val(id)===other?'':val(id);
+ function describe(choice,id){
+  const direct=val(choice)===other;
+  const input=$(id);
+  input.required=direct;
+  input.parentElement.firstChild.data=direct?'직접 입력 · 필수':'추가 설명 · 선택';
+  input.placeholder=direct?(id==='reportText'?'고장 증상을 입력해 주세요.':'조치 내용을 입력해 주세요.'):'필요한 경우에만 적어 주세요.';
+ }
+ function reportOptions(records,resetField=true){
+  const r=records.find(x=>x.id===val('reportTarget'));
+  if(resetField)$('reportClass').value=Array.from($('reportClass').options).some(x=>x.value===r?.field)?r.field:'잘 모르겠어요';
+  $('reportPlace').placeholder=r?'추가 위치 정보 · 선택':'건물, 층, 공간 이름';
+  const match=[r?.category,r?.label?.split('·').at(-1),val('reportClass')].filter(Boolean)
+   .map(s=>faults.find(([re])=>re.test(s.replace(/\s/g,'')))).find(Boolean);
+  const choices=match?.[1]||['작동 불량','파손','누수','소음·진동','악취','전원 불량'];
+  $('symptom').replaceChildren(new Option('고장 증상 선택',''),...choices.concat(other).map(s=>new Option(s,s)));
+  describe('symptom','reportText');
+ }
+ function actionOptions(i){
+  const status=val('state'+i),done=status==='완료',input=$('note'+i);
+  $('resolution'+i).parentElement.hidden=!done;
+  if(done)describe('resolution'+i,'note'+i);
+  else{
+   input.required=true;
+   input.parentElement.firstChild.data=status==='보류'?'보류 사유':'처리 내용';
+   input.placeholder=status==='보류'?'보류 사유를 적어 주세요.':'어떤 조치를 했는지 남겨 주세요.';
+  }
+  if($('final'+i))$('final'+i).parentElement.hidden=!done;
+  $('due'+i).parentElement.hidden=done;
+ }
+ const combined=(...parts)=>parts.filter(Boolean).join(' · ').replace(/[\r\n\t]+/g,' ');
  function report({data:d,bind,send,go},target){
   const records=d.records.filter(r=>r.kind!=='drawing'&&(r.kind!=='asset'||!r.status||E.states.includes(r.status)));
   box().innerHTML='<h2>시설 고장 신고</h2><p>긴급 상황에는 접수를 기다리지 말고 즉시 전화하세요.</p>'+phones(d.phones)+
    pick('reportTarget','시설 또는 공간',[['','위치 직접 입력'],...records.map(x=>[x.id,[d.records.find(y=>y.id===x.location)?.label,x.label].filter(Boolean).join(' · ')])],target)+
-   field('reportPlace','건물 · 층 · 상세 위치')+pick('reportClass','분야',['잘 모르겠어요','전기','통신','건축','기계','소방','기타'])+text('reportText','어떤 문제가 있나요?')+
+   field('reportPlace','건물 · 층 · 상세 위치')+pick('reportClass','분야',['잘 모르겠어요','전기','통신','건축','기계','소방','기타'])+pick('symptom','고장 증상',[])+text('reportText','추가 설명 · 선택')+
    field('reportContact','연락처 · 선택',d.me.id.includes('@')?d.me.id:'')+picture('reportPic','현장 사진')+
    '<p>사진과 내용은 담당 팀에 전달돼요. 비밀번호나 타인의 개인정보는 넣지 마세요.</p>'+btn('reportSend','신고 접수',true);
+  $('reportTarget').onchange=()=>reportOptions(records);
+  $('reportClass').onchange=()=>reportOptions(records,false);
+  $('symptom').onchange=()=>describe('symptom','reportText');
+  reportOptions(records);
   const id=uuid();bind('reportSend',async()=>{
-   const m={op:'incident',id,target:val('reportTarget'),category:val('reportClass'),place:val('reportPlace'),contact:val('reportContact'),note:[val('reportTarget')&&val('reportPlace'),val('reportText')].filter(Boolean).join(' · ')};
-   if(!val('reportText'))throw Error('문제 내용을 입력하세요.');
+   const symptom=preset('symptom');
+   if(!symptom&&!val('reportText'))throw Error('증상을 선택하거나 직접 입력해 주세요.');
+   const m={op:'incident',id,target:val('reportTarget'),category:val('reportClass'),place:val('reportPlace'),contact:val('reportContact'),symptom,note:combined(val('reportTarget')&&val('reportPlace'),symptom,val('reportText'))};
+   if(m.note.length>700)throw Error('위치와 증상을 합쳐 700자 이내로 줄여 주세요.');
    m.image=await photo('reportPic');await send(m);go(E.employee(d.me)?'시설서비스':'유지보수');
   });
  }
@@ -250,9 +305,20 @@ window.FMServices=(()=>{
    const mode=val('jobFilter'),list=rows.filter(x=>mode==='전체'||mode==='내 담당'&&x.canAct&&x.status!=='완료'||mode==='진행 업무'&&x.status!=='완료'||x.status===mode);
    $('jobList').innerHTML=list.map((x,i)=>'<article><strong>'+esc(x.place+' · '+x.category)+'</strong><p>'+esc([x.field||'공통 접수',x.status,x.due,x.note,x.contact,x.reply].filter(Boolean).join(' · '))+'</p>'+img(x.image)+
     (x.steps||[]).map(z=>'<p>'+esc([z.date,z.by,z.status,z.finalStatus,z.note,z.vendor,z.cost?z.cost+'원':''].filter(Boolean).join(' · '))+'</p>'+img(z.image)).join('')+
-    (x.canAct&&x.status!=='완료'?'<details><summary>조치 기록</summary>'+pick('state'+i,'상태',E.workStates,'진행 중')+(x.inspection?pick('final'+i,'완료 후 설비 상태',[['','완료 시 선택'],'사용','보관']):'')+field('done'+i,'처리일',C.today(),'date')+text('note'+i,'처리 내용 · 보류 사유')+field('due'+i,'재확인 날짜 · 보류 시 필수',x.due,'date')+field('vendor'+i,'업체')+field('cost'+i,'비용','','number')+picture('photo'+i,'작업 사진')+field('reply'+i,'신고자에게 보일 안내')+btn('act'+i,'조치 저장',true)+'</details>':'')+'</article>').join('')||'<p>이 조건에 맞는 업무가 없어요.</p>';
-   list.forEach((x,i)=>bind('act'+i,async()=>send({op:'action',id:x.id,revision:d.records.find(r=>r.id===x.target)?.rev,finalStatus:$('final'+i)?.value,version:x.steps.length,status:val('state'+i),date:val('done'+i),note:val('note'+i),due:val('due'+i),vendor:val('vendor'+i),cost:val('cost'+i),reply:val('reply'+i),image:await photo('photo'+i)})));
+    (x.canAct&&x.status!=='완료'?'<details><summary>조치 기록</summary>'+pick('state'+i,'상태',E.workStates,'진행 중')+(x.inspection?pick('final'+i,'완료 후 설비 상태',[['','완료 시 선택'],'사용','보관']):'')+field('done'+i,'처리일',C.today(),'date')+pick('resolution'+i,'조치 결과',[['','조치 결과 선택'],...results,other])+text('note'+i,'처리 내용')+field('due'+i,'재확인 날짜 · 보류 시 필수',x.due,'date')+field('vendor'+i,'업체')+field('cost'+i,'비용','','number')+picture('photo'+i,'작업 사진')+field('reply'+i,'신고자에게 보일 안내')+btn('act'+i,'조치 저장',true)+'</details>':'')+'</article>').join('')||'<p>이 조건에 맞는 업무가 없어요.</p>';
+   list.forEach((x,i)=>{
+    if(!$('state'+i))return;
+    $('resolution'+i).onchange=$('state'+i).onchange=()=>actionOptions(i);
+    actionOptions(i);
+    bind('act'+i,async()=>{
+     const done=val('state'+i)==='완료',resolution=done?preset('resolution'+i):'';
+     const note=combined(resolution,val('note'+i));
+     if(!note)throw Error(done?'조치 결과를 선택하거나 직접 입력해 주세요.':'처리 내용을 입력해 주세요.');
+     if(note.length>600)throw Error('조치 결과와 설명을 합쳐 600자 이내로 줄여 주세요.');
+     return send({op:'action',id:x.id,revision:d.records.find(r=>r.id===x.target)?.rev,finalStatus:$('final'+i)?.value,version:x.steps.length,status:val('state'+i),date:val('done'+i),resolution,note,due:done?'':val('due'+i),vendor:val('vendor'+i),cost:val('cost'+i),reply:val('reply'+i),image:await photo('photo'+i)});
+    });
+   });
   };$('jobFilter').onchange=draw;draw();
  }
- return {toggles,selected,settings,join,report,services,jobs,phones};
+ return {toggles,selected,settings,join,report,services,jobs,phones,preset,actionOptions};
 })();

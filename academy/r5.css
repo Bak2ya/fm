@@ -9,7 +9,7 @@
 .r4 .floating,.dock,.zoomer,#nav{pointer-events:auto;display:flex;align-items:center;gap:2px;background:color-mix(in srgb,var(--paper) 96%,transparent);box-shadow:var(--lift);border:1px solid var(--fm-line);border-radius:16px;padding:5px;backdrop-filter:blur(20px)}
 .r4 .floating{width:fit-content;height:50px;white-space:nowrap}
 .r4 .leftTools{justify-self:start}
-.r4 #homeLink{color:var(--text);font-size:14px}
+.r4 #pageLabel{color:var(--text);font-size:14px}
 .r4 .top .demoTag{font-size:11.5px;margin-right:5px}
 .r4 .utility{justify-self:end;gap:1px;grid-column:3}
 .r4 .top #demoUser{width:117px;height:34px;font-size:13px;background:none;border:0;margin:0;padding:0 4px}

@@ -41,8 +41,8 @@ let drafts=new Map(),tickets=new Map(),nextReport=0,lastRole=0
 function saveDraft(){
  const current=plainView()
  if(current.to!=='report'||!$('reportText')||tickets.has(current.ticket))return
- const controls=['reportTarget','reportPlace','reportClass','reportText','reportContact']
- if(!val('reportText')&&!val('reportPlace')&&!val('reportContact')&&!$('reportPic').files.length&&val('reportTarget')===(current.id||'')){drafts.delete(current.ticket);return}
+ const controls=['reportTarget','reportPlace','reportClass','reportText','reportContact','symptom']
+ if(!val('symptom')&&!val('reportText')&&!val('reportPlace')&&!val('reportContact')&&!$('reportPic').files.length&&val('reportTarget')===(current.id||'')){drafts.delete(current.ticket);return}
  drafts.set(current.ticket,{who,target:current.id,fields:Object.fromEntries(controls.map(k=>[k,$(k).value])),file:$('reportPic')})
 }
 function defaultOrder(){
@@ -96,7 +96,7 @@ function permitted(){
 function parentPage(to){return ({room:'rooms',asset:'assets',job:'jobs',request:'review',property:'stock',place:'map'})[to]||to}
 const main=$('body'),side=$('drawer'),detailNames={alerts:'알림',room:'공간 상세',asset:'시설 상세',job:'유지보수',request:'요청 내용',property:'물품 상세',place:'위치별 업무'}
 const plainView=()=>current.base||current
-const seg=(key,a,v)=>'<div class="seg" role="group" aria-label="'+({mode:'보기 방식',scope:'대상',view:'도면 형식',version:'도면 버전',space:'공간 선택'}[key]||'구분')+'">'+a.map(([k,l])=>'<button data-'+(key==='view'?'view-choice':key==='rail'?'rail-choice':key)+'="'+k+'" aria-pressed="'+(k===v)+'">'+l+'</button>').join('')+'</div>'
+const seg=(key,a,v)=>'<div class="seg" role="group" aria-label="'+({mode:'보기 방식',scope:'대상',view:'도면 형식',version:'도면 버전',floor:'층 선택',space:'공간 선택'}[key]||'구분')+'">'+a.map(([k,l])=>'<button data-'+(key==='view'?'view-choice':key==='rail'?'rail-choice':key)+'="'+k+'" aria-pressed="'+(k===v)+'">'+l+'</button>').join('')+'</div>'
 const labelOf=k=>k==='both'?'두 동 비교':campusSites[k]?.[1]||'캠퍼스 전체'
 const prefs={}
 const resetCam=()=>({zoom:1,x:0,y:0,turn:-.51,tilt:.74})
@@ -163,8 +163,7 @@ function refreshNav(){
  }).join('')+'<button id="shortcuts" title="바로가기 편집" aria-label="바로가기 편집">'+I('Settings2')+'<span>바로가기 편집</span></button></div>'
  $('shortcuts').onclick=()=>{drawer(false);organize(true)}
  const [name,icon]=group||pages[base]||pages.home
- $('homeLink').innerHTML=I(icon)+'<b id="currentTitle">'+name+'</b>'
- $('homeLink').setAttribute('aria-label',name+' · 홈으로')
+ $('pageLabel').innerHTML=I(icon)+'<b id="currentTitle">'+name+'</b>'
  $('placeShell').hidden=!allowed.includes('map')
  renderPlace()
  $('navToggle').setAttribute('aria-expanded',String(overlay||!small&&p.rail==='open'))
@@ -183,7 +182,11 @@ function renderPlace(){
  const base=plainView(),m=viewMode(),map=base.to==='map'||base.f.mode==='map',loc=map?m:globalPlace()
  const site=loc.site,level=loc.floor&&campusSites[site]?.[3]?loc.floor+'층':''
  const crumbs=['Pieni Academy',site?labelOf(site):'전체',level||(!site&&loc.floor&&base.to!=='map'?loc.floor+'층':'')].filter(Boolean)
- $('placePick').innerHTML=I('Building2')+crumbs.map((n,i)=>'<span class="crumb c'+i+'">'+n+'</span>').join('')+I('ChevronDown')
+ const detail=base.to==='map'&&!!site,levels=detail?campusSites[site]?.[3]||0:0
+ const quick=levels>1&&levels<=4&&innerWidth>680
+ $('campusReturn').hidden=!detail
+ $('quickFloors').innerHTML=quick?seg('floor',Array.from({length:levels},(_,i)=>[i+1,(i+1)+'층']),loc.floor):''
+ $('placePick').innerHTML=(detail?'':I('Building2'))+crumbs.map((n,i)=>(detail&&!i||quick&&i===2)?'':'<span class="crumb c'+i+'">'+n+'</span>').join('')+I('ChevronDown')
  $('placePick').setAttribute('aria-label',crumbs.join(' · ')+' 범위 선택')
  const opt=(k,f,text)=>'<button data-global="'+k+'" data-level="'+f+'" aria-pressed="'+(k===site&&f===(site?loc.floor:0))+'">'+text+'</button>'
  $('placeList').innerHTML='<div class="line">'+opt('',0,'Pieni Academy · 전체')+'</div>'+Object.entries(campusSites).map(([k,[code,name,,floors]])=>
@@ -209,7 +212,12 @@ function selectRange(site,floor){
  render(true)
 }
 $('placeList').onclick=e=>{
- const el=e.target.closest('[data-global]');if(el)selectRange(el.dataset.global,+el.dataset.level)
+ const el=e.target.closest('[data-global]');if(!el)return
+ const {global:site,level}=el.dataset
+ if(plainView().to==='map'&&!current.base&&site===viewMode().site&&+level){
+  showPlace(false);chooseSite(site,+level)
+ }else selectRange(site,+level)
+ $('placePick').focus({preventScroll:true})
 }
 
 function drawer(open){
@@ -281,7 +289,7 @@ window.addEventListener('popstate',e=>{
 function render(restoring=false){
  showPlace(false);FMRegister.stop();if(pop.open)pop.close();drawer(false)
  if(current.to==='report'&&tickets.has(current.ticket))return replace('jobs')
- if(current.to==='room'&&guide?.n===1){
+ if(current.to==='room'&&guide?.n<=4){
   const id=current.id
   if(inRoom(id).length){guide.n=2;pickInfo={roomId:id,assetId:inRoom(id)[0].id}}
  }
@@ -310,6 +318,7 @@ function render(restoring=false){
    if(current.to==='property'&&permitted().includes('map')&&mapped({code:current.id}))b.querySelector('.actions').insertAdjacentHTML('beforeend',mapBtn(rec(X.stock[current.id].room)))
    if(current.to==='room'&&room(current.id)?.old)side.querySelector('.head').insertAdjacentHTML('afterend',link('changes','이관 대상 검토','','text','History'))
    keepInput(side,notes(),memoryKey(),true)
+   if(current.to==='job'&&$('state0'))FMServices.actionOptions(0)
    if(stage)stage.querySelectorAll('[data-room]').forEach(x=>x.classList.toggle('isOn',x.dataset.room===viewMode().focus))
    side.scrollTop=restoring?saved.y||0:0
  }
@@ -322,10 +331,6 @@ function render(restoring=false){
  }
  scrollTo(0,restoring||saved.base?base.y||0:0)
 
- if(guide&&!guide.mini){
-   const elem=guide.n===2?b.querySelector('[data-to=asset]'):guide.n===4?($('state0')||$('myNewJob')):null
-   if(elem&&elem.getBoundingClientRect().bottom>innerHeight-70)elem.scrollIntoView({block:'center'})
- }
  coachDraw()
 }
 function tone(x){return active(x)&&x.status!=='보류'&&(x.critical||x.due&&x.due<X.today)?'red':/필요|대기|미확인|차이|충돌/.test(x.status||'')?'orange':x.status==='보류'||x.status==='완료'?'gray':'blue'}
@@ -350,7 +355,7 @@ function send(m){
 function next(s,target){
  if(stickyJob){
   let id=stickyJob;stickyJob=''
-  if(guide){guide.n=4;guide.job=id;go('home','',{pin:id})}
+  if(guide&&!guide.done){guide.n=5;guide.job=id;go('home','',{pin:id})}
   else go('job',id)
   if(!guide)toast('신고를 접수했어요.');return
  }
@@ -447,7 +452,7 @@ function paintMap(){
  }
  const unlocated=contextRows.filter(x=>!mapped(x))
  const top=stage.querySelector('.mapTools')
- top.innerHTML='<div class="row">'+(plainView().f.returnList?act('back','시설 목록','plain','ArrowLeft'):'')+(k?act('campus','캠퍼스','plain','ArrowLeft')+'<b>'+labelOf(k)+'</b>':'<h2>캠퍼스 현황</h2>'+(full?(view==='map'?act('outline7',m.outline?'배치도':'건물별 보기','text','Building2'):'')+(!m.outline?act('compare','두 동 3D','text','Building2'):''):''))+(frames.length>1?seg('floor',frames.map((x,i)=>[i+1,(i+1)+'F']),m.floor):'')+'</div><div class="row">'+(view==='map'&&!big?link('rooms','공간 목록','','plain')+link('changes','공간 변경','','plain')+link('files','도면 업데이트','','plain','FileInput'):'')+(full&&!big&&d.me.rank>=1?seg('scope',[['mine','내 담당'],['all','전체']],m.scope):'')+(big?act('shrink',pages[view][0]+' 복귀','plain','ArrowLeft'):full?act('locations','업무 목록','plain','PanelLeft'):act('expand','크게 보기','plain','Map'))+'</div>'
+ top.innerHTML='<div class="row">'+(plainView().f.returnList?act('back','시설 목록','plain','ArrowLeft'):'')+(k?view==='map'?'':act('campus','캠퍼스','plain','ArrowLeft')+'<b>'+labelOf(k)+'</b>':'<h2>캠퍼스 현황</h2>'+(full?(view==='map'?act('outline7',m.outline?'배치도':'건물별 보기','text','Building2'):'')+(!m.outline?act('compare','두 동 3D','text','Building2'):''):''))+(view!=='map'&&frames.length>1?seg('floor',frames.map((x,i)=>[i+1,(i+1)+'F']),m.floor):'')+'</div><div class="row">'+(view==='map'&&!big?link('rooms','공간 목록','','plain')+link('changes','공간 변경','','plain')+link('files','도면 업데이트','','plain','FileInput'):'')+(full&&!big&&d.me.rank>=1?seg('scope',[['mine','내 담당'],['all','전체']],m.scope):'')+(big?act('shrink',pages[view][0]+' 복귀','plain','ArrowLeft'):full?act('locations','업무 목록','plain','PanelLeft'):act('expand','크게 보기','plain','Map'))+'</div>'
  const footer=stage.querySelector('.mapFoot')
  const issues=contextRows.filter(x=>mapped(x)&&matchesFloor(x,m))
  footer.innerHTML='<div class="row"><b>'+issues.length+'건</b>'+(['jobs','home','map','visit'].includes(view)?'<span class="legend"><i class="red"></i>긴급·경과 <i class="orange"></i>조치 <i class="blue"></i>진행 <i class="gray"></i>보류</span>':'<small>조건에 맞는 항목</small>')+'</div>'+(unlocated.length?act('unplaced','위치 미지정 '+unlocated.length,'text'):'')+(k?act('roomsHere',hasPlan?'층별 목록':'공간 목록','text'):m.outline?'':'<small class="north">↗ N　가상 배치</small>')
@@ -1039,18 +1044,17 @@ function workOrder(id){
   vendor.before(more)
   more.lastElementChild.append(vendor,$('cost0').parentElement,$('photo0').parentElement)
   $('state0').parentElement.firstChild.data='상태'
-  $('note0').placeholder='어떤 조치를 했는지 남겨 주세요.'
-  $('note0').parentElement.firstChild.data='처리 내용'
   const action=$('act0').onclick
   $('act0').onclick=e=>{
-   if(!val('note0'))return invalid('note0','처리 내용을 적어 주세요.')
+   if(!val('note0')){
+    if(val('state0')!=='완료')return invalid('note0','처리 내용을 적어 주세요.')
+    if(!FMServices.preset('resolution0'))return invalid(val('resolution0')?'note0':'resolution0','조치 결과를 선택하거나 직접 입력해 주세요.')
+   }
    if(val('state0')==='보류'&&!val('due0'))return invalid('due0','보류할 때는 재확인 날짜를 선택하세요.')
    if(val('state0')==='완료'&&x.inspection&&!val('final0'))return invalid('final0','점검을 마친 시설의 상태를 선택하세요.')
    if(+val('cost0')<0||!Number.isSafeInteger(+val('cost0'))){more.open=true;return invalid('cost0','비용은 0 이상의 정수로 입력하세요.')}
    return action(e)
   }
-  $('state0').onchange=()=>{$('note0').parentElement.firstChild.data=val('state0')==='보류'?'보류 사유':'처리 내용';if($('final0'))$('final0').parentElement.hidden=val('state0')!=='완료';$('due0').parentElement.hidden=val('state0')==='완료'}
-  $('state0').onchange()
  }else b.replaceChildren()
  const photo=u=>/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u||'')?'<img class="photo" alt="현장 사진" src="'+u+'">':''
  const steps=(x.steps||[]).slice().reverse().map(st=>'<div class="record"><div class="line"><b>'+h(st.note)+'</b>'+stat(st.status)+'</div><small>'+h([st.date,person(st.by),st.vendor,st.cost?money(st.cost):'',st.finalStatus,st.due?'재확인 '+st.due:''].filter(Boolean).join(' · '))+'</small>'+photo(st.image)+'</div>').join('')
@@ -1074,27 +1078,22 @@ function report(id){
   const r=rec(option.value)
   if(r)option.textContent=r.label+(r.qr?' · '+r.qr:'')
  }
- $('reportTarget').onchange=()=>{
-  const r=rec(val('reportTarget'))
-  $('reportClass').value=all('option',$('reportClass')).some(x=>x.value===r?.field)?r.field:'잘 모르겠어요'
-  $('reportPlace').placeholder=r?'추가 위치 정보 · 선택':'건물, 층, 공간 이름'
- }
- $('reportTarget').onchange()
  b.querySelector('h2').outerHTML='<h1>시설 신고</h1>'
  b.querySelector('p').textContent='체험용 신고예요. 실제 연락처나 현장 사진은 넣지 마세요.'
  const submit=$('reportSend').onclick
  $('reportSend').onclick=e=>{
   if(!val('reportTarget')&&!val('reportPlace'))return invalid('reportPlace','신고할 대상을 선택하거나 위치를 적어 주세요.')
-  if(!val('reportText'))return invalid('reportText','문제 내용을 적어 주세요.')
+  if(!val('reportText')&&!FMServices.preset('symptom'))return invalid(val('symptom')?'reportText':'symptom','고장 증상을 선택하거나 직접 입력해 주세요.')
   return submit(e)
  }
- $('reportText').placeholder='증상과 확인한 시각을 알려 주세요.'
- $('reportText').parentElement.insertAdjacentHTML('afterend',act('example','예시 문장 넣기','text','FilePlus2'))
  const form=document.createElement('section');form.className='card reportForm'
  form.append(...Array.from(b.children).slice(2));b.append(form)
  const draft=drafts.get(current.ticket)
  if(draft?.who===who){
-  for(const [k,v] of Object.entries(draft.fields))$(k).value=v
+  for(const [k,v] of Object.entries(draft.fields)){
+   $(k).value=v
+   if(k==='reportTarget'||k==='reportClass'||k==='symptom')$(k).onchange()
+  }
   $('reportPic').replaceWith(draft.file)
   form.insertAdjacentHTML('afterbegin','<div class="line"><small>이 역할에서 작성하던 신고예요.</small>'+act('discard','초안 지우기','text')+'</div>')
  }
@@ -1438,70 +1437,72 @@ function startTour(){
 function resumeTour(){
  if(!guide)return startTour()
  guide.mini=false
- if(guide.n===1)return startTour()
- if(guide.n===2&&current.to!=='room')go('room',pickInfo.roomId)
- if(guide.n===3&&!['asset','report'].includes(current.to))go('asset',guide.asset)
- if(guide.n===4&&current.to!=='job')go('home','',{pin:guide.job})
+ if(guide.done)return coachDraw()
+ if(guide.n===1&&(current.to!=='map'||!$('room103')))return startTour()
+ if(guide.n===2&&(current.to!=='room'||current.id!==pickInfo.roomId))return go('room',pickInfo.roomId)
+ if(guide.n===3&&(current.to!=='asset'||current.id!==guide.asset))return go('asset',guide.asset)
+ if(guide.n===4&&current.to!=='report')return go('report',guide.asset)
+ if(guide.n===5&&(current.to!=='home'||!$('myNewJob')))return go('home','',{pin:guide.job})
+ if(guide.n>=6&&(current.to!=='job'||current.id!==guide.job))return go('job',guide.job)
  coachDraw()
 }
 function guideState(){
  if(!guide)return null
- const {n}=guide,t=current.to
- if(guide.done)return ['업무를 마쳤어요','완료한 조치와 시간은 처리 이력에 남아요. 도면에서 같은 시설을 다시 열어 확인해 보세요.',null,true]
- if(n===1&&t==='map')return ['도면에서 공간 선택',$('room103')?'표시된 강의실 103을 눌러 보세요. 다른 방도 직접 살펴볼 수 있어요.':'이 층의 공간을 눌러 보세요. 강의실 103은 1층에 있어요.','room103']
- if(n===2&&t==='map')return ['연결 시설 열기',(rec(pickInfo.roomId)?.label||'선택한 공간')+'의 시설 목록에서 '+(rec(pickInfo.assetId)?.category||'시설')+' 항목을 눌러 보세요.',pickInfo.rect]
- if(n===2&&t==='room'){
+ const t=current.to
+ if(guide.done)return {title:'업무를 마쳤어요',desc:'처리 이력에 조치 결과와 시간이 남았어요. 이제 다른 공간도 자유롭게 둘러보세요.',done:true}
+ const step=(n,title,desc,target)=>{
+  guide.n=n
+  return {title,desc,target}
+ }
+ if(guide.n===1&&t==='map'&&$('room103'))return step(1,'도면에서 공간 선택','표시된 강의실 103을 눌러 보세요.',$('room103'))
+ if(guide.n<=4&&t==='room'&&pickInfo.roomId===current.id){
   const target=all('button[data-to="asset"]',b).find(el=>el.dataset.id===pickInfo.assetId)||b.querySelector('button[data-to="asset"]')
-  if(target)return ['연결 시설 열기','공간 정보를 확인한 뒤 아래의 연결 시설에서 '+(rec(target.dataset.id)?.category||'시설')+' 항목을 누르세요.',target.getBoundingClientRect()]
+  if(target)return step(2,'연결된 시설 선택',(rec(target.dataset.id)?.category||'시설')+' 항목을 눌러 설치 위치와 기록을 확인해 보세요.',target)
  }
- if(n===3&&t==='asset'&&$('reportAsset'))return ['고장 신고 시작','설치 위치와 기록을 확인하고 ‘시설 신고’를 누르세요. 선택한 시설이 신고서에 담겨요.','reportAsset']
- if(n===3&&t==='report')return ['신고 접수','증상을 적거나 예시를 넣고 ‘신고 접수’를 누르세요. 이 체험 안에서만 처리돼요.',val('reportText')?'reportSend':'reportText']
- if(n===4&&t==='home')return ['방금 접수한 건 열기','업무 홈의 강조된 건을 선택하세요. 같은 공간의 다른 업무와 구분돼요.','myNewJob']
- if(n===4&&t==='job'&&guide.job===current.id){
+ if(guide.n<=4&&t==='asset'&&$('reportAsset')){
+  guide.asset=current.id
+  return step(3,'고장 신고 시작','‘시설 신고’를 누르면 이 시설의 정보가 자동으로 들어가요.',$('reportAsset'))
+ }
+ if(guide.n<=4&&t==='report'){
+  const ready=FMServices.preset('symptom')||val('reportText')
+  const direct=val('symptom')&&!ready
+  return step(4,'고장 증상 선택과 접수',direct?'증상을 직접 적거나 목록에서 골라 주세요.':'증상을 고르고 ‘신고 접수’를 누르세요. 추가 설명은 생략해도 돼요.',$(ready?'reportSend':direct?'reportText':'symptom'))
+ }
+ if(guide.job&&t==='home'&&$('myNewJob'))return step(5,'접수한 업무 열기','방금 등록한 신고를 눌러 조치 기록을 열어 보세요.',$('myNewJob'))
+ if(guide.job&&t==='job'&&guide.job===current.id){
   if(job(current.id)?.status==='완료'){guide.done=true;return guideState()}
-  if(val('state0')!=='완료')return ['조치 결과 남기기','상태에서 ‘완료’를 선택하고 처리한 내용을 적어 주세요.','state0']
-  return ['처리 이력 확인','처리 내용을 적은 뒤 ‘조치 저장’을 누르면 이력에 남아요.',val('note0')?'act0':'note0']
+  if(val('state0')!=='완료')return step(6,'업무 상태 변경','상태에서 ‘완료’를 선택하세요. 조치 결과를 고를 수 있어요.',$('state0'))
+  const ready=FMServices.preset('resolution0')||val('note0')
+  const direct=val('resolution0')&&!ready
+  return step(7,'조치 결과 선택과 저장',direct?'조치 내용을 직접 적거나 목록에서 골라 주세요.':'결과를 고르고 ‘조치 저장’을 누르면 투어가 끝나요.',$(ready?'act0':direct?'note0':'resolution0'))
  }
- return ['둘러보는 중','원할 때 방금 하던 단계부터 이어갈 수 있어요.',null,false,true]
+ return {other:true}
 }
 function coachDraw(){
  const state=guideState()
  $('ring').hidden=true;coach.hidden=!state||!$('shade').hidden
- if(coach.hidden)return
- const [s,desc,,done,other]=state
- const mini=guide.mini||other
- const content=mini?act('resume','투어 '+guide.n+' / 4 · 계속하기','text','CircleHelp')+act('stop','','icon','X','aria-label="가이드 닫기"'):
- '<div class="line"><b class="accent">'+(done?'체험 완료':'가이드 투어')+'　'+guide.n+' / 4</b><div>'+act('min','','icon','ChevronDown','aria-label="안내 접기"')+act('stop','','icon','X','aria-label="가이드 닫기"')+'</div></div><h3>'+h(s)+'</h3><p>'+h(desc)+'</p>'+
+ if(coach.hidden){coach.target=null;return}
+ const {title,desc,target,done,other}=state
+ const mini=guide.mini||other,progress=guide.n+' / 7'
+ const content=mini?act('resume',done?'체험 완료':'투어 '+progress+' · 계속하기','text','CircleHelp')+act('stop','','icon','X','aria-label="가이드 닫기"'):
+ '<div class="line"><b>'+(done?'체험 완료':'가이드 투어　'+progress)+'</b><div>'+act('min','','icon','ChevronDown','aria-label="안내 접기"')+act('stop','','icon','X','aria-label="가이드 닫기"')+'</div></div>'+
+ (done?'':'<progress max="7" value="'+guide.n+'" aria-label="투어 진행"></progress>')+
+ '<h3>'+h(title)+'</h3><p>'+h(desc)+'</p>'+
  (done?'<div class="row">'+act('stop','자유 체험','primary')+act('tour','다시 시작','text')+'</div>':'')
  coach.classList.toggle('mini',!!mini)
  if(coach.dataset.content!==content){coach.innerHTML=content;coach.dataset.content=content}
+ const next=mini?null:target
+ if(next&&coach.target!==next&&guide.n>1){
+  const rect=next.getBoundingClientRect(),drawer=next.closest('#drawer')?.getBoundingClientRect()
+  if(rect.bottom>(drawer?.bottom||innerHeight)-28||rect.top<(drawer?.top||70)+34)next.scrollIntoView({block:'center',behavior:'instant'})
+ }
+ coach.target=next
  coachPlace()
+ requestAnimationFrame(coachPlace)
 }
 function coachPlace(){
  if(!guide||coach.hidden)return
- const target=guideState()?.[2],rect=typeof target==='string'?$(target)?.getBoundingClientRect():target
- const W=innerWidth,H=innerHeight,w=coach.offsetWidth,ht=coach.offsetHeight,gap=14
- let x=W-w-22,y=H-ht-24
- $('ring').hidden=true
- const mini=coach.classList.contains('mini')
- if(rect&&!mini){
-  const {left:l,top:t,width:a,height:z}=rect
-  const right=l+a,bottom=t+z
-  if(t<H&&bottom>0&&a>0&&z>0){
-   const ring=$('ring');ring.hidden=false
-   Object.assign(ring.style,{left:l-5+'px',top:t-5+'px',width:a+10+'px',height:z+10+'px'})
-   const cx=l+(a-w)/2,cy=t+(z-ht)/2
-   if(current.to==='map'&&W<780&&H>550&&((guide.n===1&&bottom+ht+42<H)||(guide.n===2&&t>ht+40))){x=cx;y=guide.n===1?bottom+28:Math.min(t-ht-24,Math.max(70,H*.37))}
-   else if(current.to==='asset'&&W<780&&bottom+ht+40<H){x=cx;y=bottom+20}
-   else if(current.to==='report'&&W<780&&t>ht+42){x=cx;y=Math.min(t-ht-19,Math.max(64,Math.min(84,t-ht-184)))}
-   else if(right+w+40<=W&&W>=780){x=right+20;y=cy}
-   else if(l>w+40&&W>=780){x=l-w-20;y=cy}
-   else if(t>ht+34){x=cx;y=t-19-ht}
-   else{x=cx;y=bottom+19}
-  }else if(t>=H){y=gap}
- }else if(!mini){x=22;y=guide.done?H-ht-26:80}
- x=Math.max(gap,Math.min(W-w-gap,x));y=Math.max(gap,Math.min(H-ht-gap,y))
- coach.style.left=x+'px';coach.style.top=y+'px'
+ AcademyCoach.position(coach,$('ring'))
 }
 function perform(key){
  if(key==='tour'){
@@ -1511,7 +1512,7 @@ function perform(key){
    bind('switchTour',startTour)
   }else startTour()
  }
- if(key==='resume'){drawer(false);resumeTour()}
+ if(key==='resume'){if(pop.open)pop.close();drawer(false);resumeTour()}
  if(key==='min'){guide.mini=true;coachDraw()}
  if(key==='stop'){guide=null;coachDraw();refreshNav()}
  if(key==='hideMenu')drawer(false)
@@ -1525,10 +1526,6 @@ function perform(key){
  }
  if(key==='clear'){plainView().id='';plainView().f={};perRole().place={site:'',floor:0};render()}
  if(key==='inspect'||key==='revise')editRecord(key==='inspect')
- if(key==='example'){
-  $('reportText').value=(rec(val('reportTarget'))?.category||'시설')+'에서 평소와 다른 소음이 나요. 작동 상태를 확인해 주세요.'
-  $('reportText').dispatchEvent(new Event('input',{bubbles:true}));$('reportText').focus()
- }
  if(key==='exit'||key==='reset'){
   drawer(false)
   const exit=key==='exit'
@@ -1562,7 +1559,7 @@ function toolsMenu(){
  const p=perRole()
 
  dialog('화면 설정 · 체험','<p>'+h(person(who))+' · '+X.roleNames[who]+' · Pieni Academy</p><label>체험 역할<select id="mobileRole">'+$('demoUser').innerHTML+'</select></label><div class="railChoice"><small>왼쪽 메뉴</small>'+seg('rail',[['hide','숨김'],['slim','아이콘'],['open','펼침']],p.rail)+'</div>'+
- '<div class="railChoice pinSetting"><small>드로워</small>'+pinControl()+'<small>고정하면 바깥을 눌러도 열어 둡니다.</small></div>'+(admin()?link('settings','기관 설정','','plain','Settings2'):'')+act(guide?'resume':'tour',guide?'가이드 계속하기':'4단계 가이드 투어','plain','CircleHelp')+act('reset','가상 데이터 초기화','plain','RefreshCw')+act('exit','시작 화면으로','plain','ArrowLeft')+'<small>R8 시안 · 모든 변경은 현재 탭에서만 유효하며 새로고침하면 사라져요.</small>')
+ '<div class="railChoice pinSetting"><small>드로워</small>'+pinControl()+'<small>고정하면 바깥을 눌러도 열어 둡니다.</small></div>'+(admin()?link('settings','기관 설정','','plain','Settings2'):'')+act(guide?'resume':'tour',guide?'가이드 계속하기':'7단계 가이드 투어','plain','CircleHelp')+act('reset','가상 데이터 초기화','plain','RefreshCw')+act('exit','시작 화면으로','plain','ArrowLeft')+'<small>테스트 시안 · R8 · 모든 변경은 현재 탭에서만 유효하며 새로고침하면 사라져요.</small>')
  $('mobileRole').value=who;$('mobileRole').onchange=()=>resetRole(val('mobileRole'))
 }
 function runAction(key,el){
@@ -1604,7 +1601,7 @@ function runAction(key,el){
  if(key==='position')return showPlace($('placePick').getAttribute('aria-expanded')!=='true')
  if(key==='rail'){perRole().rail=perRole().rail==='open'?'slim':'open';drawer(false);refreshNav();return}
  if(key==='compare')return go('map','',{map:{...initMap(),view:'3D',site:'both',turn:-.34,tilt:.59,scope:m.scope}})
- if(key==='campus'){if(m.site==='both')m.view='2D';return chooseSite('')}
+ if(key==='campus'){showPlace(false);if(m.site==='both')m.view='2D';return chooseSite('')}
  if(key==='expand'){
   const v=plainView()
   if(v.to==='home')return go('map','',{map:{...structuredClone(m),site:v.f.spot||globalPlace().site,floor:globalPlace().floor||1}})
@@ -1625,7 +1622,7 @@ function runAction(key,el){
   if(key==='above'){Object.assign(m,resetCam());m.turn=0;m.tilt=1.569}
   if(key==='plus')m.zoom=Math.min(4,m.zoom*1.2)
   if(key==='minus')m.zoom=Math.max(.45,m.zoom/1.2)
-  paintMap();return
+  paintMap();coachDraw();return
  }
  if(['clearPackets','loadPackets','joinSchool','joinA','joinB'].includes(key)){
    if(key.startsWith('join')){
@@ -1668,12 +1665,15 @@ document.addEventListener('click',e=>{
    if(plainView().to==='home'&&el.closest('#mapCard'))return spot(v.site)
    return chooseSite(v.site,v.targetfloor?Number(v.targetfloor):undefined)
   }
-  if(v.floor)return chooseSite(m.site,+v.floor)
+  if(v.floor){
+   showPlace(false);chooseSite(m.site,+v.floor)
+   document.querySelector('[data-floor="'+v.floor+'"]')?.focus({preventScroll:true});return
+  }
   if(v.room||v.ev){
    if(v.ev){m.focus=X.liftIds[m.floor-1];return go('asset','ev-01')}
    return go(['home','map'].includes(plainView().to)?'room':'place',v.room)
   }
-  if(v.viewChoice){if(m.site==='both'&&v.viewChoice==='2D'){m.view='2D';return chooseSite('')}m.view=v.viewChoice;Object.assign(m,resetCam());paintMap();stage?.querySelector('[data-view-choice="'+m.view+'"]')?.focus({preventScroll:true});return}
+  if(v.viewChoice){if(m.site==='both'&&v.viewChoice==='2D'){m.view='2D';return chooseSite('')}m.view=v.viewChoice;Object.assign(m,resetCam());paintMap();coachDraw();stage?.querySelector('[data-view-choice="'+m.view+'"]')?.focus({preventScroll:true});return}
   if(v.mode){plainView().f.mode=v.mode;plainView().y=scrollY;render(true);return}
   if(v.scope){m.scope=v.scope;remember();plainView().listY=0;render(true);return}
   if(v.space||v.version||v.kind){
@@ -1717,7 +1717,7 @@ $('navToggle').onclick=()=>{
 $('shade').onclick=()=>{drawer(false);coachDraw()}
 window.addEventListener('resize',()=>{if(innerWidth>=966&&overlay)drawer(false);refreshNav();coachPlace()})
 for(const ev of ['scroll','animationend'])document.addEventListener(ev,coachPlace,true)
-for(const ev of ['input','change','close'])document.addEventListener(ev,()=>{if(guide)coachDraw()},true)
+for(const ev of ['input','change','close'])document.addEventListener(ev,()=>{if(guide)coachDraw()},ev==='close')
 $('demoUser').innerHTML=X.roles.map(k=>'<option value="'+h(k)+'">'+h(X.roleNames[k])+'</option>').join('')
 $('demoUser').onchange=()=>{resetRole(val('demoUser'));toast(X.roleNames[who]+' 시점 · 가상 기록은 유지돼요.')}
 all('[data-i]').forEach(el=>el.innerHTML=I(el.dataset.i))

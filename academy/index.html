@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'">
-<meta name="robots" content="noindex,nofollow"><title>Pieni Academy · R8 시안</title>
+<meta name="robots" content="noindex,nofollow"><title>Pieni Academy · 테스트 시안</title>
 <link rel="icon" href="mark.svg">
 <link rel="stylesheet" href="../assets/styles/registry.css"><link rel="stylesheet" href="../assets/styles/identity.css"><link rel="stylesheet" href="../assets/styles/campus.css"><link rel="stylesheet" href="system.css"><link rel="stylesheet" href="workspace.css">
 <script src="isolate.js"></script>
@@ -14,9 +14,11 @@
 <div id="shell">
 <header class="top"><div class="floating leftTools">
 <button class="icon" id="navToggle" aria-label="메뉴 열기" data-i="Menu"></button>
-<button class="plain" id="homeLink" data-to="home" aria-label="홈"><i data-i="House"></i><b id="currentTitle">홈</b></button>
-<span class="demoTag">R8 시안</span></div>
-<div id="placeShell"><button id="placePick" class="floating" data-do="position" aria-label="위치 선택" aria-controls="placeList" aria-expanded="false"></button><div id="placeList" inert></div></div>
+<span id="pageLabel"><i data-i="House"></i><b id="currentTitle">홈</b></span>
+<span class="demoTag">테스트 시안</span></div>
+<div id="placeShell"><div class="floating" id="placeBar">
+<button class="plain" id="campusReturn" data-do="campus" aria-label="캠퍼스 전체로 돌아가기" title="캠퍼스 전체로 돌아가기" hidden><i data-i="Building2"></i><span>Pieni Academy</span></button>
+<button id="placePick" class="plain" data-do="position" aria-label="위치 선택" aria-controls="placeList" aria-expanded="false"></button><div id="quickFloors"></div></div><div id="placeList" inert></div></div>
 <div class="right utility floating">
 <button data-do="search" class="icon" aria-label="통합 검색" data-i="Search"></button>
 <button id="showAlerts" class="icon" data-to="alerts" aria-label="알림" data-i="Bell"></button>
@@ -27,14 +29,14 @@
 </div>
 <button id="shade" aria-label="메뉴 닫기" hidden></button>
 <nav id="nav" aria-label="주요 업무"></nav>
-<div id="ring" hidden></div><aside id="coach" aria-label="가이드 투어" hidden></aside>
+<div id="ring" hidden></div><aside id="coach" aria-label="가이드 투어" aria-live="polite" hidden></aside>
 <dialog id="pop" aria-labelledby="popTitle"></dialog>
 <div role="status" id="toast" hidden></div>
 <noscript>시안을 사용하려면 JavaScript를 켜 주세요.</noscript>
 <script src="../assets/js/inventory/register.js"></script><script src="../assets/vendor/zxing.min.js"></script>
 <script src="register-ui.js"></script><script src="../assets/js/facilities/facility-table.js"></script>
 <script src="../assets/js/team/team-engine.js"></script><script src="../assets/js/start/identity.js"></script><script src="../assets/js/start/campus.js"></script>
-<script src="../assets/js/inventory/roundtrip.js"></script><script src="desk.js"></script>
+<script src="../assets/js/inventory/roundtrip.js"></script><script src="../assets/js/team/desk.js"></script><script src="desk.js"></script>
 <script src="academy.js"></script><script src="seed.js"></script>
 <script src="../assets/js/plans/ppkg-core.js"></script>
 <script src="../assets/js/plans/ppkg-139.js"></script>

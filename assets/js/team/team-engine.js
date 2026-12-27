@@ -63,7 +63,7 @@ function teamEngine_(){
   data.busy=(s.bookings||[]).filter(x=>!x.cancelled).map(x=>({room:x.room,start:shift(x.start,-x.before),end:shift(x.end,x.after)}));
   data.jobs=(s.jobs||[]).filter(w=>me.rank>=1||w.actor===id).map(w=>me.rank>=1?{...w,canAct:!!canAct(s,me,w)}:{id:w.id,place:w.place,category:w.category,status:w.status,at:w.at,reply:w.reply});
   if(me.rank<0||employee(me)){
-   data.records=data.canReport?s.records.filter(x=>x.kind!=='drawing'&&(x.kind!=='asset'||states.includes(x.status))).map(({id,label,kind,location})=>({id,label,kind,location})):[];
+   data.records=data.canReport?s.records.filter(x=>x.kind!=='drawing'&&(x.kind!=='asset'||states.includes(x.status))).map(({id,label,kind,location,category})=>({id,label,kind,location,...(kind==='asset'?{category}:{})})):[];
    data.doc=null;data.requests=[];data.self=false;
    if(me.rank<0){data.capacity=[];data.busy=[];data.jobs=[]}
   }
@@ -208,7 +208,9 @@ function teamEngine_(){
    ok(!m.target||rec&&rec.kind!=='drawing','시설을 다시 선택하세요.');
    ok(!(s.jobs||[]).some(w=>w.id===key),'이미 등록된 신고입니다.');
    const field=fields.includes(category)?category:rec?.field||'';
+   const symptom=m.symptom?str(m.symptom,48):'';
    job(rec?.id||'',category,rec?.label||str(m.place,160),str(m.note,700),str(m.contact||'',100,true),photo(m.image),key,id,field);
+   if(symptom)s.jobs.at(-1).symptom=symptom;
    return s;
   }
   if(m.op==='action'){
@@ -220,6 +222,7 @@ function teamEngine_(){
    ok(dateOK(m.date||at.slice(0,10))&&(!m.due||dateOK(m.due)),'처리일과 재확인 날짜를 확인하세요.');
    ok((!m.due||typeof m.due==='string')&&Number.isSafeInteger(cost)&&cost>=0&&(!m.due||/^\d{4}-\d\d-\d\d$/.test(m.due))&&(m.status!=='보류'||m.due),'비용과 재확인 날짜를 확인하세요.');
    w.steps.push({at,by:id,status:m.status,note:str(m.note,600),vendor:str(m.vendor||'',100,true),cost,image:photo(m.image),date:str(m.date||at.slice(0,10),10),due:m.due||''});
+   if(m.status==='완료'&&m.resolution)w.steps.at(-1).resolution=str(m.resolution,48);
    w.status=m.status;w.due=m.status==='완료'?'':m.due||'';
    if(w.inspection&&m.status==='완료'){
     const asset=record(w.target);

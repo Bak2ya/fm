@@ -145,7 +145,6 @@
 .r4 #placeList[inert]{pointer-events:none}
 @media(max-width:680px){
  .r4 .top #placeShell.expanded{position:static}
- .r4 .top #placeShell.expanded #placePick{position:fixed;top:7px;left:50%;transform:translateX(-50%);width:max-content}
  .r4 .top #placeShell.expanded #placePick .c0{display:block}
  .r4 .top #placeShell.expanded #placePick .crumb+.crumb{border-left:1px solid var(--fm-line);padding-left:7px}
  .r4 .home6 .tile{flex-basis:100%}
@@ -189,3 +188,50 @@
 .r4 .transfer .seg button{flex:1}
 .r4 #body[data-view=changes] .transfer{min-width:0;grid-template-columns:minmax(0,1fr)}
 .r4 #body[data-view=changes] .transfer select{max-width:100%}
+
+/* The map fills the viewport. Insets affect the initial fit, never pan bounds. */
+.r4.wideMap #work:has(#body[data-view=map]){margin:0;transition:none}
+.r4.wideMap:has(#body[data-view=map]) .top{background:none}
+.r4 #body[data-view=map] .mapCard.full{min-height:0}
+.r4 #body[data-view=map] .full .viewport:not(.manual){inset:0;overflow:hidden;clip-path:none;--fit-left:76px;--fit-right:16px;--fit-top:150px;--fit-bottom:84px}
+.r4 #body[data-view=map] .full .viewport>:is(.campusArt,.floorArt){position:absolute;left:var(--fit-left);top:var(--fit-top);width:calc(100% - var(--fit-left) - var(--fit-right));height:calc(100% - var(--fit-top) - var(--fit-bottom))}
+.r4 #body[data-view=map] .full :is(.mapTools,.dock,.viewport.manual){left:calc(var(--rail) + 12px)}
+.r4 #body[data-view=map] .mapTools>.row:last-child{margin-left:auto}
+.r4 #pageLabel{display:inline-flex;align-items:center;gap:8px;padding-inline:8px;cursor:default}
+.r4 #placeBar{border-radius:26px;max-width:100%;gap:0}
+.r4 #placeBar #placePick{padding-inline:11px;min-width:0}
+.r4 #campusReturn{padding-inline:10px;font-size:14px}
+.r4 #campusReturn:not([hidden])+#placePick{border-radius:0 20px 20px 0;border-left:1px solid var(--fm-line)}
+.r4 #quickFloors .seg{margin:0;border-radius:20px}
+.r4 #quickFloors button{font-size:14px;padding:4px 10px;min-height:32px;border-radius:17px}
+.r4 #placeShell.expanded #placeBar{position:relative;z-index:4;box-shadow:none;background:var(--paper);border-color:transparent}
+@media(max-width:965px){
+ .r4 #body[data-view=map] .full .viewport:not(.manual){--fit-left:8px;--fit-right:8px;--fit-top:174px;--fit-bottom:115px}
+ .r4 #campusReturn span{display:none}
+}
+@media(max-width:680px){
+ .r4 #pageLabel{padding-inline:3px}
+ .r4 #placeBar #placePick,.r4 #campusReturn{padding-inline:5px}
+ .r4 #placeBar #campusReturn{width:30px;min-width:30px}
+ .r4 .top #placeShell.expanded #placeBar{position:fixed;top:7px;left:50%;transform:translateX(-50%);width:max-content}
+ .r4 .top #placeShell.expanded #campusReturn span{display:inline}
+}
+@media(max-height:520px){
+ .r4 #body[data-view=map] .full .viewport:not(.manual){--fit-top:105px;--fit-bottom:56px}
+}
+.r4 #ring{box-shadow:none;outline:3px solid var(--accent);border-radius:10px}
+.r4 #coach{background:var(--accent);color:var(--on);border:0;box-shadow:0 4px 12px #10162424;overflow:visible;max-height:none}
+.r4 #coach :is(p,b,h3,.icon,.text){color:inherit}
+.r4 #coach .primary{background:var(--on);color:var(--accent)}
+.r4 #coach :is(.icon,.text):hover{background:color-mix(in srgb,currentColor 12%,transparent)}
+.r4 #coach button:focus-visible{outline:2px solid var(--on);outline-offset:1px}
+.r4 #coach progress{display:block;appearance:none;height:4px;margin:4px 0 14px;width:100%;background:color-mix(in srgb,currentColor 20%,transparent);border:none;border-radius:3px;overflow:hidden}
+#coach progress::-webkit-progress-bar{background:transparent}
+#coach progress::-webkit-progress-value{background:var(--on);border-radius:3px}
+#coach progress::-moz-progress-bar{background:var(--on)}
+#coach[data-tail]::after{content:"";position:absolute;width:14px;height:14px;background:inherit;transform:translate(-50%,-50%) rotate(45deg);pointer-events:none}
+#coach[data-tail=left]::after{top:var(--tip);left:0}
+#coach[data-tail=right]::after{top:var(--tip);left:100%}
+#coach[data-tail=top]::after{left:var(--tip);top:0}
+#coach[data-tail=bottom]::after{left:var(--tip);top:100%}
+@media(max-height:420px){.r4 #coach{max-height:42dvh;overflow:auto;padding-block:4px 10px}.r4 #coach progress{margin:0 0 4px}}

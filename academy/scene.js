@@ -140,13 +140,16 @@ function scene149(host,data,building,state,count,select){
   const size=bounds.getSize(new T.Vector3())
   const rw=(Math.abs(Math.cos(t))*size.x+Math.abs(Math.sin(t))*size.y)
   const rh=(Math.abs(Math.sin(t))*size.x+Math.abs(Math.cos(t))*size.y)*Math.sin(v)+size.z*Math.cos(v)
-  const scale=Math.max(rw/aspect,rh)*1.15/state.zoom
+  const fit=getComputedStyle(host)
+  const inset=k=>parseFloat(fit.getPropertyValue('--fit-'+k))||0
+  const left=inset('left'),right=inset('right'),top=inset('top'),bottom=inset('bottom')
+  const scale=Math.max(rw*height/Math.max(1,width-left-right),rh*height/Math.max(1,height-top-bottom))*1.15/state.zoom
   const radius=state.perspective?Math.max(scale*1.95+8,size.length()*.7):105
   cam.position.set(center.x+Math.sin(t)*Math.cos(v)*radius,center.y-Math.cos(t)*Math.cos(v)*radius,center.z+Math.sin(v)*radius)
   cam.lookAt(center);cam.updateMatrixWorld()
   if(state.perspective)cam.aspect=aspect
   else Object.assign(cam,{left:-scale*aspect/2,right:scale*aspect/2,top:scale/2,bottom:-scale/2})
-  cam.setViewOffset(width,height,-state.x,-state.y,width,height);cam.updateProjectionMatrix()
+  cam.setViewOffset(width,height,-state.x-(left-right)/2,-state.y-(top-bottom)/2,width,height);cam.updateProjectionMatrix()
   render.render(c,cam)
   const placed=[]
   for(const {p,el} of [...controls].sort((a,b)=>Number(!!b.el.dataset.ev)-Number(!!a.el.dataset.ev)||Number(b.el.classList.contains('isOn'))-Number(a.el.classList.contains('isOn')))){

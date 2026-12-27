@@ -72,7 +72,6 @@
 .r4 .reportForm,.r4 .editJob[open],.r4 .editBooking{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .r4 .reportForm>*,.r4 .editJob>*,.r4 .editBooking>*{grid-column:1/-1}
 .r4 .reportForm>label:has(:is(#reportPlace,#reportClass,#reportContact,#reportPic)),.r4 .editJob>label:has(:is(#state0,#done0,#vendor0,#cost0)),.r4 .editBooking>label:has(:is(#contact,#purpose)){grid-column:auto}
-.r4 .reportForm [data-do=example]{justify-self:start;margin-top:-11px;min-height:32px}
 .r4 .reportForm p{font-size:13px}
 .r4 .reportForm #reportSend,.r4 .editJob #act0{height:44px}
 .r4 .editJob summary{font-size:19px;padding:0}
@@ -120,7 +119,7 @@
 #coach>.line{font-size:14px;margin-right:-10px}
 #coach .row{margin-top:14px}
 #coach.mini{padding:2px 8px;display:flex;align-items:center;justify-content:space-between;width:auto}
-.r4 :is(.card,.metrics,#coach,#regMain,.bookingRow){animation:appear var(--motion)}
+.r4 :is(.card,.metrics,#regMain,.bookingRow){animation:appear var(--motion)}
 @keyframes appear{from{opacity:.4;transform:translateY(5px)}}
 @media(min-width:1550px){.r4{--rail:240px}}
 @media(max-width:1100px){
