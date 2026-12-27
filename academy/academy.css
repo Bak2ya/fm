@@ -151,3 +151,41 @@
  .r4 .home6 .tile{flex-basis:100%}
  .r4 .grid6 .status{white-space:nowrap}
 }
+
+/* R7 */
+.r4.wideMap #work:has(#body[data-view=map]){padding:0}
+.r4.wideMap #body[data-view=map]{max-width:none}
+.r4 #body[data-view=map] .mapCard.full{height:100dvh;border:0;border-radius:0;background:none}
+.r4 #body[data-view=map] .mapTools{top:calc(var(--top) + 14px);gap:8px}
+.r4 #body[data-view=map] .full .viewport.manual{inset:calc(var(--top) + 116px) 16px 96px}
+.r4 .directory7{margin:auto;width:min(860px,100%);padding:12px}
+.directory7 .line{padding:14px 0;border-bottom:1px solid var(--fm-line);flex-wrap:wrap}
+.r4 .directory7 .row{flex-wrap:wrap}
+.sr7{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.r4 #body[data-view=rooms]>.head:not(:has(button)){display:none}
+.r4 #body[data-view=rooms]>.head:has(button){margin:0;float:right}
+.r4 .grid6 .count7,.r4 .grid6 [data-to=room],.r4 .grid6 [data-to=asset]{color:var(--accent)}
+.r4 #body:is([data-view=rooms],[data-view=assets]) .filters label{max-width:100%}
+.r4 #body:is([data-view=rooms],[data-view=assets]) select{max-width:min(180px,48vw)}
+.r4 #body[data-view=assets] .filters .seg{flex-wrap:wrap}
+.r4 .transfer select,.r4 .transfer input[type=number]{width:100%;margin-top:6px}
+.r4 .transfer .line,.r4 .transfer .row{flex-wrap:wrap}
+.r4 .transfer .seg{flex-wrap:wrap}
+.r4 .transfer h3{font-size:16px;margin:16px 0 4px}
+.r4 .transfer .confirm7{display:flex;align-items:center;gap:8px;padding:10px 0}
+.r4 .transfer .confirm7 input{width:18px;height:18px}
+@media(max-width:780px){
+ .r4 #body[data-view=map] .mapTools .row{gap:2px;padding:3px}
+ .r4 #body[data-view=map] .mapTools button{padding:6px;font-size:12px;min-height:35px}
+ .r4 #body[data-view=map] .mapTools h2{font-size:14px}
+ .r4 #body[data-view=map] .full .viewport{top:calc(var(--top) + 142px)}
+ .r4 #body[data-view=map] .full .viewport.manual{top:calc(var(--top) + 152px)}
+ .r4 #body[data-view=rooms]>.head:has(button){float:none;margin-bottom:8px}
+ .r4 .tabs6{flex-wrap:wrap}
+}
+
+.r4 .changeGrid .card .seg{flex-wrap:wrap}
+.r4 .changeGrid .seg button{white-space:normal}
+.r4 .transfer .seg button{flex:1}
+.r4 #body[data-view=changes] .transfer{min-width:0;grid-template-columns:minmax(0,1fr)}
+.r4 #body[data-view=changes] .transfer select{max-width:100%}

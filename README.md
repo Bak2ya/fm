@@ -1,4 +1,4 @@
-<!-- FacilityManager v0.32.0 · Build 41 -->
+<!-- FacilityManager v0.33.0 · Build 42 -->
 <p align="center">
   <a href="https://bak2ya.github.io/fm/">
     <picture>
@@ -10,9 +10,9 @@
 
 <div align="center">
 
-**[웹앱 실행 ↗](https://bak2ya.github.io/fm/)** · [피에니 아카데미 R6 체험](https://bak2ya.github.io/fm/academy/) · [공동 운영 예시](https://bak2ya.github.io/fm/team.html?demo) · [처음 시작하기](docs/GETTING_STARTED.md)
+**[웹앱 실행 ↗](https://bak2ya.github.io/fm/)** · [피에니 아카데미 R7 체험](https://bak2ya.github.io/fm/academy/) · [공동 운영 예시](https://bak2ya.github.io/fm/team.html?demo) · [처음 시작하기](docs/GETTING_STARTED.md)
 
-`v0.32.0 · Build 41` `실사용 검토판` `오프라인 지원`
+`v0.33.0 · Build 42` `실사용 검토판` `오프라인 지원`
 
 </div>
 
@@ -65,7 +65,7 @@
 
 [첫 문서 만들기](docs/GETTING_STARTED.md) · [도면과 자산 관리](docs/USER_GUIDE.md) · [재물조사와 QR 점검](docs/INVENTORY.md) · [보안 자료와 백업](docs/SECURITY.md) · [기관 설정과 배포](docs/GITHUB_PAGES.md)
 
-**[Build 41 변경 이력](CHANGELOG.md)** · [기관 설치와 공동 운영](docs/INSTALL.md) · [오프라인 조사](docs/INVENTORY.md#오프라인-배정과-회수) · [공간 · 계단 검토](docs/USER_GUIDE.md#공간과-계단-검토하기)에서 외부계단과 계단참을 미리 보고 도면 수정을 요청할 수 있습니다. 오프라인 사용 기기는 업데이트 후 **설정 → 오프라인 사용 준비**를 다시 실행하세요.
+**[Build 42 변경 이력](CHANGELOG.md)** · [기관 설치와 공동 운영](docs/INSTALL.md) · [오프라인 조사](docs/INVENTORY.md#오프라인-배정과-회수) · [공간 · 계단 검토](docs/USER_GUIDE.md#공간과-계단-검토하기)에서 외부계단과 계단참을 미리 보고 도면 수정을 요청할 수 있습니다. 오프라인 사용 기기는 업데이트 후 **설정 → 오프라인 사용 준비**를 다시 실행하세요.
 
 ## 이용 조건
 

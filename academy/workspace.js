@@ -1,4 +1,4 @@
-/* R6 adapter. The production commands and role projections run on one isolated
+/* R7 adapter. The production commands and role projections run on one isolated
    in-memory institution. No account, remote endpoint or real FACI is opened. */
 (async()=>{
 'use strict'
@@ -10,9 +10,10 @@ const pkg=await load149()
 let {X,t:initial}=buildTrial(pkg)
 
 function calendarSeed(X,t){
+ successionPlan(X,t)
  const former=t.venues.filter(v=>X.rooms.some(r=>r.old&&v.id===r.id)),unmoved=t.bookings.filter(x=>former.some(v=>v.id===x.room))
  const roomList=X.rooms.filter(r=>!r.old&&!r.noFloor&&/회의|강의|세미나|실습|다목적|연구|상담|열람|교육|무대|컴퓨터|시청각|동아리|준비실|교무|전산/.test(r.name))
- const ids=[...new Set([...t.venues.filter(v=>roomList.some(r=>r.id===v.id)).map(v=>v.id),...roomList.map(r=>r.id)])].slice(0,18)
+ const ids=[...new Set([...t.venues.filter(v=>roomList.some(r=>r.id===v.id)).map(v=>v.id),...X.pending.map(g=>g.primary),...roomList.map(r=>r.id)])].slice(0,18)
  t.venues=ids.map(id=>{const r=roomList.find(r=>r.id===id);return {id,label:(r.site==='academy'?'':campusSites[r.site][1]+' ')+(r.floor?r.floor+'층 ':'')+r.name,capacity:r.people||16,items:['좌석 배치','영상 장비','냉난방 확인']}})
  t.bookings=[]
  const date=n=>new Date(Date.parse(X.today)+86400000*n).toISOString().slice(0,10)
@@ -51,7 +52,7 @@ function defaultOrder(){
 let pickInfo={},guide=null,toastTimer,stickyJob='',agenda={}
 const rec=id=>d.records.find(x=>x.id===id),job=id=>d.jobs.find(x=>x.id===id),req=id=>d.requests.find(x=>x.id===id)
 const room=id=>X.rooms.find(x=>x.id===id),staff=()=>!E.employee(d.me),admin=()=>d.me.rank===3
-const inRoom=id=>d.records.filter(x=>x.kind==='asset'&&(x.location===id||x.id==='ev-01'&&X.liftIds.includes(id)))
+const inRoom=id=>d.records.filter(x=>x.kind==='asset'&&(x.location===id||X.service[x.id]?.includes(id)))
 const active=x=>x.status!=='완료',waiting=x=>['보류','대기'].includes(x.status)
 const can=k=>d.modules.includes(k)
 const person=id=>trial.users.find(u=>u.id===id)?.name||id
@@ -87,12 +88,12 @@ function command(m){
  trial=E.command(trial,who,{...m,key:trial.key,seq:trial.seq,epoch:d.me.epoch},new Date().toISOString())
  d=E.snapshot(trial,who);refreshNav()
 }
-const pages={home:['홈','House'],map:['캠퍼스 도면','Map'],rooms:['공간 · 시설','Building2'],jobs:['유지보수','Wrench'],visit:['현장 방문','ClipboardCheck'],review:['요청 · 승인','Inbox'],booking:['시설 예약','CalendarDays'],stock:['재산 대장','Folder'],inventory:['재물조사','ScanLine'],changes:['공사 · 이전','History'],files:['도면 받기','FileInput'],alerts:['알림','Bell'],settings:['기관 설정','Settings2'],report:['시설 신고','FilePlus2']}
+const pages={home:['홈','House'],map:['도면','Map'],rooms:['공간 목록','Building2'],assets:['시설','Wrench'],jobs:['유지보수','Wrench'],visit:['현장 방문','ClipboardCheck'],review:['요청 · 승인','Inbox'],booking:['시설 예약','CalendarDays'],stock:['재산 대장','Folder'],inventory:['재물조사','ScanLine'],changes:['공간 변경','History'],files:['도면 업데이트','FileInput'],alerts:['알림','Bell'],settings:['기관 설정','Settings2'],report:['시설 신고','FilePlus2']}
 function permitted(){
- return ['home',staff()&&can('도면')&&'map',staff()&&(can('시설')||can('도면'))&&'rooms',
+ return ['home',staff()&&can('도면')&&'map',staff()&&(can('시설')||can('도면'))&&'rooms',staff()&&can('시설')&&'assets',
  'jobs',staff()&&d.me.rank>=1&&'visit',staff()&&'review',can('예약')&&'booking',staff()&&can('재물조사')&&'stock',can('재물조사')&&'inventory',staff()&&can('도면')&&'changes',staff()&&can('도면')&&'files','alerts',admin()&&'settings',d.canReport&&'report'].filter(Boolean)
 }
-function parentPage(to){return ({room:'rooms',asset:'rooms',job:'jobs',request:'review',property:'stock',place:'map'})[to]||to}
+function parentPage(to){return ({room:'rooms',asset:'assets',job:'jobs',request:'review',property:'stock',place:'map'})[to]||to}
 const main=$('body'),side=$('drawer'),detailNames={alerts:'알림',room:'공간 상세',asset:'시설 상세',job:'유지보수',request:'요청 내용',property:'물품 상세',place:'위치별 업무'}
 const plainView=()=>current.base||current
 const seg=(key,a,v)=>'<div class="seg" role="group" aria-label="'+({mode:'보기 방식',scope:'대상',view:'도면 형식',version:'도면 버전',space:'공간 선택'}[key]||'구분')+'">'+a.map(([k,l])=>'<button data-'+(key==='view'?'view-choice':key==='rail'?'rail-choice':key)+'="'+k+'" aria-pressed="'+(k===v)+'">'+l+'</button>').join('')+'</div>'
@@ -105,10 +106,10 @@ const siteOf=x=>room(x?.surveyRoom||X.stock[x?.code]?.room||x?.room||x?.location
 const mapped=x=>{const r=siteOf(x);return r?.old?null:r}
 const matchesFloor=(x,place)=>{
  const r=mapped(x)
- if(!place?.site)return true
+ if(!place?.site)return !place?.floor||r?.floor===place.floor||X.service[x.target||x.id]?.some(id=>room(id)?.floor===place.floor)
  if(place.site==='both')return ['academy','annex'].includes(r?.site)
  if(r?.site!==place.site)return false
- return !place.floor||r.floor===place.floor||x.target==='ev-01'||x.id==='ev-01'
+ return !place.floor||r.floor===place.floor||X.service[x.target||x.id]?.some(id=>room(id).floor===place.floor)
 }
 const placeTitle=m=>m.site?labelOf(m.site)+(m.floor&&campusSites[m.site]?.[3]?' '+m.floor+'층':''):''
 function syncHomeJobs(m,reset=false){
@@ -129,8 +130,8 @@ function viewMode(){
  return v.f.map??={...initMap(),...(v.to==='home'?{}:{site:g.site,floor:g.floor||(['academy','annex'].includes(g.site)?1:0)})}
 }
 const groups=[
- ['홈','House','home'],['도면','Map','map','files'],['공간·시설','Building2','rooms','changes'],
- ['업무','Wrench','jobs','visit','review'],['시설 예약','CalendarDays','booking'],['재산','Folder','stock','inventory']
+ ['홈','House','home'],['건물·공간','Map','map','rooms','changes','files'],['시설','Wrench','assets'],
+ ['업무','ClipboardCheck','jobs','visit','review'],['시설 예약','CalendarDays','booking'],['재산','Folder','stock','inventory']
 ]
 const groupOf=page=>groups.find(g=>g.slice(2).includes(page))
 const globalPlace=()=>perRole().place??={site:'',floor:0}
@@ -138,7 +139,7 @@ const inRange=x=>matchesFloor(x,globalPlace())
 const roomRange=id=>inRange({room:id})
 const favorites=()=>[...Object.entries(pages).filter(([key])=>!['settings','alerts','home','report'].includes(key)).map(([key,[name,icon]])=>[key,name,icon,key]),
  ['mine','내 담당 업무','Wrench','jobs','내 담당'],['unchecked','미확인 물품','ScanLine','stock','미확인'],
- ['waiting','검토 대기','Inbox','review','검토 대기'],['facilities','시설 목록','Building2','rooms','시설']]
+ ['waiting','검토 대기','Inbox','review','검토 대기']]
  .filter(([key,,,to])=>permitted().includes(to)&&(key!=='mine'||staff()))
 function refreshNav(){
  const base=plainView().to,p=perRole(),small=innerWidth<966
@@ -148,7 +149,7 @@ function refreshNav(){
  $('showAlerts').title='알림 '+d.alerts.filter(x=>!x.read).length+'건'
  const allowed=permitted(),group=groupOf(base)
  p.last??={}
- if(group&&base!=='files')p.last[group[0]]=base
+ if(group&&!['files','changes'].includes(base))p.last[group[0]]=base
  const fav=favorites()
  p.favs??=['jobs','inventory']
  const navBtn=(name,icon,k,active,extra='')=>'<button '+dest(k)+' aria-label="'+name+'" title="'+name+'" '+(active?'aria-current="page"':'')+' '+extra+'>'+I(icon)+'<span>'+name+'</span></button>'
@@ -170,18 +171,18 @@ function refreshNav(){
 }
 function pageTabs(view){
  const group=groupOf(view)
- if(!group||view==='map'||view==='files')return
+ if(!group||view==='map')return
  const tabs=group.slice(2).filter(k=>permitted().includes(k))
  if(tabs.length<2)return
  const head=main.querySelector(':scope>.head')
  if(!head)return
- head.querySelector('h1').textContent=group[0]
+ if(group[2]==='map'){head.querySelector('h1').classList.add('sr7');if(view==='rooms')head.querySelector('p')?.remove()}else head.querySelector('h1').textContent=group[0]
  head.insertAdjacentHTML('afterend','<div class="tabs6" role="group" aria-label="'+group[0]+'">'+tabs.map(k=>'<button '+dest(k)+' aria-pressed="'+(view===k)+'">'+pages[k][0]+'</button>').join('')+'</div>')
 }
 function renderPlace(){
  const base=plainView(),m=viewMode(),map=base.to==='map'||base.f.mode==='map',loc=map?m:globalPlace()
  const site=loc.site,level=loc.floor&&campusSites[site]?.[3]?loc.floor+'층':''
- const crumbs=['Pieni Academy',site?labelOf(site):'전체',level].filter(Boolean)
+ const crumbs=['Pieni Academy',site?labelOf(site):'전체',level||(!site&&loc.floor&&base.to!=='map'?loc.floor+'층':'')].filter(Boolean)
  $('placePick').innerHTML=I('Building2')+crumbs.map((n,i)=>'<span class="crumb c'+i+'">'+n+'</span>').join('')+I('ChevronDown')
  $('placePick').setAttribute('aria-label',crumbs.join(' · ')+' 범위 선택')
  const opt=(k,f,text)=>'<button data-global="'+k+'" data-level="'+f+'" aria-pressed="'+(k===site&&f===(site?loc.floor:0))+'">'+text+'</button>'
@@ -197,11 +198,12 @@ function selectRange(site,floor){
  showPlace(false)
  const base=plainView(),f=base.f
  if(base.to==='booking')base.id=''
+ if(base.to==='changes'&&site==='academy'&&floor)f.i=Math.max(0,X.pending.findIndex(x=>room(x.old).floor===floor))
  perRole().place={site,floor}
  f.page=0;f.floor='';delete f.location;delete f.spot;delete f.pin
  f.map={...initMap(),site,floor:floor||(['academy','annex'].includes(site)?1:0),scope:viewMode().scope}
  if(base.to==='home')Object.assign(f.map,{site:'',floor:1})
- if(base.to==='stock')base.id=''
+ if(['stock','assets','jobs'].includes(base.to))base.id=''
  agenda.jump=true;agenda.off?.clear();agenda.panel=null
  if(base.to==='report')saveDraft()
  render(true)
@@ -209,29 +211,6 @@ function selectRange(site,floor){
 $('placeList').onclick=e=>{
  const el=e.target.closest('[data-global]');if(el)selectRange(el.dataset.global,+el.dataset.level)
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 function drawer(open){
  overlay=open
@@ -265,6 +244,7 @@ function go(to,id='',f={}){
    }
  }
  if(to==='map'){
+  if(base.to==='assets'&&id)f.returnList=true
   f.map??={...structuredClone(viewMode()),...(base.to==='home'?{site:globalPlace().site,floor:globalPlace().floor||(['academy','annex'].includes(globalPlace().site)?1:0)}:{})}
   const r=mapped(rec(id))
   if(r&&!(id==='ev-01'&&f.map.site==='academy'))Object.assign(f.map,{site:r.site,floor:r.floor||1,focus:r.id},resetCam())
@@ -312,7 +292,7 @@ function render(restoring=false){
  side.hidden=!saved.base;side.replaceChildren();document.body.classList.toggle('hasSide',!!saved.base)
  b=main;window.serviceHost=main;b.onclick=null;b.onchange=null;b.className='';b.replaceChildren();b.dataset.view=current.to
  refreshNav()
- const views={home,rooms,room:space,asset:facility,stock,property,jobs,job:workOrder,report,review,request:reviewDetail,inventory,booking,alerts,settings,map:fullMap,changes,visit,files,place:placeDetail}
+ const views={home,rooms,assets:rooms,room:space,asset:facility,stock,property,jobs,job:workOrder,report,review,request:reviewDetail,inventory,booking,alerts,settings,map:fullMap,changes,visit,files,place:placeDetail}
  views[current.to](current.id)
  if(current.to==='report')b.insertAdjacentHTML('afterbegin',act('back','돌아가기','plain back','ArrowLeft'))
  if(current.to==='inventory')extraMap()
@@ -328,12 +308,12 @@ function render(restoring=false){
    if(current.to==='job')relatedPanel(current.id)
    if(current.to==='asset'&&current.id==='ev-01')elevatorPanel()
    if(current.to==='property'&&permitted().includes('map')&&mapped({code:current.id}))b.querySelector('.actions').insertAdjacentHTML('beforeend',mapBtn(rec(X.stock[current.id].room)))
-   if(current.to==='room'&&room(current.id)?.old)side.querySelector('.head').insertAdjacentHTML('afterend',link('changes','이전 대상 검토','','text','History'))
+   if(current.to==='room'&&room(current.id)?.old)side.querySelector('.head').insertAdjacentHTML('afterend',link('changes','이관 대상 검토','','text','History'))
    keepInput(side,notes(),memoryKey(),true)
    if(stage)stage.querySelectorAll('[data-room]').forEach(x=>x.classList.toggle('isOn',x.dataset.room===viewMode().focus))
    side.scrollTop=restoring?saved.y||0:0
  }
- document.title=(detailNames[current.to]||pages[current.to]?.[0])+' · Pieni Academy R6'
+ document.title=(detailNames[current.to]||pages[current.to]?.[0])+' · Pieni Academy R7'
  b.focus({preventScroll:true})
  if(restoring){
   const [t,key]=current.locator||[]
@@ -341,9 +321,6 @@ function render(restoring=false){
   el?.focus({preventScroll:true})
  }
  scrollTo(0,restoring||saved.base?base.y||0:0)
-
-
-
 
  if(guide&&!guide.mini){
    const elem=guide.n===2?b.querySelector('[data-to=asset]'):guide.n===4?($('state0')||$('myNewJob')):null
@@ -443,7 +420,7 @@ function mountMap(rows,row){
 }
 function atPlace(x,id){
  const r=mapped(x)
- return id===r?.id||X.liftIds.includes(id)&&(x.target==='ev-01'||x.id==='ev-01')
+ return id===r?.id||X.service[x.target||x.id]?.includes(id)
 }
 function mapCounts(key){
  const a=contextRows.filter(x=>campusSites[key]?mapped(x)?.site===key:atPlace(x,key))
@@ -470,19 +447,29 @@ function paintMap(){
  }
  const unlocated=contextRows.filter(x=>!mapped(x))
  const top=stage.querySelector('.mapTools')
- top.innerHTML='<div class="row">'+(k?act('campus','캠퍼스','plain','ArrowLeft')+'<b>'+labelOf(k)+'</b>':'<h2>캠퍼스 현황</h2>'+(full?act('compare','두 동 3D','text','Building2'):''))+(frames.length>1?seg('floor',frames.map((x,i)=>[i+1,(i+1)+'F']),m.floor):'')+'</div><div class="row">'+(view==='map'&&!big?link('files','도면 받기','','plain','FileInput'):'')+(full&&!big&&d.me.rank>=1?seg('scope',[['mine','내 담당'],['all','전체']],m.scope):'')+(big?act('shrink',pages[view][0]+' 복귀','plain','ArrowLeft'):full?act('locations','목록','plain','PanelLeft'):act('expand','크게 보기','plain','Map'))+'</div>'
+ top.innerHTML='<div class="row">'+(plainView().f.returnList?act('back','시설 목록','plain','ArrowLeft'):'')+(k?act('campus','캠퍼스','plain','ArrowLeft')+'<b>'+labelOf(k)+'</b>':'<h2>캠퍼스 현황</h2>'+(full?(view==='map'?act('outline7',m.outline?'배치도':'건물별 보기','text','Building2'):'')+(!m.outline?act('compare','두 동 3D','text','Building2'):''):''))+(frames.length>1?seg('floor',frames.map((x,i)=>[i+1,(i+1)+'F']),m.floor):'')+'</div><div class="row">'+(view==='map'&&!big?link('rooms','공간 목록','','plain')+link('changes','공간 변경','','plain')+link('files','도면 업데이트','','plain','FileInput'):'')+(full&&!big&&d.me.rank>=1?seg('scope',[['mine','내 담당'],['all','전체']],m.scope):'')+(big?act('shrink',pages[view][0]+' 복귀','plain','ArrowLeft'):full?act('locations','업무 목록','plain','PanelLeft'):act('expand','크게 보기','plain','Map'))+'</div>'
  const footer=stage.querySelector('.mapFoot')
  const issues=contextRows.filter(x=>mapped(x)&&matchesFloor(x,m))
- footer.innerHTML='<div class="row"><b>'+issues.length+'건</b>'+(['jobs','home','map','visit'].includes(view)?'<span class="legend"><i class="red"></i>긴급·경과 <i class="orange"></i>조치 <i class="blue"></i>진행 <i class="gray"></i>보류</span>':'<small>조건에 맞는 항목</small>')+'</div>'+(unlocated.length?act('unplaced','위치 미지정 '+unlocated.length,'text'):'')+(k?act('roomsHere',hasPlan?'층별 목록':'공간 목록','text'):'<small class="north">↗ N　가상 배치</small>')
+ footer.innerHTML='<div class="row"><b>'+issues.length+'건</b>'+(['jobs','home','map','visit'].includes(view)?'<span class="legend"><i class="red"></i>긴급·경과 <i class="orange"></i>조치 <i class="blue"></i>진행 <i class="gray"></i>보류</span>':'<small>조건에 맞는 항목</small>')+'</div>'+(unlocated.length?act('unplaced','위치 미지정 '+unlocated.length,'text'):'')+(k?act('roomsHere',hasPlan?'층별 목록':'공간 목록','text'):m.outline?'':'<small class="north">↗ N　가상 배치</small>')
  const selected=view==='home'&&plainView().f.spot
  if(selected)footer.innerHTML='<b>'+labelOf(selected)+'</b><div class="row">'+act('unselect','선택 해제','plain')+act('openSpot',['academy','annex'].includes(selected)?'도면 보기':'공간 보기','text','ChevronRight')+'</div>'
  if(both)footer.innerHTML='<b>교육관 · 실습관</b><small>두 동의 지면 0 mm</small>'+act('position','건물 선택','text')
  const controls=stage.querySelector('.mapControls')
- controls.innerHTML=(hasPlan?dock(m):'')+(hasPlan||full&&!k?'<div class="zoomer">'+act('minus','−','plain','','aria-label="축소"')+act('fit',Math.round(m.zoom*100)+'%','plain','','aria-label="화면 맞춤"')+act('plus','+','plain','','aria-label="확대"')+'</div>':'')
+ controls.innerHTML=(hasPlan?dock(m):'')+(hasPlan||full&&!k&&!m.outline?'<div class="zoomer">'+act('minus','−','plain','','aria-label="축소"')+act('fit',Math.round(m.zoom*100)+'%','plain','','aria-label="화면 맞춤"')+act('plus','+','plain','','aria-label="확대"')+'</div>':'')
  viewport.classList.toggle('manual',!!k&&!hasPlan)
  viewport.classList.toggle('idle',!hasPlan&&!full)
  viewport.replaceChildren()
- if(!k)viewport.innerHTML=campusArt(mapCounts,selected||'')
+ if(!k&&view==='map'&&(m.outline||!X.rooms.some(r=>r.shape))){
+  viewport.classList.add('manual')
+  viewport.innerHTML='<div class="directory7">'+Object.entries(campusSites).map(([site,[,name,,n]])=>{
+   const list=X.rooms.filter(x=>!x.old&&x.site===site)
+   if(!list.length)return ''
+   return '<div class="line"><button data-site="'+site+'">'+I('Building2')+h(name)+'</button><div class="row">'+Array.from({length:n||1},(_,i)=>{
+    const count=list.filter(x=>!n||x.floor===i+1).length
+    return count?'<button data-site="'+site+'" data-targetfloor="'+(n?i+1:0)+'">'+(n?i+1+'층 · ':'')+count+'곳</button>':''
+   }).join('')+'</div></div>'
+  }).join('')+'</div>'
+ }else if(!k)viewport.innerHTML=campusArt(mapCounts,selected||'')
  else if(!hasPlan){
    viewport.innerHTML='<div class="places"><p>'+h(campusSites[k][2])+' · 도면 없이 등록한 공간</p>'+placeRows(k)+'</div>'
  }else if(m.view==='3D'){
@@ -538,7 +525,7 @@ function placeRows(k){
 }
 function placeDetail(id){
  const r=room(id),items=contextRows.filter(x=>!id?!mapped(x):atPlace(x,id))
- b.innerHTML=title(r?rec(id).label:'위치 미지정',items.length+'건',r?link('room','공간 · 시설',r.id,'text','Building2'):'')+'<div id="localList">'+(items.map(contextRow||jobRow).join('')||empty('조건에 맞는 업무가 없어요.'))+'</div>'
+ b.innerHTML=title(r?rec(id).label:'위치 미지정',items.length+'건',r?link('room','공간 상세',r.id,'text','Building2'):'')+'<div id="localList">'+(items.map(contextRow||jobRow).join('')||empty('조건에 맞는 업무가 없어요.'))+'</div>'
 }
 function extraMap(){
  const f=current.f
@@ -614,32 +601,98 @@ function relay(){
   pop.close();render(true);toast(person(to)+'님에게 체험용 메모를 전달했어요.')
  })
 }
-function changes(){
- const f=current.f
- f.i??=0;f.version??='now';f.kind??='asset'
- const group=X.pending[f.i],r=room(group.old)
- const options=group.kids.filter(id=>!room(id).noFloor)
- const levels=pkg.history.drawingModel.versions.filter(v=>v.levelId==='academy-'+r.floor+'f')
- const ver=levels.find(a=>f.version==='old'?!a.planned&&!a.current:f.version==='plan'?a.planned:a.current)
- const doc=pkg.history.buildings[0].drawings.find(a=>a.id===ver.drawingId)
- const paths=doc.objects.filter(a=>a.type==='space').map(o=>{
-  const hot=o.spaceUuid===r.id||group.kids.includes(o.spaceUuid)
-  const vertices=(o.polygon||o.points).map(q=>({x:q.x+doc.viewAlignment.x,y:q.y+doc.viewAlignment.y})),p=centroid(vertices)
-  return '<g class="area '+(hot?'isOn':'')+'"><polygon points="'+vertices.map(q=>q.x+','+(-q.y)).join(' ')+'"/><text text-anchor="middle" font-size="'+(hot?455:421)+'" x="'+p.x+'" y="'+(-p.y)+'">'+h(o.name)+'</text></g>'
- }).join('')
- const map='<svg class="floorArt" viewBox="-300 -15600 36600 16100" aria-label="'+h(ver.name)+'">'+paths+'</svg>'
- const entries=transferEntries(group),defs={asset:'시설',stock:'물품',booking:'예약'}
- const total=X.pending.flatMap(transferEntries)
- const visible=entries.filter(x=>x.kind===f.kind)
- const choose=d.me.rank>=2
- b.innerHTML=title('공사 · 이전','교육관 승강기 증설  ·  이전 미정 '+total.length+'건',link('files','도면 수신 내역','','plain','FileInput'))+
- '<div class="changeGrid"><div class="stack">'+card('공간 분할 이력',seg('space',X.pending.map((x,i)=>[i,room(x.old).floor+'층 '+room(x.old).name]),f.i)+'<div class="comparison">'+map+'</div><div class="line">'+seg('version',[['old','공사 전'],['plan','설치 계획'],['now','준공']],f.version)+'<small>'+h(ver.appliedDate||ver.modifiedDate||ver.name)+' · '+h(ver.drawingId)+'</small></div><p class="pad">'+h(r.name)+' → '+group.kids.map(k=>room(k).name).join(' · ')+'</p><small>승강로와 바닥이 없는 곳은 이전 대상에서 제외했어요.</small>')+
- card('이전 기록 '+X.log.length,X.log.slice().reverse().map(x=>'<div class="record"><b>'+h(x.name)+' · '+x.n+'건</b><p>'+h(x.from)+' → '+h(x.to)+'</p><small>'+h(x.by)+' · '+date(x.at)+'</small></div>').join('')||empty('아직 변경한 기록이 없어요.'))+
- card('공사 이력',X.works.filter(x=>room(x.room)?.floor===r.floor&&room(x.room)?.site==='academy').map(x=>item('room',x.room,x.title,rec(x.room)?.label+' · '+x.date)).join(''))+'</div>'+
- '<section class="card transfer"><h2>이전할 항목 선택</h2><p>시설과 진행 업무는 함께 옮겨요. 물품은 현재 대장만 바뀌며 조사 회차의 원래 위치는 보존돼요.</p>'+seg('kind',Object.keys(defs).map(k=>[k,defs[k]+' '+entries.filter(x=>x.kind===k).length]),f.kind)+
- (visible.length?'<div class="line"><label><input type="checkbox" id="allMoves">모두 선택</label><small id="moveCount">0건 선택</small></div><div id="moveItems">'+visible.map((x,i)=>'<label><input type="checkbox" value="'+i+'"><span>'+h(x.name)+(x.other?'<small>'+h(x.other)+'</small>':'')+'</span>'+(X.held[x.id]?stat('보류'):'')+'</label>').join('')+'</div>'+
- (choose?pick('toRoom','이전할 공간',[['','대상 선택'],...options.map(id=>[id,room(id).name])])+'<div class="line"><button id="holdMoves">선택 보류</button><button id="applyMoves" class="primary">선택 이전</button></div>':'<p>관리 책임자가 이전 대상을 확정할 수 있어요.</p>'):empty('이전할 '+defs[f.kind]+'이 없어요.'))+'</section></div>'
- if(!visible.length)return
+// Reviewed successors for this fixture only. Never infer a destination from list order.
+function successionPlan(X,t){
+ for(const [key,child,capacity,use] of [['0022','0001',16,'소규모 강의'],['0770','0005',20,'정보화 교육'],['1470','0009',16,'세미나']]){
+  const group=X.pending.find(x=>x.old.endsWith(key))
+  if(!group)throw Error('공사 전 공간을 확인하세요.')
+  const id='ea870204-69ac-4cbd-a902-00000000'+child
+  const target=X.rooms.find(x=>x.id===id)
+  if(!group.kids.includes(id)||!target||target.noFloor||target.old)throw Error('승계할 공간을 확인하세요.')
+  group.primary=id;target.people=capacity
+  t.records.find(x=>x.id===id).usage=use
+ }
+ const id=X.pending.find(x=>x.old.endsWith('0022')).old
+ const day=new Date(Date.parse(X.today)+86400000*(7+(5-new Date(X.today).getUTCDay()+7)%7)).toISOString().slice(0,10)
+ t.venues.push({id,label:'강의실 102 · 공사 전',capacity:28,items:['좌석 배치']})
+ t.bookings.push({id:'review-102',room:id,start:day+'T08:00',end:day+'T08:30',before:0,after:0,purpose:'융합 수업 준비 회의',contact:'융합학부',memo:'',items:['좌석 배치'],done:[],rev:1,by:'booking',at:X.today+'T00:00:00Z'})
+}
+function actionable(x){return x.kind!=='booking'&&!X.held[x.id]}
+function moveRecords(batch){
+ if(d.me.rank<2||!can('도면'))throw Error('관리 책임자가 변경할 수 있어요.')
+ const copy=structuredClone(trial),tmp=structuredClone(X)
+ for(const {group,to,chosen,hold=false,manual=false} of batch){
+  if(!chosen.length)continue
+  const dest=room(to),target=hold?'보류 · 이전 위치 유지':rec(to)?.label
+  if(!hold&&(!target||!rec(to)?.used||dest?.old||dest?.noFloor||!dest||(!manual&&!group.kids.includes(to))))throw Error('현재 사용 중인 이관 공간을 확인하세요.')
+  const valid=transferEntries(group)
+  for(const it of chosen){
+   if(it.kind==='booking'||!valid.some(x=>x.id===it.id&&x.kind===it.kind))throw Error('변경할 항목을 다시 확인하세요.')
+   if(hold){tmp.held[it.id]=true;continue}
+   delete tmp.held[it.id]
+   if(it.kind==='asset'){
+    const a=copy.records.find(x=>x.id===it.id&&x.location===group.old)
+    a.location=to;a.rev++;a.label=target+' · '+a.label.split(' · ').at(-1)
+    for(const j of copy.jobs.filter(x=>x.target===it.id&&active(x)))j.place=a.label
+   }else{
+    const row=tmp.ledger.find(y=>y.code===it.id)
+    tmp.stock[it.id].room=to;row.room=target;row.building=labelOf(dest.site);row.moved=true
+   }
+  }
+  const n=chosen.filter(x=>x.kind==='asset').length
+  tmp.log.push({from:rec(group.old).label,to:target,by:person(who),name:(hold?'보류':manual?'이관':'기본 승계')+' · 시설 '+n+' · 재산 '+(chosen.length-n),n:chosen.length,items:chosen.map(x=>x.id),at:new Date().toISOString()})
+ }
+ copy.seq++;d=E.snapshot(copy,who);trial=copy;X=tmp
+ render(true);toast('변경 내역을 기록했어요.')
+}
+function reviewBatch(groups,targets){
+ const batch=groups.map((group,i)=>({group,to:targets[i],hold:!targets[i],chosen:transferEntries(group).filter(actionable)})).filter(a=>a.chosen.length)
+ if(!batch.length)return toast('추가로 승계할 항목이 없어요. 보류 항목은 개별 이관하세요.')
+ dialog('도면 변경에 따른 승계 확인',batch.map(({group,to,chosen})=>{
+  const n=chosen.filter(x=>x.kind==='asset').length
+  return '<div class="record"><b>'+h(room(group.old).name)+' → '+h(to?room(to).name:'후속 공간 없음 · 보류')+'</b><p>시설 '+n+'건 · 재산 '+(chosen.length-n)+'건</p></div>'
+ }).join('')+'<p>진행 중인 시설 업무도 함께 이동해요. 예약은 재확인 전까지 이전 공간에 남고 과거 조사와 완료 이력은 유지돼요.</p><button class="primary" id="confirmMove">확정</button>')
+ bind('confirmMove',()=>moveRecords(batch))
+}
+function reviewBookings(group,visible){
+ const section=b.querySelector('.transfer')
+ const candidates=venuePool().filter(v=>room(v.id)&&!room(v.id).noFloor&&rec(v.id)?.used)
+ const choices=[['','예약 가능한 공간 선택'],...candidates.map(v=>[v.id,rec(v.id).label])]
+ section.insertAdjacentHTML('beforeend','<p>예약별로 용도와 인원을 확인하세요. 준비·정리 시간을 포함해 중복을 검사해요.</p>'+pick('pending7','확인할 예약',visible.map(x=>[x.id,x.name]))+pick('venue7','변경할 공간',choices,group.primary)+'<div id="compare7"></div>'+field('attend7','실제 사용 인원','','number')+'<label class="confirm7"><input type="checkbox" id="purpose7">변경된 용도로 사용 가능한지 확인했습니다.</label>'+(d.canSchedule?'<button class="primary" id="rebook7">예약 변경 확정</button>':'<p>예약 담당자 또는 대리자가 확정할 수 있어요.</p>'))
+ function compare(){
+  const venue=candidates.find(v=>v.id===val('venue7')),id=venue?.id
+  $('compare7').innerHTML=facts([['공사 전',rec(group.old).usage+' · '+room(group.old).people+'명'],['변경 후',id?rec(id).usage+' · '+(venue.capacity||'미정')+'명':'미선택']])
+  $('purpose7').checked=false;$('attend7').value=''
+ }
+ $('venue7').onchange=$('pending7').onchange=compare;compare()
+ bind('rebook7',()=>{
+  const q=d.bookings.find(x=>x.id===val('pending7')&&x.room===group.old&&!x.cancelled)
+  const v=candidates.find(x=>x.id===val('venue7')),n=+val('attend7')
+  if(!q||!v)return invalid('venue7','예약과 공간을 확인하세요.')
+  if(!Number.isInteger(n)||n<1||!v.capacity||n>v.capacity)return invalid('attend7','수용 인원 이내로 입력하세요.')
+  if(!$('purpose7').checked)return invalid('purpose7','용도 확인이 필요해요.')
+  command({...q,room:v.id,op:'booking',action:'save',done:[]})
+  X.log.push({from:rec(group.old).label,to:rec(v.id).label,by:person(who),name:'예약 재확인 · '+n+'명',n:1,items:[q.id],at:new Date().toISOString()})
+  render(true);toast('예약을 변경했어요.')
+ })
+}
+function transferPanel(group,entries,defs,f){
+ const choose=d.me.rank>=2,visible=entries.filter(x=>x.kind===f.kind)
+ const options=group.kids.filter(id=>!room(id).noFloor&&!room(id).old&&rec(id)?.used)
+ const targets=X.rooms.filter(x=>!x.old&&!x.noFloor&&rec(x.id)?.used)
+ const title=id=>room(id).name+(id.endsWith('000000000002')?' (102-1호)':'')
+ const ready=entries.filter(actionable),pending=entries.filter(x=>x.kind==='booking').length
+ const section=b.querySelector('.transfer')
+ section.innerHTML='<h2>'+h(room(group.old).name)+' · 승계 검토</h2>'+
+ (ready.length&&choose?pick('successor7','시설·재산 기본 승계 공간',[['','후속 공간 없음 · 보류'],...options.map(id=>[id,title(id)])],group.primary)+
+ '<button class="primary" id="inherit7">시설 '+ready.filter(x=>x.kind==='asset').length+'건 · 재산 '+ready.filter(x=>x.kind==='stock').length+'건 승계 검토</button>':'')+
+ '<p>보류한 항목은 이전 위치에 남아요. 예약 '+pending+'건은 개별 확인이 필요해요.</p>'+
+ seg('kind',Object.keys(defs).map(k=>[k,defs[k]+' '+entries.filter(x=>x.kind===k).length]),f.kind)
+ bind('inherit7',()=>reviewBatch([group],[val('successor7')]))
+ if(!visible.length){section.insertAdjacentHTML('beforeend',empty('남은 '+defs[f.kind]+' 항목이 없어요.'));return}
+ if(f.kind==='booking')return reviewBookings(group,visible)
+ section.insertAdjacentHTML('beforeend','<h3>개별 이관</h3><div class="line"><label><input type="checkbox" id="allMoves">모두 선택</label><small id="moveCount">0건 선택</small></div><div id="moveItems">'+visible.map((x,i)=>'<label><input type="checkbox" value="'+i+'"><span>'+h(x.name)+(x.other?'<small>'+h(x.other)+'</small>':'')+'</span>'+(X.held[x.id]?stat('보류'):'')+'</label>').join('')+'</div>'+
+ (choose?pick('toRoom','이관할 공간',[['','대상 선택'],...targets.sort((x,y)=>Number(options.includes(y.id))-Number(options.includes(x.id))).map(x=>[x.id,rec(x.id).label+(x.name==='교구창고'?' (102-1호)':'')])])+'<div class="line"><button id="holdMoves">선택 보류</button><button id="applyMoves" class="primary">선택 이관</button></div>':'<p>관리 책임자가 이관 대상을 확정할 수 있어요.</p>'))
  const boxes=all('#moveItems input')
  function update(){
   const n=boxes.filter(x=>x.checked).length
@@ -651,41 +704,40 @@ function changes(){
  function move(hold){
   const chosen=boxes.filter(x=>x.checked).map(x=>visible[x.value]),to=val('toRoom')
   if(!chosen.length)return toast('항목을 하나 이상 선택하세요.',true)
-  if(!hold&&!options.includes(to))return invalid('toRoom','이전할 공간을 선택하세요.')
-  const target=hold?'보류':rec(to).label
-  dialog(hold?'선택한 항목을 보류할까요?':'이전 대상을 확인하세요.','<p>'+h(r.name)+' · '+defs[f.kind]+' '+chosen.length+'건 → '+h(target)+'</p><small>이 탭의 가상 자료만 변경해요. 도면과 과거 처리 이력은 보존해요.</small><button class="primary" id="confirmMove">확정</button>')
-  bind('confirmMove',()=>{
-   if(!choose||d.me.rank<2||(!hold&&(!options.includes(to)||room(to).noFloor)))throw Error('이전 권한과 대상을 확인하세요.')
-   const copy=structuredClone(trial),tmp=structuredClone(X)
-   for(const it of chosen){
-    if(hold){tmp.held[it.id]=true;continue}
-    delete tmp.held[it.id]
-    if(it.kind==='asset'){
-      const asset=copy.records.find(a=>a.id===it.id&&a.location===group.old)
-      asset.location=to;asset.rev++;asset.label=target+' · '+asset.label.split(' · ').at(-1)
-      for(const j of copy.jobs.filter(x=>x.target===it.id&&active(x)))j.place=asset.label
-    }else if(it.kind==='stock'){
-      tmp.stock[it.id].room=to
-      const row=tmp.ledger.find(y=>y.code===it.id)
-      row.room=target;row.moved=true
-    }else{
-      const booking=copy.bookings.find(y=>y.id===it.id&&y.room===group.old)
-      if(copy.bookings.some(q=>q.room===to&&!q.cancelled&&Date.parse(q.start)-q.before*60000<Date.parse(booking.end)+booking.after*60000&&Date.parse(q.end)+q.after*60000>Date.parse(booking.start)-booking.before*60000))throw Error('이전할 공간에 같은 시간대 예약이 있어요.')
-      if(!copy.venues.some(q=>q.id===to))copy.venues.push({...copy.venues.find(y=>y.id===group.old),id:to,label:target})
-      booking.room=to;booking.rev++
-    }
-   }
-   tmp.log.push({from:rec(group.old).label,to:target,by:person(who),name:defs[f.kind],n:chosen.length,items:chosen.map(x=>x.id),at:new Date().toISOString()})
-   copy.seq++;d=E.snapshot(copy,who);trial=copy;X=tmp;render(true);toast(chosen.length+'건을 '+(hold?'보류했어요.':'옮겼어요.'))
-  })
+  if(!hold&&!targets.some(x=>x.id===to))return invalid('toRoom','이관할 공간을 선택하세요.')
+  dialog('선택 항목 확인','<p>'+h(room(group.old).name)+' · '+defs[f.kind]+' '+chosen.length+'건 → '+h(hold?'보류':rec(to).label)+'</p><button class="primary" id="confirmMove">확정</button>')
+  bind('confirmMove',()=>moveRecords([{group,to,chosen,hold,manual:true}]))
  }
  bind('holdMoves',()=>move(true));bind('applyMoves',()=>move(false))
 }
+
+function changes(){
+ const f=current.f
+ f.i??=Math.max(0,X.pending.findIndex(g=>room(g.old).floor===globalPlace().floor));f.version??='now';f.kind??='asset'
+ const group=X.pending[f.i]||X.pending[0],r=room(group.old)
+ const levels=pkg.history.drawingModel.versions.filter(v=>v.levelId==='academy-'+r.floor+'f')
+ const ver=levels.find(a=>f.version==='old'?!a.planned&&!a.current:f.version==='plan'?a.planned:a.current)
+ const doc=pkg.history.buildings[0].drawings.find(a=>a.id===ver.drawingId)
+ const paths=doc.objects.filter(a=>a.type==='space').map(o=>{
+  const hot=o.spaceUuid===r.id||group.kids.includes(o.spaceUuid)
+  const vertices=(o.polygon||o.points).map(q=>({x:q.x+doc.viewAlignment.x,y:q.y+doc.viewAlignment.y})),p=centroid(vertices)
+  return '<g class="area '+(hot?'isOn':'')+'"><polygon points="'+vertices.map(q=>q.x+','+(-q.y)).join(' ')+'"/><text text-anchor="middle" font-size="'+(hot?455:421)+'" x="'+p.x+'" y="'+(-p.y)+'">'+h(o.name)+'</text></g>'
+ }).join('')
+ const map='<svg class="floorArt" viewBox="-300 -15600 36600 16100" aria-label="'+h(ver.name)+'">'+paths+'</svg>'
+ const entries=transferEntries(group),defs={asset:'시설',stock:'재산',booking:'예약 재확인'}
+ const total=X.pending.flatMap(transferEntries)
+ b.innerHTML=title('공간 변경','교육관 승강기 증설  ·  이전 미정 '+total.length+'건','')+
+ '<div class="changeGrid"><div class="stack">'+card('공간 분할 이력',seg('space',X.pending.map((x,i)=>[i,room(x.old).floor+'층 '+room(x.old).name+' · '+transferEntries(x).length]),f.i)+'<div class="comparison">'+map+'</div><div class="line">'+seg('version',[['old','공사 전'],['plan','설치 계획'],['now','준공']],f.version)+'<small>'+h(ver.appliedDate||ver.modifiedDate||ver.name)+' · '+h(ver.drawingId)+'</small></div><p class="pad">'+h(r.name)+' → '+group.kids.map(k=>room(k).name).join(' · ')+'</p><small>승강로와 바닥이 없는 곳은 이전 대상에서 제외했어요.</small>')+
+ card('이전 기록 '+X.log.length,X.log.slice().reverse().map(x=>'<div class="record"><b>'+h(x.name)+' · '+x.n+'건</b><p>'+h(x.from)+' → '+h(x.to)+'</p><small>'+h(x.by)+' · '+date(x.at)+'</small></div>').join('')||empty('아직 변경한 기록이 없어요.'))+
+ card('공사 이력',X.works.filter(x=>room(x.room)?.floor===r.floor&&room(x.room)?.site==='academy').map(x=>item('room',x.room,x.title,rec(x.room)?.label+' · '+x.date)).join(''))+'</div>'+
+ '<section class="card transfer"></section></div>'
+ transferPanel(group,entries,defs,f)
+}
 function transferEntries(group){
  const id=group.old
- return [...d.records.filter(a=>a.location===id).map(a=>({id:a.id,name:a.category+' · '+a.qr,kind:'asset',other:d.jobs.find(j=>j.target===a.id&&active(j))?.note})),
+ return [...d.records.filter(a=>a.kind==='asset'&&a.location===id).map(a=>({id:a.id,name:a.category+' · '+a.qr,kind:'asset',other:d.jobs.find(j=>j.target===a.id&&active(j))?.note})),
  ...ledgerRows().filter(a=>X.stock[a.code]?.room===id).map(a=>({id:a.code,name:a.name+' · '+a.code,kind:'stock'})),
- ...d.bookings.filter(q=>q.room===id&&!q.cancelled&&q.id).map(q=>({id:q.id,name:q.start.replace('T',' ')+' · '+q.purpose,kind:'booking'}))]
+ ...d.bookings.filter(q=>q.room===id&&!q.cancelled&&q.end>X.today+'T00:00'&&q.id).map(q=>({id:q.id,name:q.start.replace('T',' ')+' · '+q.purpose,kind:'booking'}))]
 }
 let packets
 function resetPackets(loaded=false){
@@ -694,18 +746,34 @@ function resetPackets(loaded=false){
  packets={packageId:pkg.doc.packageId,drawings}
 }
 resetPackets(true)
+function scopeReview(){
+ const key=plainView().f.packet=val('incomingScope7')
+ const sample=pkg.samples[key==='academy'?campusKey:key]
+ const source=sample.scene.current.filter(x=>key!=='academy'||x.building==='academy')
+ const included=sample.scene.partial?source.filter(x=>sample.doc.scope.requestedDrawingIds.includes(x.drawing)):source
+ const groups=X.pending.filter(g=>included.some(x=>x.building===room(g.primary).site&&x.level===room(g.primary).level))
+ const rows=groups.flatMap(transferEntries),ready=rows.filter(actionable)
+ $('summary7').innerHTML=facts([['반영할 층',included.map(x=>labelOf(x.building)+' '+X.rooms.find(r=>r.site===x.building&&r.level===x.level&&!r.old).floor+'층').join(' · ')],['기본 승계','시설 '+ready.filter(x=>x.kind==='asset').length+'건 · 재산 '+ready.filter(x=>x.kind==='stock').length+'건'],['예약 재확인',rows.filter(x=>x.kind==='booking').length+'건']])+
+ '<p>준공 도면은 반영돼 있어요. 선택한 층의 미처리 항목만 승계해요. 다른 층, 직접 등록한 공간과 보류 항목은 유지해요.</p>'+
+ groups.map(g=>'<div class="record">'+h(room(g.old).name)+' → '+h(rec(g.primary)?.used?room(g.primary).name:'보류')+'</div>').join('')+
+ (d.me.rank>=2&&ready.length?'<button class="primary" id="batch7">범위 내 승계 검토</button>':'')+
+ (groups.length?'<button id="reviewScope7">개별 검토</button>':empty('이 범위에는 변경된 공간이 없어요.'))
+ bind('batch7',()=>reviewBatch(groups,groups.map(g=>rec(g.primary)?.used?g.primary:'')))
+ bind('reviewScope7',()=>go('changes','',{i:X.pending.indexOf(groups[0])}))
+}
 function files(){
  const seen=packets.drawings
- b.innerHTML=title('도면 받기','PieniPlan Build 149 · 이 시안의 예제 파일 5개만 열 수 있어요.',link('map','도면으로','','plain','ArrowLeft')+link('changes','이전 검토','','primary','History'))+
- '<div class="split"><div class="stack">'+card('수신한 예제',Object.entries(pkg.samples).map(([k,a])=>'<button class="item" data-sample="'+k+'">'+glyph('FileInput')+'<span class="grow"><b>'+sampleNames[k]+'</b><small>'+k+'.ppkg · '+a.size+'장</small></span>'+stat('확인')+'</button>').join('')+'<label class="pad">같은 예제 파일 다시 검사<input id="incoming" type="file" accept=".ppkg"></label>')+
+ b.innerHTML=title('도면 업데이트','PieniPlan Build 149 · 가상 기관 예제 5개 전용')+
+ '<div class="split"><div class="stack">'+card('도면 업데이트 범위',pick('incomingScope7','반영 대상',[['academy','교육관 한 동'],['partial-2f','교육관 2층만'],['annex','실습관 한 동'],[campusKey,'준공본 전체']],current.f.packet)+'<div id="summary7"></div>')+card('수신한 예제',Object.entries(pkg.samples).map(([k,a])=>'<button class="item" data-sample="'+k+'">'+glyph('FileInput')+'<span class="grow"><b>'+sampleNames[k]+'</b><small>'+k+'.ppkg · '+a.size+'장</small></span>'+stat('확인')+'</button>').join('')+'<label class="pad">같은 예제 파일 다시 검사<input id="incoming" type="file" accept=".ppkg"></label>')+
  card('준공본 검증',facts([['운영 도면','교육관 3장 · 실습관 1장'],['고유 공간',pkg.scene.rooms.length+'개 · 면적 집계 34개'],['정차층','승강기 1대 · 3개 층'],['객체',pkg.scene.current.reduce((n,x)=>n+x.objectCount,0)+'개'],['부지','교육관 +600 mm · 실습관 0 mm']]))+'</div>'+
- '<div class="stack">'+card('부분 도면 합치기','<p>준공본 사본 또는 빈 작업판에 도면을 차례로 추가해 보세요. 기존 캠퍼스와 업무는 그대로 유지돼요.</p><div class="row pad">'+act('clearPackets','빈 작업판')+act('loadPackets','준공본 사본')+'</div><div class="row pad">'+act('joinA','교육관 2층 추가')+act('joinB','실습관 추가')+'</div><div class="pad" role="status">'+h(packets.result||'작업판에 '+seen.size+'개 층이 있어요.')+'</div>'+Array.from(seen.values()).map(x=>'<div class="record"><b>'+labelOf(x.building)+' · '+h(x.level)+'</b><small>'+h(x.drawing)+'</small></div>').join('')+(seen.size<4?'<p>부분 도면은 승강로 전체 연결을 확정하지 않아요.</p>':''))+'</div></div>'
+ '<div class="stack">'+card('부분 도면 합치기','<p>준공본 사본 또는 빈 작업판에 도면을 차례로 추가해 보세요. 기존 캠퍼스와 업무는 그대로 유지돼요.</p><div class="row pad">'+act('clearPackets','처음 가져오기 · 빈 작업판')+act('loadPackets','준공본 사본')+'</div><div class="row pad">'+act('joinSchool','교육관 한 동')+act('joinA','교육관 2층 추가')+act('joinB','실습관 추가')+'</div><div class="pad" role="status">'+h(packets.result||'작업판에 '+seen.size+'개 층이 있어요.')+'</div>'+Array.from(seen.values()).map(x=>'<div class="record"><b>'+labelOf(x.building)+' · '+h(x.level)+'</b><small>'+h(x.drawing)+'</small></div>').join('')+(seen.size<4?'<p>부분 도면은 승강로 전체 연결을 확정하지 않아요.</p>':''))+'</div></div>'
+ $('incomingScope7').onchange=scopeReview;scopeReview()
  $('incoming').onchange=async e=>{
   try{
    const file=e.target.files[0];if(!file)return
    const key=file.name.replace(/\.ppkg$/,'')
    if(file.size>1200000||!Object.hasOwn(pkg.samples,key))throw Error('이 화면에서 받은 예제만 선택할 수 있어요.')
-   await receive149(key,new Uint8Array(await file.arrayBuffer()));toast('원본과 내용이 일치해요.')
+   await receive149(key,new Uint8Array(await file.arrayBuffer()));if([campusKey,'partial-2f','annex'].includes(key)){$('incomingScope7').value=key;scopeReview()}else go('changes');toast('원본과 내용이 일치해요.')
   }catch(e){fail(e)}
  }
 }
@@ -748,14 +816,14 @@ function organize(shortcuts=false){
 }
 function order(){organize()}
 function tableRow(view,x){
- const r=siteOf(x),site=r?labelOf(r.site):'미지정',sp=r?.name||'–',level=r?.floor?r.floor+'층':'–'
+ const r=siteOf(x),site=r?labelOf(r.site):'미지정',sp=r?.old?'이전 '+r.name:r?.name||'–',level=r?.floor?r.floor+'층':'–'
  const emit=(to,id,cells,status)=>({to,id,cells:{...cells,상태:status}})
- if(view==='rooms'){
+ if(view==='rooms'||view==='assets'){
   if(x.kind==='room'){
    const count=d.jobs.filter(y=>active(y)&&atPlace(y,x.id)).length
-   return emit('room',x.id,{'공간명':r?.name||x.label,'건물':site,'층':level,'부서':x.department,'용도':x.usage,'면적(㎡)':r?.noFloor?'제외':r?.area,'시설 수':inRoom(x.id).length},r?.old?'공사 전':count?'진행 '+count+'건':x.used?'사용':'미사용')
+   return {to:'room',id:x.id,cells:{'건물':site,'층':level,'공간명':r?.name||x.label,'담당 부서':x.department,'용도':x.usage,'면적(㎡)':r?.noFloor?'제외':r?.area,'시설 수':inRoom(x.id).length,'사용 상태':r.noFloor?'바닥 없음':x.used?'사용':'미사용','진행 업무':count}}
   }
-  return emit('asset',x.id,{'시설명':x.label.split(' · ').at(-1),'관리번호':x.qr,'건물':site,'층':level,'공간':sp,'분야':x.field,'업무 수':d.jobs.filter(y=>active(y)&&y.target===x.id).length},x.status)
+  return emit('asset',x.id,{'분야':x.field||'미분류','시설명':x.category||x.label.split(' · ').at(-1),'관리번호':x.qr,'건물':site,'층':X.service[x.id]?.length?X.service[x.id].map(id=>room(id).floor).join('·')+'층':level,'공간':sp,'업무 수':d.jobs.filter(y=>active(y)&&y.target===x.id).length},x.status)
  }
  if(view==='stock')return emit('property',x.code,{'재산번호':x.code,'품명':x.name,'건물':site,'층':level,'공간':sp,'부서':x.dept,'수량':x.qty,'취득 연도':X.stock[x.code]?.year},x.status)
  if(view==='review')return emit('request',x.id,{'대상':x.search||'시설 요청','요청 구분':x.type,'내용':describe(x),'요청자':person(x.by),'요청일':date(x.at)},x.status)
@@ -768,7 +836,7 @@ function denseTable(view,data,f,draw,size){
  const body=data.slice(f.page*size,(f.page+1)*size).map(({to,id,cells})=>{
   const row=keys.map((k,i)=>{
    const val=String(cells[k]??'–')||'–'
-   return '<td title="'+h(val)+'">'+(i===0?link(to,val,id,'text'):k==='상태'?stat(val):h(val))+'</td>'
+   return '<td title="'+h(val)+'">'+((view==='rooms'?k==='공간명':view==='assets'?k==='시설명':i===0)?link(to,val,id,'text'):k==='상태'||k==='사용 상태'?stat(val):view==='rooms'&&+val&&['시설 수','진행 업무'].includes(k)?link(k==='시설 수'?'assets':'jobs',val+'건',id,'count7'):h(val))+'</td>'
   }).join('')
   return '<tr>'+row+(visit?'<td>'+basketBtn(job(id))+'</td>':'')+'</tr>'
  }).join('')
@@ -786,22 +854,10 @@ function denseTable(view,data,f,draw,size){
  }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
 /* A shared list path preserves the current query, page and filter on Back. */
 function listing({heading,summary,tools,choices=[],selected,extra='',placeholder,rows,row,size=25}){
  const f=current.f,view=current.to;f.choice??=selected||choices[0];f.q??='';f.page??=0
- b.innerHTML=title(heading,summary,toggleMap(f)+(tools||''))+'<section class="card list6"><div class="filters">'+(choices.length?'<div class="seg" role="group" aria-label="목록 구분">'+choices.map(k=>'<button aria-pressed="'+(f.choice===k)+'" data-filter="'+h(k)+'">'+h(k)+'</button>').join('')+'</div>':'')+extra+
+ b.innerHTML=title(heading,summary,(['assets','rooms'].includes(view)?'':toggleMap(f))+(tools||''))+'<section class="card list6"><div class="filters">'+(choices.length?'<div class="seg" role="group" aria-label="목록 구분">'+choices.map(k=>'<button aria-pressed="'+(f.choice===k)+'" data-filter="'+h(k)+'">'+h(k)+'</button>').join('')+'</div>':'')+extra+
  '<label class="finder">'+I('Search')+'<input id="find" type="search" aria-label="'+h(placeholder)+'" placeholder="'+h(placeholder)+'" value="'+h(f.q)+'"></label></div><div id="stats" class="meta" role="status"></div><div id="rows"></div><div id="pages" class="row"></div></section>'
  function draw(){
   const query=f.q.toLowerCase().replace(/\s/g,'')
@@ -861,22 +917,28 @@ function registerItem(kind){
    if(isRoom)X.rooms.push(r)
    if(!inRange(r))perRole().place={site:r.site,floor:r.floor}
    pop.close()
-   plainView().f={choice:isRoom?'공간':'시설',q:isRoom?name:record.qr}
+   plainView().f={choice:'전체',q:isRoom?name:record.qr}
    go(kind,id);toast('등록했어요.')
   }catch(e){$('warn6').textContent=e.message}
  })
 }
-function rooms(){
- const f=current.f
- const draw=listing({heading:'공간 · 시설',summary:placeTitle(globalPlace())||'Pieni Academy',tools:admin()?act('roomAdd','공간 등록','','Plus')+act('assetAdd','시설 등록','primary','Plus'):'',
- choices:['공간','시설','점검 · 수리'],extra:pick('floor','층',[['','전체 층'],['1','1층'],['2','2층'],['3','3층'],['4','4층']],f.floor),placeholder:'공간, 부서, 설비, 관리번호 검색',
- rows:k=>d.records.filter(r=>(!f.floor||String(room(r.location||r.id)?.floor)===f.floor)&&(k==='공간'?r.kind==='room':r.kind==='asset'&&(k==='시설'||['점검 필요','수리 중'].includes(r.status)))),
- row:r=>{
-  if(r.kind==='asset')return assetRow(r)
-  const sp=room(r.id),pending=d.jobs.filter(x=>active(x)&&(x.target===r.id||atPlace(x,r.id)))
-  return item('room',r.id,r.label,[r.department||'미배정',r.usage,sp?sp.noFloor?'바닥 제외':sp.area==null?'직접 등록':sp.area+'㎡':'',inRoom(r.id).length+'개 시설'].filter(Boolean).join(' · '),pending.length?'진행 '+pending.length+'건':'','Building2')
- }})
- $('floor').onchange=()=>{f.floor=val('floor');f.page=0;draw()}
+function rooms(id){
+ const f=current.f,asset=current.to==='assets',g=globalPlace()
+ const data=d.records.filter(x=>asset?x.kind==='asset'&&(!id||atPlace(x,id)):x.kind==='room'&&room(x.id)&&!room(x.id).old)
+ const opts=(key,title,values)=>pick(key,title,[['','전체'],...new Set(values.filter(Boolean).sort((a,b)=>a.localeCompare(b,'ko')))],f[key])
+ const place=pick('building7','건물',[['','전체 건물'],...Object.entries(campusSites).map(([id,a])=>[id,a[1]])],g.site)+
+ pick('level7','층',[['0','전체 층'],...Array.from({length:g.site?campusSites[g.site][3]:Math.max(...Object.values(campusSites).map(v=>v[3]||0))},(_,i)=>[i+1,(i+1)+'층'])],g.floor)
+ const extra=asset?opts('type7','종류',data.map(r=>r.category))+pick('state7','상태',[['','전체'],'점검 · 수리',...new Set(data.map(r=>r.status).filter(Boolean))],f.state7):opts('dept7','부서',data.map(r=>r.department))+opts('use7','용도',data.map(r=>r.usage))
+ const draw=listing({heading:asset?'설치 시설':'공간 목록',summary:id?rec(id)?.label:'',tools:(id?link('assets','공간 선택 해제','','text'):'')+(admin()?act(asset?'assetAdd':'roomAdd',asset?'시설 등록':'공간 등록','primary','Plus'):''),
+ choices:asset?['전체',...new Set(data.map(r=>r.field||'미분류'))]:[],extra:place+extra,placeholder:asset?'시설명, 관리번호, 공간 검색':'건물, 공간명, 부서 검색',
+ rows:k=>data.filter(r=>asset?(k==='전체'||(r.field||'미분류')===k)&&(!f.type7||r.category===f.type7)&&(!f.state7||(f.state7==='점검 · 수리'?/점검|수리/.test(r.status):r.status===f.state7)):
+ (!f.dept7||f.dept7===r.department)&&(!f.use7||f.use7===r.usage)).sort((a,b)=>{
+ const x=siteOf(a),y=siteOf(b)
+ return (asset?(a.field||'').localeCompare(b.field||'','ko'):0)||Object.keys(campusSites).indexOf(x?.site)-Object.keys(campusSites).indexOf(y?.site)||(x?.floor||0)-(y?.floor||0)||(x?.name||'').localeCompare(y?.name||'','ko',{numeric:true})
+ })})
+ $('building7').onchange=()=>selectRange(val('building7'),0)
+ $('level7').onchange=()=>selectRange(g.site,+val('level7'))
+ for(const key of ['type7','state7','dept7','use7'])if($(key))$(key).onchange=()=>{f[key]=val(key);f.page=f.top=0;draw()}
 }
 function ref(id){
  const r=rec(id)
@@ -889,8 +951,8 @@ function space(id){
  const r=rec(id);if(!r)return b.replaceChildren()
  const sp=room(id),assets=inRoom(id),works=X.works.filter(x=>x.room===id),ac=X.access[id],jobs=related([id,...assets.map(a=>a.id)])
  const inv=can('재물조사')?ledgerRows().filter(x=>X.stock[x.code]?.room===id):[]
- const venue=d.venues.find(v=>v.id===id)
- b.innerHTML=title(r.label,'Pieni Academy · '+(r.department||'미배정'),mapBtn(r)+act('revise','정보 변경','', 'Settings2')+reportBtn(r))+
+ const venue=!sp?.old&&d.venues.find(v=>v.id===id)
+ b.innerHTML=title(r.label,'Pieni Academy · '+(r.department||'미배정'),mapBtn(r)+(sp?.old?'':act('revise','정보 변경','', 'Settings2')+reportBtn(r)))+
  '<div class="split"><div class="stack">'+
  card('공간 정보',facts([['용도',r.usage],['사용 여부',r.used==null?'미지정':r.used?'사용 중':'미사용'],['도면 면적',sp?sp.noFloor?'바닥 제외':sp.area==null?'직접 등록':sp.area+'㎡':''],['수용 인원',sp?.people?sp.people+'명':'']])+
  (venue||inv.length?'<div class="row pad">'+(venue?link('booking','예약 일정',id,'text','Calendar'):'')+(inv.length?link('stock','재산 대장 '+inv.length+'건',id,'text','Folder'):'')+'</div>':''))+
@@ -901,13 +963,38 @@ function space(id){
  '</div></div>'
  if($('roomDay')){$('roomDay').onchange=()=>drawRoomBookings(id);drawRoomBookings(id)}
 }
+function linkedRecords(kind,id){
+ if(!can('재물조사')||!can('시설')||!staff())return ''
+ const assets=kind==='asset',rows=ledgerRows()
+ const match=assets?rows.find(x=>x.code===X.propertyLinks[id]):d.records.find(x=>x.kind==='asset'&&X.propertyLinks[x.id]===id)
+ if(!match&&(!assets||d.me.rank<2))return ''
+ const label=assets?'연결 재산':'연결 시설'
+ return card(label,match?assets?item('property',match.code,match.name,match.code+' · '+match.room):assetRow(match):empty('같은 물품의 재산번호를 직접 연결할 수 있어요.'),assets&&d.me.rank>=2?act('pair7',match?'연결 해제':'재산 연결','text'):'')
+}
+function pairProperty(){
+ if(current.to!=='asset'||d.me.rank<2||!can('재물조사')||!can('시설'))return
+ const id=current.id,prior=X.propertyLinks[id]
+ const rows=ledgerRows(),asset=rec(id)
+ dialog(prior?'재산 연결 해제':'재산 연결','<p>'+h(asset.label)+'</p>'+(prior?'<p>'+h(prior)+'</p>':field('pairCode7','재산번호')+'<p id="pairInfo7" role="status"></p>')+'<small>연결해도 각 대장의 위치와 이력은 그대로 유지돼요.</small><button class="primary" id="pairSave7">'+(prior?'연결 해제':'연결 확정')+'</button>')
+ const find=()=>rows.find(x=>x.code===val('pairCode7').toUpperCase())
+ if(!prior)$('pairCode7').oninput=()=>{const x=find();$('pairInfo7').textContent=x?[x.name,x.room,x.dept].join(' · '):'재산번호를 확인하세요.'}
+ bind('pairSave7',()=>{
+  if(prior)delete X.propertyLinks[id]
+  else{
+   const x=find()
+   if(!x||Object.values(X.propertyLinks).includes(x.code))return invalid('pairCode7','조회 가능한 미연결 재산번호를 입력하세요.')
+   X.propertyLinks[id]=x.code
+  }
+  render(true)
+ })
+}
 function facility(id){
  const a=rec(id);if(!a)return b.replaceChildren()
  const x=X.assets[id]||{},xs=related([id]),checks=X.checks.filter(q=>q.target===id)
  const linked=d.requests.filter(q=>q.target===id).reverse()
  b.innerHTML=title(a.category||a.label,(a.qr||'번호 없음')+' · '+(a.field||'담당 미지정'),mapBtn(a)+(E.states.includes(a.status)?act('inspect','점검 기록','','ClipboardCheck'):'')+reportBtn(a))+
  '<div class="split"><div class="stack">'+
- card('설치 정보',ref(a.location)+facts([['관리번호',a.qr],['제조사',x.maker],['모델',x.model],['설치일',x.installed],['다음 점검',x.next],['담당 분야',a.field]])+(a.previous?ref(a.previous):'')+(a.next?ref(a.next):''),stat(a.status))+
+ linkedRecords('asset',id)+card('설치 정보',ref(a.location)+facts([['관리번호',a.qr],['제조사',x.maker],['모델',x.model],['설치일',x.installed],['다음 점검',x.next],['담당 분야',a.field]])+(a.previous?ref(a.previous):'')+(a.next?ref(a.next):''),stat(a.status))+
  card('유지보수 '+xs.length,xs.map(jobRow).join('')||empty('접수된 업무가 없어요.'))+'</div><div class="stack">'+
  card('점검 · 변경 이력',linked.map(requestRow).join('')+checks.map(c=>'<div class="record"><div class="line"><b>'+h(c.note)+'</b>'+stat(c.status)+'</div><small>'+h(c.date+' · '+person(c.by))+'</small></div>').join('')||empty())+'</div></div>'
 }
@@ -925,10 +1012,10 @@ function editRecord(inspect){
   pop.close();go('request',id);toast('저장 결과 · '+req(id).status)
  })
 }
-function jobs(){
+function jobs(id){
  const f=current.f,where=f.location
- const accessible=d.jobs.filter(inRange).filter(x=>matchesFloor(x,where))
- listing({heading:staff()?'유지보수':'내 신고',summary:(where?placeTitle(where)+' · ':'')+'진행 '+accessible.filter(active).length+'건 · 완료 '+accessible.filter(x=>!active(x)).length+'건',tools:(where?act('clear','모든 위치','text'):'')+(d.canReport?link('report','시설 신고','','primary','Plus'):''),
+ const accessible=d.jobs.filter(x=>!id||atPlace(x,id)).filter(inRange).filter(x=>matchesFloor(x,where))
+ listing({heading:staff()?'유지보수':'내 신고',summary:(where?placeTitle(where)+' · ':'')+'진행 '+accessible.filter(active).length+'건 · 완료 '+accessible.filter(x=>!active(x)).length+'건',tools:(id?link('jobs',rec(id)?.label+' · 해제','','text'):'')+(where?act('clear','모든 위치','text'):'')+(d.canReport?link('report','시설 신고','','primary','Plus'):''),
  choices:staff()?['진행 업무','내 담당','보류','완료','전체']:['전체','진행 업무','완료'],placeholder:'위치, 분야, 내용 검색',
  rows:k=>accessible.slice().reverse().filter(x=>k==='전체'||k==='내 담당'&&x.canAct&&active(x)||k==='진행 업무'&&active(x)||x.status===k),row:jobRow})
 }
@@ -1049,7 +1136,7 @@ function property(code){
  const v=x.added?{result:'회차 외'}:x.moved?{result:'이전됨'}:R.index(r)(x),m=X.stock[code]
  b.innerHTML=title(x.name,code,stat(v.result))+'<div class="single stack">'+card('대장 정보',facts([['담당 부서',x.dept],['위치',x.room],['대장 수량',String(x.qty)],['취득 연도',m?.year],['취득 금액',m?money(m.price):'']])+
  '<div class="row pad">'+(m?ref(m.room):'')+(x.added?'<small>이번 조사 시작 후 등록한 물품이에요.</small>':link('inventory','현장에서 확인',x.code,'primary','ScanLine'))+'</div>')+
- card('조사 이력',d.rounds.map(z=>{
+ linkedRecords('property',code)+card('조사 이력',d.rounds.map(z=>{
   const row=z.rows.find(y=>y.code===code);if(!row)return ''
   const {last,result}=R.index(z)(row)
   return '<div class="record"><div class="line"><b>'+h(z.title)+'</b>'+stat(result)+'</div>'+(x.moved?'<small>회차 시작 위치 · '+h(row.room)+'</small>':'')+(last?'<small>'+h([date(last.observed||last.at),last.room,last.count+'개'].join(' · '))+'</small>':'')+'</div>'
@@ -1076,6 +1163,7 @@ const hours=x=>x.start.slice(11,16)+' – '+(x.end.slice(0,10)!==x.start.slice(0
 
 function booking(id){
  const a=agenda,V=venuePool()
+ const reviews=permitted().includes('changes')?d.bookings.filter(x=>x.id&&!x.cancelled&&x.end>X.today+'T00:00'&&room(x.room)?.old):[]
  a.off??=new Set();a.count??=18;a.mode??='월';a.day??=X.today;a.jump??=true
  if(id&&V.some(v=>v.id===id)){a.room=id;current.id=''}
  if(a.room){a.mode='일';a.count=V.findIndex(v=>v.id===a.room)>=5?18:a.count;a.off=new Set(V.filter(v=>v.id!==a.room).map(v=>v.id));a.room=''}
@@ -1133,7 +1221,7 @@ function booking(id){
  }
  const root=document.createElement('div');root.className='c2 r3';b.append(root)
  const options=month?'':group(btn('multi','시설 색상',!a.blue),btn('blue','공통 블루',!!a.blue))
- root.innerHTML=`<div class="rline"><h1>시설 예약</h1><div class="demo2"><small>가상 일정</small>${group(btn('5','5개',a.count===5),btn('18',V.length+'개',a.count===18))}${group(btn('quiet','한산한 날'),btn('busy','붐비는 날'),btn('empty','빈 날'))}</div>${d.canSchedule&&active.length?'<button class="primary" data-k="new">＋ 예약 등록</button>':''}</div>
+ root.innerHTML=`<div class="rline"><h1>시설 예약</h1>${reviews.length?act('reviews7','공간 변경 · '+reviews.length+'건 재확인','text'):''}<div class="demo2"><small>가상 일정</small>${group(btn('5','5개',a.count===5),btn('18',V.length+'개',a.count===18))}${group(btn('quiet','한산한 날'),btn('busy','붐비는 날'),btn('empty','빈 날'))}</div>${d.canSchedule&&active.length?'<button class="primary" data-k="new">＋ 예약 등록</button>':''}</div>
  <div class="paper2"><div class="rline heading3">${btn('today','오늘')}<button data-k="prev" aria-label="이전">‹</button><h2>${head}</h2><button data-k="next" aria-label="다음">›</button>${group(...['월','주','일'].map(t=>btn(t,t,m===t)))}<div class="variant">${options}</div></div>
  <div class="venues">${btn('reset','전체 켜기',active.length===vs.length)}${btn('clear','전체 끄기',!active.length)}${vs.map((v,j)=>`<button ${tag(j)} data-toggle="${j}" aria-pressed="${!a.off.has(v.id)}">${dot}${name(j)}</button>`).join('')}</div>
  <div class="viewport3">${!vs.length?'<div class="none3">이 범위에는 예약 가능한 시설이 없어요.</div>':!active.length?'<div class="none3">위에서 확인할 시설을 선택해 주세요.</div>':month?monthGrid():timetable()}</div></div>
@@ -1298,7 +1386,7 @@ function dismissDetail(focus=false){
  current=current.base
  b=main;window.serviceHost=main
  side.hidden=true;side.replaceChildren();document.body.classList.remove('hasSide')
- document.title=(pages[current.to]?.[0]||'홈')+' · Pieni Academy R6'
+ document.title=(pages[current.to]?.[0]||'홈')+' · Pieni Academy R7'
  history.replaceState({epoch,idx,current},'','#'+current.to+'-'+idx)
  if(focus){
   const [to,id]=current.locator||[]
@@ -1453,6 +1541,7 @@ function chooseSite(site,floor=['academy','annex'].includes(site)?1:0){
  const values={...m,site,floor,focus:'',open:false,...resetCam()};if(m.site!==site)values.customHeight=false
  if(!stage)return go('map','',{map:values})
  Object.assign(m,values)
+ if(plainView().to==='map'&&site!=='both')perRole().place={site,floor:site&&campusSites[site]?.[3]?floor:0}
  if(pop.open)pop.close()
  refreshNav();paintMap();syncHomeJobs(m,true);coachDraw()
 }
@@ -1473,7 +1562,7 @@ function toolsMenu(){
  const p=perRole()
 
  dialog('화면 설정 · 체험','<p>'+h(person(who))+' · '+X.roleNames[who]+' · Pieni Academy</p><label>체험 역할<select id="mobileRole">'+$('demoUser').innerHTML+'</select></label><div class="railChoice"><small>왼쪽 메뉴</small>'+seg('rail',[['hide','숨김'],['slim','아이콘'],['open','펼침']],p.rail)+'</div>'+
- '<div class="railChoice pinSetting"><small>드로워</small>'+pinControl()+'<small>고정하면 바깥을 눌러도 열어 둡니다.</small></div>'+(admin()?link('settings','기관 설정','','plain','Settings2'):'')+act(guide?'resume':'tour',guide?'가이드 계속하기':'4단계 가이드 투어','plain','CircleHelp')+act('reset','가상 데이터 초기화','plain','RefreshCw')+act('exit','시작 화면으로','plain','ArrowLeft')+'<small>R6 체험 · 모든 변경은 현재 탭에서만 유효하며 새로고침하면 사라져요.</small>')
+ '<div class="railChoice pinSetting"><small>드로워</small>'+pinControl()+'<small>고정하면 바깥을 눌러도 열어 둡니다.</small></div>'+(admin()?link('settings','기관 설정','','plain','Settings2'):'')+act(guide?'resume':'tour',guide?'가이드 계속하기':'4단계 가이드 투어','plain','CircleHelp')+act('reset','가상 데이터 초기화','plain','RefreshCw')+act('exit','시작 화면으로','plain','ArrowLeft')+'<small>R7 체험 · 모든 변경은 현재 탭에서만 유효하며 새로고침하면 사라져요.</small>')
  $('mobileRole').value=who;$('mobileRole').onchange=()=>resetRole(val('mobileRole'))
 }
 function runAction(key,el){
@@ -1523,6 +1612,9 @@ function runAction(key,el){
  }
  if(key==='shrink')return back()
  if(key==='unplaced')return go('place')
+ if(key==='pair7')return pairProperty()
+ if(key==='reviews7')return go('changes','',{kind:'booking',i:Math.max(0,X.pending.findIndex(g=>transferEntries(g).some(x=>x.kind==='booking')))})
+ if(key==='outline7'){m.outline=!m.outline;Object.assign(m,resetCam());return paintMap()}
  if(key==='roomsHere'||key==='locations'){
   if(m.site&&m.site!=='both')return dialog(labelOf(m.site)+' · '+(['academy','annex'].includes(m.site)?m.floor+'층':'공간 목록'),'<div>'+placeRows(m.site)+'</div>')
   return popupLocation()
@@ -1535,9 +1627,9 @@ function runAction(key,el){
   if(key==='minus')m.zoom=Math.max(.45,m.zoom/1.2)
   paintMap();return
  }
- if(['clearPackets','loadPackets','joinA','joinB'].includes(key)){
+ if(['clearPackets','loadPackets','joinSchool','joinA','joinB'].includes(key)){
    if(key.startsWith('join')){
-    packets=merge149(packets,pkg.samples[key==='joinA'?'partial-2f':'annex'])
+    packets=key==='joinSchool'?merge149(packets,pkg.samples[campusKey],'academy'):merge149(packets,pkg.samples[key==='joinA'?'partial-2f':'annex'])
     packets.result='추가 '+packets.added+'장 · 중복 '+packets.dupes+'장 · 좌표 참조 '+packets.refs+'장 · 현재 '+packets.drawings.size+'장'
    }else resetPackets(key==='loadPackets')
    render(true);return
@@ -1565,7 +1657,10 @@ document.addEventListener('click',e=>{
    if(plainView().f.spot)f.location={site:plainView().f.spot,floor:0}
    return go('jobs','',f)
   }
-  if(v.to==='changes'&&current.to==='job'&&siteOf(job(current.id))?.old)return go('changes','',{i:siteOf(job(current.id)).floor-1})
+  if(v.to==='changes'&&current.to==='room'&&room(current.id)?.old)return go('changes','',{i:X.pending.findIndex(x=>x.old===current.id)})
+  if(v.to==='changes'&&current.to==='job'&&siteOf(job(current.id))?.old)return go('changes','',{i:X.pending.findIndex(x=>x.old===siteOf(job(current.id)).id)})
+  if(v.to==='rooms'&&plainView().to==='map')perRole().place=m.site==='both'?{site:'',floor:0}:{site:m.site,floor:m.site&&campusSites[m.site]?.[3]?m.floor:0}
+  if(v.to==='map'&&['rooms','assets'].includes(plainView().to)&&!v.id)return go('map','',{map:{...initMap(),site:globalPlace().site,floor:globalPlace().floor||1}})
   if(v.to)return go(v.to,v.id||"",v.day?{day:v.day,bookingId:v.bookingId}:el.hasAttribute("data-unchecked")?{pre:"미확인"}:{})
   if(v.sample)return inspectSample(v.sample)
   if(v.railChoice){perRole().rail=v.railChoice;pop.close();refreshNav();return}
@@ -1583,7 +1678,7 @@ document.addEventListener('click',e=>{
   if(v.scope){m.scope=v.scope;remember();plainView().listY=0;render(true);return}
   if(v.space||v.version||v.kind){
    const f=plainView().f
-   if(v.space){f.i=+v.space;f.kind='asset'}
+   if(v.space){f.i=+v.space;f.kind='asset';perRole().place={site:'academy',floor:room(X.pending[f.i].old).floor}}
    if(v.version)f.version=v.version
    if(v.kind)f.kind=v.kind
    remember();render(true)
@@ -1639,6 +1734,7 @@ else if(permitted().includes(params.get('view'))){
  const k=params.get('view'),site=params.get('site')
  const m={...initMap(),site:Object.hasOwn(campusSites,site)?site:'',floor:site==='academy'&&[1,2,3].includes(+params.get('floor'))?+params.get('floor'):1}
  if(params.get('3d')==='1'){m.view='3D';m.multi=true;if(site==='both')Object.assign(m,{site:'both',turn:-.34,tilt:.59})}
+ if(k==='map'&&params.get('layout')==='list')m.outline=true
  if(k==='booking'){
     const size=Number(params.get('rooms')),mode=params.get('mode')
     if([5,18].includes(size))agenda.count=size

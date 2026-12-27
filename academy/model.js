@@ -16,11 +16,11 @@ async function receive149(key,bytes){
  if(scene&&scene.current.length!==Object.keys(ops).length)throw Error('현재 도면과 참조 도면을 확인하세요.')
  return {key,doc,scene,size:model.drawings.size,hash,ops}
 }
-function merge149(prior,packet){
+function merge149(prior,packet,building){
  const {doc,scene}=packet
- if(doc.packageId!==prior.packageId||!scene?.partial)throw Error('같은 계보의 부분 도면을 선택하세요.')
- const ids=doc.scope.requestedDrawingIds, picks=scene.current.filter(s=>ids.includes(s.drawing))
- if(picks.length!==ids.length)throw Error('요청한 도면이 누락됐어요.')
+ if(doc.packageId!==prior.packageId||(!scene?.partial&&!building))throw Error('같은 계보의 부분 도면을 선택하세요.')
+ const ids=building?scene.current.filter(s=>s.building===building).map(s=>s.drawing):doc.scope.requestedDrawingIds, picks=scene.current.filter(s=>ids.includes(s.drawing))
+ if(!picks.length||picks.length!==ids.length)throw Error('요청한 도면이 누락됐어요.')
  const next=new Map(prior.drawings)
  for(const s of picks){
    const old=next.get(s.level),fingerprint=doc.drawingModel.records[s.drawing].fingerprint
@@ -107,6 +107,7 @@ function buildTrial(data){
  t.records.at(-1).label='교육관 1–3층 · 승강기 EV-01'
  t.jobs.at(-1).place=t.records.at(-1).label
  // A live ledger is separate from frozen inventories and personal submissions.
+ X.service={'ev-01':X.liftIds.slice()};X.propertyLinks={}
  X.stockOrigin=Object.fromEntries(Object.entries(X.stock).map(([k,v])=>[k,v.room]))
  X.ledger=t.rounds[0].rows.map(x=>({...x}))
  X.contract={vendor:'온결기전',date:when(-92)+' ~ '+when(273),price:2600000}
@@ -128,6 +129,6 @@ function buildTrial(data){
  const key=t.jobs.find(x=>x.target==='pa-037-07'&&x.status!=='완료')
  if(key){key.critical=true;key.due=when(-1)}
  t.jobs.push({id:'missing-01',actor:'building',at:when(-1)+'T07:00:00.000Z',category:'건축',field:'건축',place:'위치 미지정 · 천장 누수',note:'접수 위치를 확인한 뒤 방문해 주세요.',target:'',status:'조치 필요',steps:[]})
- t.key='pa-academy-r6'
+ t.key='pa-academy-r7'
  return {X,t}
 }
