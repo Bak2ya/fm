@@ -1,4 +1,6 @@
-# FacilityManager v0.31.0 · Build 40
+# FacilityManager v0.32.0 · Build 41
+
+[피에니 아카데미 R6](https://bak2ya.github.io/fm/academy/)는 가상 데이터 전용입니다. 체험 내용은 새로고침하면 초기화됩니다. 기존 기관 자료와 연결하지 않습니다. 체험 페이지는 온라인에서 여세요.
 
 [앱 실행](https://bak2ya.github.io/fm/) · [처음 시작하기](GETTING_STARTED.md) · [제품 소개](../README.md)
 

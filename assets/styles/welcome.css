@@ -247,3 +247,8 @@
  #fmFlow>p,#fmOwnership>p{font-size:15px}
  #flowFrom,#flowTo{gap:2px}
 }
+
+#welcome .academyEntry{display:inline-flex;align-items:center;min-height:42px;color:var(--accent);text-decoration:none;gap:.26em;font-size:clamp(14px,1.16vw,21px)}
+#welcome .academyEntry:hover{text-decoration:underline;text-underline-offset:4px}
+@media(max-width:650px){#welcome .academyEntry span{display:none}}
+@media(max-width:380px){#welcome .fmWord{font-size:14px}.fmHead nav{gap:6px}#welcome #fmTheme{width:30px}}

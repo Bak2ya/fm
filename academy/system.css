@@ -1,0 +1,67 @@
+/* Shared workspace values. Color roles follow the Build 40 identity picker. */
+:root{
+ --fm-bg:var(--cm-bg);--fm-surface:var(--cm-paper);--fm-ink:var(--cm-ink);--fm-dim:var(--cm-muted);
+ --fm-selected:var(--cm-soft);--fm-line:color-mix(in srgb,var(--cm-edge) 68%,transparent);
+ --fm-field:color-mix(in srgb,var(--cm-secondary) 58%,var(--cm-paper));
+ --gap1:4px;--gap2:8px;--gap3:12px;--gap4:16px;--gap5:20px;--gap6:24px;--gap8:32px;
+ --r-control:10px;--r-pane:18px;--target:38px;--small:13px;--base:15px;
+ --shade:0 9px 42px #080f211b,0 2px 6px #080f2108;--motion:180ms cubic-bezier(.2,.75,.3,1)
+}
+.r4,.r4 *,.r4 *:before,.r4 *:after{box-sizing:border-box;min-width:0}
+.r4{margin:0;background:var(--fm-bg);color:var(--fm-ink);font:var(--base)/1.52 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif;letter-spacing:-.021em;word-break:keep-all;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.r4 [hidden]{display:none!important}
+.r4 h1,.r4 h2,.r4 h3,.r4 p,.r4 dl,.r4 dd{margin:0}
+.r4 h1,.r4 h2,.r4 h3,.r4 b,.r4 strong{font-weight:700;line-height:1.36;letter-spacing:-.033em}
+.r4 h1{font-size:clamp(24px,2.1vw,32px);letter-spacing:-.05em}
+.r4 h2{font-size:20px}.r4 h3{font-size:17px}
+.r4 small,.r4 .meta{font-size:var(--small);color:var(--fm-dim)}
+.r4 .muted,.r4 p,.r4 dt{color:var(--fm-dim)}
+.r4 .accent,.r4 a:not([data-brand]){color:var(--accent)}
+.r4 i{display:inline-flex;align-items:center;font-style:normal}
+.r4 button,.r4 input,.r4 select,.r4 textarea,.r4 summary{touch-action:manipulation;font:inherit;letter-spacing:inherit;color:inherit;accent-color:var(--accent)}
+.r4 button,.r4 .action{appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--gap2);cursor:pointer;padding:7px 14px;min-height:var(--target);font-size:14px;line-height:1.35;border-radius:var(--r-control);font-weight:600;background:var(--fm-field);border:0;text-decoration:none;transition:background-color var(--motion),color var(--motion)}
+.r4 button.icon,.r4 button.plain{padding:6px 9px;background:transparent;color:var(--fm-dim)}
+.r4 button.icon{min-width:var(--target)}
+.r4 button.text{background:transparent;color:var(--accent);padding-inline:6px}
+.r4 button.primary,.r4 a.primary{background:var(--accent);color:var(--on);font-weight:700}
+.r4 button:disabled{opacity:.49;cursor:default}
+.r4 button.danger{color:var(--bad)}
+.r4 button[aria-pressed=true],.r4 button[aria-current=page],.r4 button[aria-selected=true],.r4 button.selected{color:var(--accent);background:var(--fm-selected)}
+.r4 :is(button,input,select,textarea,a,summary):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.r4 button:active:not(:disabled){filter:brightness(.92)}
+.r4 .seg{display:inline-flex;padding:4px;gap:3px;border-radius:13px;background:var(--fm-field);flex-wrap:wrap;max-width:100%}
+.r4 .seg button{flex:auto;padding:5px 13px;min-height:32px;border-radius:9px;white-space:nowrap;font-size:14px;background:transparent;color:var(--fm-dim)}
+.r4 .seg button:is([aria-pressed=true],[aria-selected=true]){color:var(--accent);background:var(--fm-selected)}
+.r4 label{display:block;color:var(--fm-dim);font-size:14px;font-weight:600}
+.r4 :is(input,select,textarea):not([type=checkbox],[type=radio],[type=range]){width:100%;display:block;margin-top:6px;height:42px;padding:8px 12px;border:1px solid var(--fm-line);border-radius:var(--r-control);background:var(--cm-raised);color:var(--fm-ink);font-size:15px;font-weight:450}
+.r4 input:is([type=checkbox],[type=radio]){height:18px;width:18px;vertical-align:middle;margin:0 6px 2px 0}
+.r4 textarea:not([type]){height:96px;resize:vertical}
+.r4 [aria-invalid=true]{outline:2px solid var(--danger)}
+.r4 summary{cursor:pointer;font-weight:650;padding:10px 0}
+.r4 progress{width:100%;accent-color:var(--accent)}
+.r4 .row,.r4 .line,.r4 .actions,.r4 .regLine{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.r4 .line{justify-content:space-between}
+.r4 .right{margin-left:auto}
+.r4 .card{padding:clamp(16px,1.6vw,24px);background:var(--fm-surface);border-radius:var(--r-pane)}
+:root[data-theme=black] .r4 .card,:root[data-theme=black] .r4 button:not(.icon,.plain,.text,.item){box-shadow:inset 0 0 0 1px var(--line)}
+.r4 .status,.r4 .demoTag{display:inline-flex;align-items:center;gap:6px;color:var(--tone,var(--sub));font-size:13px;font-weight:600;white-space:nowrap}
+.r4 .status:before{content:"";border-radius:50%;width:7px;height:7px;background:currentColor}
+.r4 .good{--tone:var(--ok)}.r4 .waiting{--tone:var(--warn)}.r4 .current{--tone:var(--accent)}.r4 .blocked{--tone:var(--bad)}
+.r4 .pill,.r4 .demoTag{background:var(--fm-selected);color:var(--accent);padding:4px 9px;border-radius:8px;font-size:13px;font-weight:650}
+.r4 .glyph{color:var(--accent);background:var(--fm-selected);display:inline-grid;place-items:center;width:38px;height:38px;flex:none;border-radius:12px}
+.r4 .stack{display:grid;gap:var(--gap4);align-content:start}
+.r4 .empty{text-align:center;padding:32px 16px;color:var(--sub)}
+.r4 .item{display:flex;width:100%;align-items:center;justify-content:flex-start;text-align:left;gap:14px;padding:13px 8px;background:transparent;border-radius:10px;font-weight:450;font-size:var(--base)}
+.r4 .item+.item{border-top:1px solid var(--fm-line);border-radius:0}
+.r4 .item>.cmIcon:last-child{width:17px;color:var(--sub)}
+.r4 .grow{flex:1}.r4 .grow>*{display:block}
+.r4 .item small{margin-top:5px;font-weight:450;line-height:1.4}
+.r4 .item b{font-weight:630}
+.r4 dialog{width:min(490px,94vw);border:1px solid var(--fm-line);border-radius:22px;background:var(--cm-paper);color:var(--text);padding:22px;box-shadow:var(--shade);max-height:85dvh}
+.r4 dialog::backdrop{background:#060b174f}
+@media(hover:hover){
+ .r4 button:not(:disabled,.primary,[aria-pressed=true],[aria-current=page]):hover,.r4 .item:hover{background:var(--cm-hover);color:var(--fm-ink)}
+ .r4 .primary:hover{filter:brightness(1.065)}
+}
+@media(max-width:700px),(pointer:coarse){:root{--target:44px}.r4 .seg button{min-height:38px}.r4 :is(input,select,textarea):not([type=checkbox],[type=radio],[type=range]){font-size:16px;height:44px}.r4 textarea:not([type]){height:90px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:0s!important;scroll-behavior:auto!important;transition-duration:0s!important}}

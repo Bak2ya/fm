@@ -1,0 +1,219 @@
+.r4{--rail:214px;--top:62px;--pad:clamp(22px,3vw,54px)}
+.r4 .top{height:var(--top);position:sticky;top:0;z-index:14;display:flex;align-items:center;gap:14px;padding:0 24px;background:var(--cm-paper);border-bottom:1px solid var(--fm-line)}
+.r4 .top [data-brand]{font-size:20px;letter-spacing:-.055em}
+.r4 .utility,.r4 .user{display:flex;align-items:center;gap:6px;position:relative}
+.r4 .utility #fmTheme{height:var(--target);width:var(--target)}
+.r4 .utility #fmTheme svg{width:21px;height:21px}
+.r4 .user{background:var(--fm-field);padding:0 4px 0 12px;border-radius:12px;color:var(--sub)}
+.r4 .user #demoUser{background:none;border:none;height:var(--target);margin:0;padding:0 3px;font-size:14px;font-weight:600}
+.r4 .utility .dot:after{content:"";display:block;width:7px;height:7px;position:absolute;background:var(--accent);margin:-17px -15px 0 0;border-radius:50%}
+#navToggle,#nav [data-do=hideMenu],#nav [data-do=tour]{display:none}
+#nav{position:fixed;top:var(--top);left:0;bottom:0;display:flex;flex-direction:column;width:var(--rail);gap:16px;z-index:12;padding:24px 14px 18px;background:var(--cm-paper);border-right:1px solid var(--fm-line);overflow-y:auto;overscroll-behavior:contain}
+#nav>.line{padding:0 9px}
+#nav>.line b{font-size:17px}
+#nav small{display:block;margin-top:5px;font-weight:450}
+#nav .routes{display:grid;gap:3px}
+#nav button{width:100%;padding:11px 12px;justify-content:flex-start;height:42px;gap:12px;font-size:15px}
+#nav button:not([aria-current=page]){background:transparent;font-weight:550;color:var(--fm-dim)}
+#nav .routes button:hover:not([aria-current=page]),#nav .navFoot button:hover{background:var(--cm-hover)}
+#nav button small{margin-top:0;font-size:13px}
+#nav button[aria-current=page] small{color:inherit}
+#nav .navFoot{margin-top:auto;padding-top:12px;border-top:1px solid var(--fm-line)}
+#nav .navFoot button{font-size:14px}
+#nav .navFoot small{padding:0 10px;font-size:12px;line-height:1.6}
+#work{margin-left:var(--rail);padding:clamp(22px,3.2vh,38px) var(--pad) 70px;outline:none}
+#body{max-width:1260px;margin:0 auto}
+#body>.back{margin:-8px 0 14px -9px}
+#body>.back .cmIcon{width:17px}
+#body .head{margin-bottom:24px}
+#body .head p{margin-top:5px;font-size:14px}
+.r4 .metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-radius:var(--r-pane);margin-bottom:20px;gap:0;background:var(--fm-surface);padding:9px}
+.r4 .metric{padding:12px 16px;background:transparent;justify-content:flex-start;gap:16px;text-align:left}
+.r4 .metric b{display:block;font-size:26px;margin-top:3px}
+.r4 .metric>.cmIcon{margin-left:auto;width:16px;color:var(--sub)}
+.r4 .metric:nth-child(2) .glyph{color:var(--cm-violet);background:color-mix(in srgb,currentColor 11%,transparent)}
+.r4 .metric:nth-child(3) .glyph{color:var(--ok);background:color-mix(in srgb,currentColor 11%,transparent)}
+.r4 .metric:nth-child(4) .glyph{color:var(--warn);background:color-mix(in srgb,currentColor 11%,transparent)}
+.r4 .metric .glyph{width:44px;height:44px}
+.homeGrid,.split{display:grid;gap:20px;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+.split{align-items:start}
+.homeGrid .urgent{grid-row:span 2}
+.homeGrid .urgent .item{min-height:74px}
+.homeGrid .urgent .item small,.homeGrid .urgent .item b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.homeGrid .item{padding-inline:4px}
+.homeGrid .figure{font-size:24px}
+.r4 .sectionTitle{margin-bottom:12px}
+.r4 .sectionTitle button .cmIcon{width:16px;order:2}
+.r4 .sectionTitle button{padding-block:4px;min-height:32px}
+.blueprint{position:relative;overflow:hidden;display:flex;align-items:center;isolation:isolate;min-height:220px}
+.blueprint img{position:absolute;width:61%;right:-10%;z-index:-1;mask-image:linear-gradient(to right,transparent,#000 17%);transform:rotate(3deg)}
+.blueprint h2{margin:6px 0}.blueprint p{font-size:14px;margin-bottom:24px;max-width:63%}
+.r4 .facts{display:grid;gap:12px;padding-top:14px}
+.r4 .facts>div{display:grid;grid-template-columns:minmax(84px,33%) 1fr;align-items:baseline;gap:8px}
+.r4 dt{font-size:14px}.r4 dd{font-weight:550}
+.r4 .record{padding:13px 0;display:grid;gap:6px}
+.r4 .record+.record,.r4 .item+.record{border-top:1px solid var(--fm-line)}
+.r4 .record p{font-size:14px}
+.r4 .pad{padding-top:16px}
+.r4 .single{max-width:750px}
+.r4 .filters{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
+.r4 .filters label{display:flex;align-items:center;white-space:nowrap;gap:8px}
+.r4 .filters label select{margin-top:0;width:auto}
+.r4 .filters .finder{position:relative;margin-left:auto;flex:1;max-width:380px;min-width:min(250px,100%)}
+.r4 .finder #find{padding-left:40px;margin:0}
+.r4 .finder svg{position:absolute;left:13px;width:18px}
+.r4 #stats{margin:18px 7px 6px}
+.r4 #pages{justify-content:center}.r4 #pages:not(:empty){margin-top:16px}
+.r4 #sort>.line{margin:10px 0}
+.r4 .leadCopy{color:var(--text);font-size:17px;line-height:1.6}
+.r4 .photo{max-width:100%;max-height:250px;border-radius:10px}
+.r4 #body[data-view=report],.r4 #body.editBooking{max-width:740px}
+.r4 #body[data-view=report]>p{margin:5px 0 20px;font-size:14px}
+.r4 .reportForm,.r4 .editJob[open],.r4 .editBooking{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.r4 .reportForm>*,.r4 .editJob>*,.r4 .editBooking>*{grid-column:1/-1}
+.r4 .reportForm>label:has(:is(#reportPlace,#reportClass,#reportContact,#reportPic)),.r4 .editJob>label:has(:is(#state0,#done0,#vendor0,#cost0)),.r4 .editBooking>label:has(:is(#contact,#purpose)){grid-column:auto}
+.r4 .reportForm [data-do=example]{justify-self:start;margin-top:-11px;min-height:32px}
+.r4 .reportForm p{font-size:13px}
+.r4 .reportForm #reportSend,.r4 .editJob #act0{height:44px}
+.r4 .editJob summary{font-size:19px;padding:0}
+.r4 .editJob .actions{display:flex}
+.r4 .editJob #note0{min-height:82px}
+.r4 [data-view=booking]:not(.editBooking),.r4 [data-view=inventory],.r4 [data-view=alerts],.r4 [data-view=settings]{display:grid;gap:16px}
+.r4 .regGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.r4 .regGrid:has(#period){grid-template-columns:repeat(4,minmax(0,1fr))}
+.r4 :is(.bookingRow,#freeRooms,#regMain,.editBooking),.r4 [data-view=settings]>details,.r4 [data-view=alerts]>details{background:var(--paper);padding:18px 22px;border-radius:16px}
+.r4 #freeRooms>*,.r4 .bookingRow>*,.r4 .deskChecks,.r4 #body details:not(.editJob)>*:not(summary),.r4 .registry .regLine,.r4 .registry p{margin-block:8px}
+.r4 #freeRooms b{display:inline-block;min-width:180px;font-size:14px;color:var(--text)}
+.r4 #freeRooms:empty{display:none}
+.r4 #bookingList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(380px,100%),1fr));gap:14px}
+.r4 .bookingRow{position:relative}
+.r4 .bookingRow .badge{color:var(--accent);font-size:14px}
+.r4 .bookingRow button{display:block;margin-top:14px}
+.r4 .dateStrip{gap:6px}
+.r4 .regLine{margin-top:8px}
+.r4 #regResults{max-width:100%;overflow:auto}
+.r4 .registry table{min-width:600px}
+.r4 #regError{color:var(--bad)}
+.r4 :is([data-view=alerts],[data-view=booking],[data-view=inventory]) h2{font-size:24px}
+.r4 [data-view=alerts] .cmRow{text-align:left;justify-content:start;padding:12px 18px;background:var(--paper);border-radius:14px}
+.r4 [data-view=alerts] .cmRow small{display:block;margin-top:4px}
+.r4 .deskChecks{display:flex;flex-wrap:wrap;gap:10px}
+.r4 .deskChecks label{background:var(--fm-field);border-radius:10px;padding:8px 12px}
+.r4 [data-view=settings]>details summary{font-size:16px}
+.r4 #body [id^=groupArea]{margin-block:8px}
+.r4 #body>button:not(.back){justify-self:start}
+#plan{position:fixed;inset:0;border:0;display:block;width:100%;height:100%;visibility:hidden;pointer-events:none;background:var(--bg)}
+.mapping{overflow:hidden}
+.mapping #shell{display:none}
+.mapping #plan{visibility:visible;pointer-events:auto}
+#shade{position:fixed;inset:0;z-index:20;width:100%;height:100%;background:#090c1460;border-radius:0}
+.r4.mapping #nav,.r4 #nav.open{display:none;top:0;z-index:25;width:min(302px,90vw);box-shadow:var(--shade)}
+.r4 #nav.open,.r4.mapping #nav.open{display:flex}
+.r4 #nav.open [data-do=hideMenu]{display:inline-flex;width:42px}
+.r4 #nav.open [data-do=tour]{display:flex}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:42;width:max-content;max-width:90vw;pointer-events:none;padding:12px 20px;background:var(--text);color:var(--bg);border-radius:14px;box-shadow:var(--shade);font-size:14px}
+#toast.error{background:var(--bad);color:var(--on)}
+#ring{position:fixed;pointer-events:none;border-radius:12px;z-index:15;outline:3px solid var(--accent);box-shadow:0 0 0 7px color-mix(in srgb,var(--accent) 14%,transparent)}
+#coach{position:fixed;z-index:17;background:var(--cm-raised);width:min(310px,calc(100vw - 28px));padding:12px 20px 19px;border-radius:19px;box-shadow:0 8px 42px #061b4230;border:1px solid var(--line);max-height:45dvh;overflow:auto}
+#coach h3{font-size:19px;margin-block:4px}
+#coach p{font-size:14px;line-height:1.55}
+#coach>.line{font-size:14px;margin-right:-10px}
+#coach .row{margin-top:14px}
+#coach.mini{padding:2px 8px;display:flex;align-items:center;justify-content:space-between;width:auto}
+.r4 :is(.card,.metrics,#coach,#regMain,.bookingRow){animation:appear var(--motion)}
+@keyframes appear{from{opacity:.4;transform:translateY(5px)}}
+@media(min-width:1550px){.r4{--rail:240px}}
+@media(max-width:1100px){
+ .r4{--rail:190px;--pad:22px}.r4 .metric{padding:10px;gap:9px}.r4 .metric .glyph{width:36px;height:36px}.r4 .metric>.cmIcon{display:none}
+ .homeGrid,.split{gap:14px;grid-template-columns:1fr 1fr}
+ .homeGrid .item>.cmIcon:last-child{display:none}
+ .r4 .item{gap:10px}
+}
+@media(max-width:965px){
+ #nav{display:none;top:0;z-index:25}.r4{--rail:0px}#navToggle{display:inline-flex}
+ .r4 .top{padding:0 16px;gap:10px}.r4 .utility{gap:2px}
+}
+@media(max-width:760px){
+ .r4{--top:58px;--pad:16px}
+ .homeGrid,.split{grid-template-columns:1fr}
+ .r4 .metrics{grid-template-columns:repeat(2,minmax(0,1fr));padding:4px;gap:3px}
+ .r4 .metric{gap:10px;min-height:74px}
+ .r4 .metric b{font-size:22px}
+ .r4 .user i,#tour span,.r4 .top [data-brand] span{display:none}
+ .r4 .top{padding:0 9px;gap:3px}.r4 .user{padding-left:4px}
+ .r4 .top .demoTag{padding:3px 6px}
+ .r4 .top #demoUser{width:104px;font-size:13px}
+ .r4 .top [data-brand]{margin:0 4px}
+ .r4 .regGrid:has(#period){grid-template-columns:1fr 1fr}
+ .r4 :is(.bookingRow,#freeRooms,#regMain,.editBooking){padding:16px}
+ .r4 #freeRooms b{display:block}
+ .r4 .filters .finder{max-width:none}
+ .r4 .sectionTitle h2{font-size:18px}
+ .r4 .filters{gap:10px}
+ .r4 .reportForm,.r4 .editJob[open],.r4 .editBooking{gap:12px}
+ .r4 .head .actions{gap:6px;flex-wrap:wrap}
+ .r4 .head button{padding:8px 10px}
+ .r4 .regGrid{gap:9px}
+ #coach{padding:5px 14px 13px;width:min(286px,calc(100vw - 28px))}
+ #coach h3{font-size:17px}#coach .line{gap:6px}
+ #coach p{font-size:13px}
+ .r4 .metric small{font-size:13px}
+}
+@media(max-width:420px){
+ .r4 .top .demoTag,.r4 .reportForm label:has(#reportPic) span{display:none}
+ .r4 .top .icon,#tour,.r4 .utility #fmTheme{padding-inline:6px;min-width:39px;width:39px}
+ .r4 .top #demoUser{width:99px}
+ .r4 .item{gap:8px;padding:12px 3px}
+ .r4 .item .glyph{width:32px;height:32px}
+ .r4 .item .glyph svg{width:17px;height:17px}
+ .r4 .metric{padding:8px 5px}
+ .r4 .filters .seg{width:100%}
+ .r4 .seg button{padding:5px 9px}
+}
+@media(max-height:520px){
+ .r4{--top:51px}
+ #coach{padding:4px 12px 12px;width:238px}
+ #coach .line{font-size:13px}#coach .line button{height:32px;min-height:32px}#coach h3{font-size:16px}
+ #coach p{font-size:13px}
+}
+@media(forced-colors:active){#ring{outline:3px solid Highlight}.r4 button[aria-pressed=true]{outline:1px solid Highlight}}
+
+.r4 .editJob[open]{display:block}
+.r4 .jobFields{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.r4 .jobFields>*{grid-column:1/-1}
+.r4 .jobFields>label:has(:is(#state0,#done0)){grid-column:auto}
+.r4 .jobFields label:has(#photo0){grid-column:1/-1}
+.r4 .jobFields .supplement{border-block:1px solid var(--fm-line);font-size:14px;color:var(--sub)}
+.r4 #body .jobFields textarea:not([type]){height:82px}
+.r4 .regState{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:10px}
+.r4 .regState span{display:inline-flex;align-items:center;gap:10px;flex:1 1 146px;background:var(--fm-field);padding:12px;border-radius:12px}
+.r4 .regState b{color:var(--accent)}
+.r4 #scanStatus{top:var(--top)}
+.r4 .offlineLink{float:right;margin-bottom:10px}
+.r4 .dateRow,.r4 .regGrid:has(#minSize){grid-template-columns:repeat(3,minmax(0,1fr))}
+.r4 .filterMore{font-size:14px;color:var(--sub)}
+.r4 .filterMore summary{padding:2px}
+.r4 .top select#demoUser{max-width:100%}
+.r4 .top button#tour{min-width:39px}
+@media(max-width:760px){
+ .r4 .dateRow,.r4 .regGrid:has(#minSize){grid-template-columns:1fr 1fr}
+ .r4 .dateRow>label:first-child,.r4 .regGrid:has(#minSize)>label:first-child{grid-column:1/-1}
+ .r4 .dateStrip{margin-top:-9px}
+ .r4 .offlineLink{float:none}
+ #body[data-view=job] #jobLayout:has(.editJob)>.stack{display:contents}
+ #body[data-view=job] #jobLayout>.stack>section:not(:first-child){order:1}
+ #body[data-view=job] #jobLayout .facts{grid-template-columns:1fr 1fr;row-gap:6px}
+ #body[data-view=job] #jobLayout .facts>div{display:block}
+ .r4 .jobFields{gap:10px}
+ .r4 .jobFields .regGrid{grid-template-columns:1fr}
+ .r4 #regMain>.regLine{clear:both}
+}
+@media(max-width:350px){.r4 .top [data-brand]{display:none}.r4 .top .user{padding:0}.r4 .top #demoUser{width:98px}.r4 .jobFields,.r4 .reportForm{grid-template-columns:1fr}.r4 .metric .glyph{display:none}}
+
+@media(max-width:700px){
+ .r4 .editBooking .regGrid label:has(input[type=datetime-local]){grid-column:1/-1}
+ .r4 .reportForm>label:has(#reportPic){grid-column:1/-1}
+ .r4 .reportForm>label:has(#reportContact){grid-column:1/-1}
+ .r4 .top .user select{max-width:125px}
+}
+.r4 #body .jobFields .supplement summary{font-size:14px;min-height:38px;line-height:38px}
